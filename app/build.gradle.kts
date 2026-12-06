@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+// Room schemas are exported so every database change ships with a reviewable migration.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // Approved screenshot goldens live with the tests so every PR shows UI changes (ADR-004).
@@ -109,6 +116,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.icons.lucide)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

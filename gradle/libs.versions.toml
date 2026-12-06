@@ -1,4 +1,4 @@
-# Versions checked 2026-12-06 against Google Maven, Maven Central and services.gradle.org.
+# Versions checked 2026-12-06 against Google Maven, Maven Central and services.gradle.org (Room, KSP: same day, slice 5).
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -10,6 +10,8 @@ junit = "4.13.2"
 robolectric = "4.18.1"
 roborazzi = "1.81.0"
 iconsLucide = "2.2.1"
+room = "2.8.5"
+ksp = "2.3.15"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -30,9 +32,13 @@ roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = 
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
 icons-lucide = { module = "com.composables:icons-lucide-android", version.ref = "iconsLucide" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 # Built-in Kotlin (AGP 9): no kotlin-android plugin. Declaring the Compose plugin aligns Kotlin to this version.
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room", version.ref = "room" }
