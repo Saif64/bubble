@@ -8,4 +8,13 @@
     <string name="welcome_promise_yours">Make every colour and sound your own.</string>
     <string name="welcome_set_default">Set as default SMS app</string>
     <string name="welcome_footnote">Next: contacts and notifications. Change it back anytime in Settings.</string>
+
+    <string name="inbox_title">Messages</string>
+    <string name="inbox_edit">Edit</string>
+    <string name="inbox_filter">Filter</string>
+    <string name="inbox_search">Search</string>
+    <string name="inbox_compose">New message</string>
+    <string name="inbox_empty_title">No messages yet</string>
+    <string name="inbox_empty_body">Texts you send and receive show up here.</string>
+    <string name="time_yesterday">Yesterday</string>
 </resources>
