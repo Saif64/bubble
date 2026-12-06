@@ -1,6 +1,31 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/** Fails the build if a merged manifest (ours or a dependency's) requests INTERNET. See ADR-003. */
+abstract class CheckNoInternetPermission : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        if ("android.permission.INTERNET" in mergedManifest.get().asFile.readText()) {
+            throw GradleException("$name: manifest requests android.permission.INTERNET; Bubble must never go online (ADR-003)")
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val gate = tasks.register<CheckNoInternetPermission>("check${variant.name.replaceFirstChar { it.uppercase() }}NoInternet") {
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.named("check") { dependsOn(gate) }
+    }
 }
 
 android {
