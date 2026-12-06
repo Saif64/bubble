@@ -52,6 +52,44 @@
     <string name="new_add_contact">Add from contacts</string>
     <string name="new_remove">Remove %1$s</string>
 
+    <string name="action_cancel">Cancel</string>
+
+    <string name="profile_edit">Edit</string>
+    <string name="profile_call">Call</string>
+    <string name="profile_search">Search</string>
+    <string name="profile_mute">Mute</string>
+    <string name="profile_unmute">Unmute</string>
+    <string name="profile_pin">Pin</string>
+    <string name="profile_unpin">Unpin</string>
+    <string name="profile_just_for">Just for %1$s</string>
+    <string name="profile_bubble_colour">Bubble colour</string>
+    <string name="profile_sound">Notification sound</string>
+    <string name="profile_sound_default">Default</string>
+    <string name="profile_sound_none">None</string>
+    <string name="profile_photos_links">Photos &amp; links</string>
+    <string name="profile_block">Block %1$s</string>
+    <string name="profile_unblock">Unblock %1$s</string>
+    <string name="profile_delete">Delete conversation</string>
+    <plurals name="delete_conversations_message">
+        <item quantity="one">Delete this conversation? It\'ll be removed from this phone and can\'t be recovered.</item>
+        <item quantity="other">Delete %d conversations? They\'ll be removed from this phone and can\'t be recovered.</item>
+    </plurals>
+    <plurals name="delete_conversations_action">
+        <item quantity="one">Delete conversation</item>
+        <item quantity="other">Delete %d conversations</item>
+    </plurals>
+
+    <string name="block_title">Block</string>
+    <string name="block_number">Number</string>
+    <string name="block_word">Word</string>
+    <string name="block_number_hint">Phone number</string>
+    <string name="block_word_hint">Word or phrase</string>
+    <string name="block_pick_contact">Pick a contact</string>
+    <string name="block_number_note">Texts from this number go silently into Spam &amp; blocked. They aren\'t deleted.</string>
+    <string name="block_word_note">Texts containing this go silently into Spam &amp; blocked. Bangla words work too. They aren\'t deleted.</string>
+    <string name="block_number_action">Block number</string>
+    <string name="block_word_action">Block word</string>
+
     <string name="channel_messages">Messages</string>
     <string name="channel_codes">Codes</string>
     <string name="channel_money">Money</string>
