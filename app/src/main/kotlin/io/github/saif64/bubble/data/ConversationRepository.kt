@@ -3,6 +3,7 @@ package io.github.saif64.bubble.data
 import android.content.ContentResolver
 import android.database.ContentObserver
 import android.net.Uri
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -76,9 +77,9 @@ class ConversationRepository(
     }
 
     companion object {
-        val MMS_SMS: Uri = Uri.parse("content://mms-sms/")
-        private val CONVERSATIONS: Uri = Uri.parse("content://mms-sms/conversations?simple=true")
-        private val CANONICAL_ADDRESSES: Uri = Uri.parse("content://mms-sms/canonical-addresses")
+        val MMS_SMS: Uri = "content://mms-sms/".toUri()
+        private val CONVERSATIONS: Uri = "content://mms-sms/conversations?simple=true".toUri()
+        private val CANONICAL_ADDRESSES: Uri = "content://mms-sms/canonical-addresses".toUri()
         private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
     }
 }

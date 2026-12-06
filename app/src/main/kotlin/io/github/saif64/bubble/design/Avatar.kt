@@ -29,14 +29,10 @@ private val AvatarColors =
     listOf(0xFF3A7BD5, 0xFFC9762A, 0xFFE2136E, 0xFF5E5CE6, 0xFFF15A29, 0xFF0A84FF, 0xFFBF5AF2, 0xFF30A46C).map { Color(it) }
 
 /** Stable colour per person, so the same contact always gets the same avatar colour. */
-fun avatarColor(key: String): Color =
-    if (initialOf(key) ==
-        "#"
-    ) {
-        Color(0xFF48484A)
-    } else {
-        AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
-    }
+fun avatarColor(key: String): Color {
+    if (initialOf(key) == "#") return Color(0xFF48484A)
+    return AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
+}
 
 /** Contact photo when there is one, otherwise a coloured circle with the first letter. */
 @Composable
