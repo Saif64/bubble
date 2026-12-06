@@ -44,7 +44,7 @@ Owns: `MainActivity.kt` (navigation), `BubbleApp.kt` (`AppGraph`), `AndroidManif
 
 **Left, in order:**
 1. ~~Slice 7~~ done.
-2. ~~Slice 6b~~ done, except **"Move to People"**: a `category_override` table (spec §8) applied in `AppGraph.classify`, and an action to set it (screen 17's note says "long-press the chat"; long-press opens select mode, so it needs an entry point, ask the owner).
+2. ~~Slice 6b~~ done, with Move to People in the select-mode bar (owner's choice).
 3. **Slices 9, 10, 11:** scheduling (14, long-press send, dashed bubble already drawn by `ChatRow.Scheduled`), privacy (12, 18 + the Privacy entry for the block sheet), appearance (Appearance, 24 custom colour wired to the profile's Bubble colour row, 25, 26, high-contrast switch).
 4. **Slices 12b, 13b:** MMS receive and send (group sends are blocked in New message until then), group chat (5), + sheet (3), photos and links (21, and the profile row's count), members (22), backup UI (19).
 5. **Remaining:** Notification settings (15), Quick replies (20), Send from page, empty states (28) for search, Codes and Scheduled.

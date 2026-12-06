@@ -227,3 +227,5 @@
 
 **Not verified (no device):** first-sync time with thousands of texts, classification quality on the owner's real SMS.
 
+**Move to People (2026-12-06, follow-up):** `category_override(address, category)` in `bubble.db` v4 (`AutoMigration(3, 4)`). The owner chose the select-mode bar: while the inbox is filtered to a smart category, select mode's floating bar adds "People". It saves the override for each chosen chat's senders and refiles their past texts at once; the indexer applies overrides before block rules and the classifier (spec §10 order).
+
