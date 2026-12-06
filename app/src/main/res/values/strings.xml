@@ -17,4 +17,8 @@
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>
+
+    <string name="not_default_title">Bubble isn\'t your SMS app right now</string>
+    <string name="not_default_body">Your messages are safe. Make Bubble the default again to read and send them here.</string>
+    <string name="not_default_action">Make Bubble the default</string>
 </resources>
