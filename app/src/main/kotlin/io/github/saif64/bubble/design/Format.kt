@@ -1,7 +1,6 @@
 package io.github.saif64.bubble.design
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -17,7 +16,7 @@ fun listTime(
     yesterday: String = "Yesterday",
 ): String {
     val time = Instant.ofEpochMilli(millis).atZone(zone)
-    val days = ChronoUnit.DAYS.between(time.toLocalDate(), LocalDate.ofInstant(Instant.ofEpochMilli(now), zone))
+    val days = ChronoUnit.DAYS.between(time.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
     return when {
         days <= 0 -> time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
         days == 1L -> yesterday
