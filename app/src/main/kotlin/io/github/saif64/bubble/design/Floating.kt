@@ -1,0 +1,81 @@
+package io.github.saif64.bubble.design
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The raised surface every floating control sits on: fill, 0.5dp light edge, soft shadow (spec §6). */
+fun Modifier.floatingSurface(shape: Shape): Modifier =
+    this
+        .shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+        .background(BubbleColors.Surface, shape)
+        .border(BorderStroke(0.5.dp, BubbleColors.Border), shape)
+        .clip(shape)
+
+@Composable
+fun FloatingCircleButton(
+    icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    iconSize: Dp = 18.dp,
+    tint: Color = BubbleColors.Accent,
+) {
+    Box(
+        modifier =
+            modifier
+                .minimumInteractiveComponentSize()
+                .size(size)
+                .floatingSurface(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = contentDescription, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+@Composable
+fun FloatingPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 38.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(height / 2)
+    Row(
+        modifier =
+            modifier
+                .minimumInteractiveComponentSize()
+                .height(height)
+                .floatingSurface(shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
