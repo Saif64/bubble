@@ -1,6 +1,8 @@
 package io.github.saif64.bubble
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -9,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,13 +34,35 @@ import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
+    /** A chat to open, from a notification or a conversation shortcut. */
+    private var openThread by mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as BubbleApp).graph
+        // After a restore the back stack already holds the chat; don't open it again.
+        if (savedInstanceState == null) openThread = threadOf(intent)
         setContent {
-            BubbleTheme { BubbleRoot(graph) }
+            BubbleTheme { BubbleRoot(graph, openThread, onOpened = { openThread = null }) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openThread = threadOf(intent)
+    }
+
+    private fun threadOf(intent: Intent?) = intent?.getLongExtra(EXTRA_THREAD_ID, -1L)?.takeIf { it >= 0 }
+
+    companion object {
+        private const val EXTRA_THREAD_ID = "thread_id"
+
+        /** Opens Bubble on one chat. Explicit, so only Bubble handles it. */
+        fun openThread(
+            context: Context,
+            threadId: Long,
+        ): Intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_THREAD_ID, threadId)
     }
 }
 
@@ -46,7 +71,11 @@ private val RuntimePermissions =
 
 /** Shows the welcome or "no longer default" screen until Bubble holds the SMS role, then the app. */
 @Composable
-private fun BubbleRoot(graph: AppGraph) {
+private fun BubbleRoot(
+    graph: AppGraph,
+    openThread: Long?,
+    onOpened: () -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("bubble", 0) }
     var isDefault by remember { mutableStateOf(SmsRole.isHeld(context)) }
@@ -74,15 +103,24 @@ private fun BubbleRoot(graph: AppGraph) {
         }
 
         else -> {
-            AppScreens(graph)
+            AppScreens(graph, openThread, onOpened)
         }
     }
 }
 
 /** The app once Bubble is the default SMS app: a back stack of screens, each keeping its scroll and saved state. */
 @Composable
-private fun AppScreens(graph: AppGraph) {
+private fun AppScreens(
+    graph: AppGraph,
+    openThread: Long?,
+    onOpened: () -> Unit,
+) {
     val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOf(Route.Inbox)) }
+    LaunchedEffect(openThread) {
+        if (openThread == null) return@LaunchedEffect
+        if (stack.top != Route.Chat(openThread)) stack.push(Route.Chat(openThread))
+        onOpened()
+    }
     val saved = rememberSaveableStateHolder()
     val back = {
         saved.removeState(stack.top.key)
