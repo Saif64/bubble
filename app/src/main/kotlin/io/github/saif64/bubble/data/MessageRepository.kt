@@ -65,6 +65,7 @@ class MessageRepository(
                             address = c.getString(2).orEmpty(),
                             body = c.getString(3).orEmpty(),
                             date = c.getLong(4),
+                            dateSent = c.getLong(8),
                             outgoing = type != Sms.MESSAGE_TYPE_INBOX,
                             status = statusOf(type, c.getInt(6)),
                             subId = c.getInt(7),
@@ -93,6 +94,6 @@ class MessageRepository(
 
     companion object {
         private val PROJECTION =
-            arrayOf(Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.SUBSCRIPTION_ID)
+            arrayOf(Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.STATUS, Sms.SUBSCRIPTION_ID, Sms.DATE_SENT)
     }
 }

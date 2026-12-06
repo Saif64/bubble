@@ -31,7 +31,10 @@ class SentStatusReceiver : BroadcastReceiver() {
                 if (!last) return
                 val pdu = intent.getByteArrayExtra("pdu") ?: return
                 val status = SmsMessage.createFromPdu(pdu, intent.getStringExtra("format"))?.status ?: return
-                values.put(Sms.STATUS, deliveryStatus(status))
+                val delivery = deliveryStatus(status)
+                values.put(Sms.STATUS, delivery)
+                // Outgoing rows don't use date_sent, so it records when delivery was confirmed (the info card shows it).
+                if (delivery == Sms.STATUS_COMPLETE) values.put(Sms.DATE_SENT, System.currentTimeMillis())
             }
 
             else -> {

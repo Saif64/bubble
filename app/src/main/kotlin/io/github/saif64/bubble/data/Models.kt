@@ -19,6 +19,8 @@ data class Message(
     val address: String,
     val body: String,
     val date: Long,
+    /** Incoming: when the sender's network sent it. Outgoing: when the delivery report arrived (0 if none). */
+    val dateSent: Long,
     val outgoing: Boolean,
     val status: MessageStatus,
     val subId: Int,
