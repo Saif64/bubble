@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.PhoneLookup
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
@@ -13,6 +14,10 @@ import java.util.concurrent.ConcurrentHashMap
 data class ContactInfo(
     val name: String?,
     val photoUri: String?,
+    /** The number's type, like "Mobile". */
+    val label: String? = null,
+    /** The contact itself, for Android's contact editor. */
+    val contactUri: Uri? = null,
 )
 
 /** One phone number of a contact, for picking recipients. [label] is the number's type, like "Mobile". */
@@ -72,8 +77,20 @@ class ContactLookup(
     private fun query(address: String): ContactInfo {
         if (address.isBlank()) return ContactInfo(null, null)
         val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
-        resolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME, PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)?.use { c ->
-            if (c.moveToFirst()) return ContactInfo(c.getString(0), c.getString(1))
+        val projection =
+            arrayOf(
+                PhoneLookup.DISPLAY_NAME,
+                PhoneLookup.PHOTO_THUMBNAIL_URI,
+                PhoneLookup.TYPE,
+                PhoneLookup.LABEL,
+                PhoneLookup._ID,
+                PhoneLookup.LOOKUP_KEY,
+            )
+        resolver.query(uri, projection, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val label = Phone.getTypeLabel(context.resources, c.getInt(2), c.getString(3)).toString()
+                return ContactInfo(c.getString(0), c.getString(1), label, Contacts.getLookupUri(c.getLong(4), c.getString(5)))
+            }
         }
         return ContactInfo(null, null)
     }

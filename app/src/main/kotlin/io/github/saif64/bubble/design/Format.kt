@@ -74,3 +74,16 @@ fun taka(minor: Long): String {
     val sign = if (minor < 0) "-" else ""
     return "$sign৳$grouped" + if (poisha > 0) "." + poisha.toString().padStart(2, '0') else ""
 }
+
+/** A Bangladeshi mobile number with its middle hidden, as on the profile: "+880 1••• ••• 456". Others are shown as they are. */
+fun maskedNumber(address: String): String {
+    val digits = address.filter(Char::isDigit)
+    val local =
+        when {
+            digits.startsWith("880") -> "0" + digits.drop(3)
+            digits.startsWith("0") -> digits
+            else -> return address
+        }
+    if (local.length != 11) return address
+    return "+880 ${local[1]}••• ••• ${local.takeLast(3)}"
+}

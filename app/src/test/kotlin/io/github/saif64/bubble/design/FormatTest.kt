@@ -60,4 +60,14 @@ class FormatTest {
         assertEquals("৳8,140.50", taka(814_050))
         assertEquals("৳0.05", taka(5))
     }
+
+    @Test fun maskedNumber_hidesTheMiddle() {
+        assertEquals("+880 1••• ••• 456", maskedNumber("01711000456"))
+        assertEquals("+880 1••• ••• 456", maskedNumber("+8801811000456"))
+    }
+
+    @Test fun maskedNumber_leavesOthersAlone() {
+        assertEquals("16216", maskedNumber("16216"))
+        assertEquals("bKash", maskedNumber("bKash"))
+    }
 }

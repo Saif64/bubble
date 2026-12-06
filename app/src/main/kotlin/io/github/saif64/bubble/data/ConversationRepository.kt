@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.data
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.database.ContentObserver
 import android.net.Uri
 import androidx.core.net.toUri
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Emits once immediately and again whenever anything under [uri] changes. */
 fun ContentResolver.changes(uri: Uri): Flow<Unit> =
@@ -69,6 +71,12 @@ class ConversationRepository(
     /** One thread by id, for opening a chat directly (notification, inbox tap). */
     fun conversation(threadId: Long): Conversation? = loadConversations().firstOrNull { it.threadId == threadId }
 
+    /** Deletes whole threads from Android's message store (only the default SMS app may). */
+    suspend fun delete(threadIds: Collection<Long>) =
+        withContext(io) {
+            threadIds.forEach { id -> resolver.delete(ContentUris.withAppendedId(THREADS, id), null, null) }
+        }
+
     fun titleFor(recipients: List<String>): String = recipients.joinToString(", ") { contacts.find(it).name ?: it }
 
     private fun canonicalAddresses(): Map<Long, String> {
@@ -83,6 +91,7 @@ class ConversationRepository(
         val MMS_SMS: Uri = "content://mms-sms/".toUri()
         private val CONVERSATIONS: Uri = "content://mms-sms/conversations?simple=true".toUri()
         private val CANONICAL_ADDRESSES: Uri = "content://mms-sms/canonical-addresses".toUri()
+        private val THREADS: Uri = "content://mms-sms/conversations".toUri()
         private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
     }
 }
