@@ -47,4 +47,17 @@ class FormatTest {
     @Test fun stamp_yesterday() = assertEquals("Yesterday 18:10", stamp(at(5, 18, 10)))
 
     @Test fun stamp_thisWeek() = assertEquals("Wed 09:30", stamp(at(2, 9, 30)))
+
+    @Test fun taka_wholeAmountsHaveNoPoisha() = assertEquals("৳2,500", taka(250_000))
+
+    @Test fun taka_groupsInLakhs() {
+        assertEquals("৳999", taka(99_900))
+        assertEquals("৳1,00,000", taka(10_000_000))
+        assertEquals("৳12,34,56,789", taka(123_456_789_00))
+    }
+
+    @Test fun taka_keepsPoisha() {
+        assertEquals("৳8,140.50", taka(814_050))
+        assertEquals("৳0.05", taka(5))
+    }
 }
