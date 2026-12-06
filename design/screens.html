@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bubble · approved screens</title><style>body{margin:0;padding:24px 32px;background:#1d1d1f;color:#f5f5f7;font-family:-apple-system,system-ui,sans-serif}.subtitle{color:#a1a1a6}.mockup{background:#2d2d2f;border-radius:12px}</style></head><body>
+<style>
+  .bb-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+  @media (max-width: 440px) { .bb-wrap .ph { zoom: 0.82; } }
+  .bb-wrap .mockup { padding: 14px; }
+  .bb-wrap h3 { margin: 12px 0 2px; }
+  .bb-wrap p { margin: 0; }
+  .packs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
+  .pk { border: 1px solid #3a3a3c; background: transparent; color: inherit; border-radius: 18px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .pk.on { background: #30D158; color: #00210c; border-color: #30D158; font-weight: 700; }
+  .map { font-size: 14px; line-height: 1.8; margin: 0 0 1rem; }
+  .map b { color: #30D158; }
+  h2.sect { margin-top: 1.5rem; }
+  svg.ico { display: block; flex: none; }
+  .ph { width: 300px; height: 640px; margin: 0 auto; background: #000; border-radius: 46px; border: 8px solid #2b2b2e;
+        position: relative; overflow: hidden; color: #fff; font-family: -apple-system, system-ui, Roboto, sans-serif; font-size: 14px; }
+  .sb { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 13px; font-weight: 600; position: relative; z-index: 6; }
+  .isl { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 86px; height: 24px; background: #111; border-radius: 14px; z-index: 7; }
+  .sf { background: #1c1c1e; border: 0.5px solid rgba(255,255,255,.10); box-shadow: 0 6px 18px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); }
+  .fbtn { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #30D158; }
+  .fpill { flex: none; height: 38px; padding: 0 14px; border-radius: 19px; display: flex; align-items: center; color: #30D158; font-size: 15px; font-weight: 600; }
+  .bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 0; position: relative; z-index: 5; }
+  .bar .t { font-size: 16px; font-weight: 700; }
+  .big { font-size: 30px; font-weight: 800; padding: 4px 16px 8px; letter-spacing: -0.5px; }
+  .sec { color: #8e8e93; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; padding: 10px 18px 6px; }
+  .grp { margin: 0 12px 12px; background: #1c1c1e; border-radius: 14px; overflow: hidden; }
+  .it { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 42px; border-bottom: 0.5px solid #2c2c2e; }
+  .it:last-child { border-bottom: none; }
+  .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; color: #fff; }
+  .it .n { flex: 1; } .it .v { color: #8e8e93; font-size: 13px; } .ch { color: #48484a; }
+  .red { color: #ff453a; } .grn { color: #30D158; } .dim { color: #8e8e93; }
+  .tg { width: 42px; height: 26px; border-radius: 13px; background: #30D158; position: relative; flex: none; }
+  .tg::after { content: ""; position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+  .tg.off { background: #39393d; } .tg.off::after { right: auto; left: 2px; }
+  .seg { display: flex; background: #2c2c2e; border-radius: 10px; padding: 2px; margin: 8px 12px; }
+  .seg span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font-size: 12px; color: #c7c7cc; }
+  .seg span.on { background: #636366; color: #fff; font-weight: 600; }
+  .note { font-size: 12px; color: #8e8e93; padding: 0 26px 12px; line-height: 1.4; }
+  .row { display: flex; gap: 10px; padding: 8px 14px; align-items: center; }
+  .av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 18px; font-weight: 700; color: #fff; }
+  .rb { flex: 1; min-width: 0; border-bottom: 0.5px solid #2c2c2e; padding-bottom: 8px; }
+  .rh { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; }
+  .rh span:last-child { font-size: 12px; font-weight: 400; color: #8e8e93; }
+  .rp { font-size: 13px; color: #8e8e93; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unread .rh span:first-child::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #30D158; margin-right: 6px; vertical-align: middle; }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 0; padding: 4px 10px 8px; text-align: center; }
+  .pav { width: 68px; height: 68px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; font-size: 32px; position: relative; }
+  .pav .dot { position: absolute; top: 2px; right: 2px; width: 13px; height: 13px; border-radius: 50%; background: #30D158; border: 2px solid #000; }
+  .pn { font-size: 11px; color: #8e8e93; margin-top: 4px; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: linear-gradient(transparent, #000 60%); z-index: 3; }
+  .bottom { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; gap: 10px; padding: 0 14px; align-items: center; z-index: 4; }
+  .spill { flex: 1; height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 8px; padding: 0 16px; color: #8e8e93; font-size: 15px; }
+  .round { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #30D158; }
+  .thread { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.3; }
+  .ts { text-align: center; font-size: 11px; color: #8e8e93; margin: 4px 0 8px; }
+  .b { max-width: 76%; padding: 7px 12px; position: relative; border-radius: 18px; }
+  .in { align-self: flex-start; background: #262628; }
+  .out { align-self: flex-end; background: #30D158; color: #fff; }
+  .gap { margin-top: 8px; }
+  .meta { align-self: flex-end; font-size: 11px; color: #8e8e93; margin: 2px 4px 0; display: flex; gap: 4px; align-items: center; }
+  .react { position: absolute; top: -14px; left: -16px; width: 28px; height: 28px; border-radius: 50%; background: #3a3a3c; border: 2px solid #000; display: grid; place-items: center; font-size: 13px; }
+  .out.tail::before { content: ""; position: absolute; bottom: 0; right: -7px; width: 20px; height: 18px; background: #30D158; border-bottom-left-radius: 16px 14px; }
+  .out.tail::after  { content: ""; position: absolute; bottom: 0; right: -26px; width: 26px; height: 20px; background: #000; border-bottom-left-radius: 10px; }
+  .in.tail::before  { content: ""; position: absolute; bottom: 0; left: -7px; width: 20px; height: 18px; background: #262628; border-bottom-right-radius: 16px 14px; }
+  .in.tail::after   { content: ""; position: absolute; bottom: 0; left: -26px; width: 26px; height: 20px; background: #000; border-bottom-right-radius: 10px; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-start; padding: 6px 12px 10px; }
+  .who { text-align: center; } .who .a { width: 42px; height: 42px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; font-size: 22px; }
+  .who .nm { display: inline-block; margin-top: 4px; font-size: 11px; color: #e5e5ea; padding: 3px 10px; border-radius: 10px; }
+  .comp { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; gap: 8px; padding: 0 12px; align-items: center; z-index: 4; }
+  .field { flex: 1; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 14px; color: #636366; font-size: 14px; }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(3px); z-index: 3; }
+  .menu { position: absolute; z-index: 5; border-radius: 16px; background: #2c2c2e; box-shadow: 0 12px 30px rgba(0,0,0,.8); min-width: 190px; overflow: hidden; }
+  .menu div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 0.5px solid #3a3a3c; font-size: 14px; }
+  .menu div:last-child { border-bottom: none; }
+  .menu .l { display: flex; gap: 10px; align-items: center; }
+  .rbar { display: flex; gap: 2px; padding: 6px 8px; border-radius: 24px; background: #2c2c2e; box-shadow: 0 8px 24px rgba(0,0,0,.7); font-size: 20px; }
+  .rbar span { width: 30px; height: 30px; display: grid; place-items: center; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; background: #1c1c1e; border-radius: 24px 24px 0 0; padding: 8px 0 24px; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: #48484a; margin: 0 auto 10px; }
+  .thumbs { display: flex; gap: 6px; padding: 0 14px 10px; }
+  .thumbs i { flex: 1; aspect-ratio: 1; border-radius: 12px; display: block; }
+  .kb { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: #1b1b1d; padding: 10px 4px 0; z-index: 4; }
+  .kb div { display: flex; gap: 5px; justify-content: center; margin-bottom: 9px; }
+  .kb span { width: 24px; height: 36px; border-radius: 6px; background: #3a3a3c; font-size: 14px; display: grid; place-items: center; color: #e5e5ea; }
+  .kb span.w { width: 140px; } .kb span.m { width: 38px; background: #2a2a2c; font-size: 12px; }
+  .card { margin: 0 12px 10px; border-radius: 18px; background: #1c1c1e; padding: 12px 14px; }
+  .code { font-size: 26px; font-weight: 800; letter-spacing: 4px; font-variant-numeric: tabular-nums; }
+  .cp { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; color: #00210c; background: #30D158; border-radius: 14px; padding: 7px 12px; }
+  .chk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #48484a; flex: none; display: grid; place-items: center; color: #00210c; }
+  .chk.on { background: #30D158; border-color: #30D158; }
+  .float { position: absolute; left: 12px; right: 12px; bottom: 18px; height: 58px; border-radius: 29px; display: flex; justify-content: space-around; align-items: center; z-index: 4; font-size: 11px; font-weight: 600; }
+  .float span { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .noti { margin: 0 10px 8px; border-radius: 22px; background: rgba(40,40,44,.92); padding: 10px 12px; }
+  .noti .h { display: flex; gap: 6px; align-items: center; font-size: 11px; color: #c7c7cc; margin-bottom: 4px; }
+  .noti .h i { width: 18px; height: 18px; border-radius: 6px; background: #30D158; display: grid; place-items: center; color: #fff; }
+  .noti b { font-size: 14px; } .noti .x { font-size: 13px; color: #e5e5ea; }
+  .nact { display: flex; gap: 8px; margin-top: 8px; }
+  .nact span { display: flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 14px; background: #3a3a3c; }
+  .nact span.p { background: #30D158; color: #00210c; }
+  .pill-in { margin-top: 8px; height: 34px; border-radius: 17px; background: #3a3a3c; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 12px; font-size: 13px; color: #8e8e93; }
+  .sendc { width: 28px; height: 28px; border-radius: 50%; background: #30D158; color: #fff; display: grid; place-items: center; flex: none; }
+  .to { margin: 12px 12px 6px; min-height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; }
+  .chip { background: #173d24; color: #30D158; border-radius: 14px; padding: 5px 10px; font-weight: 600; font-size: 13px; }
+  .pick { display: flex; align-items: center; gap: 10px; padding: 7px 16px; }
+  .pick b { display: block; font-size: 15px; } .pick small { color: #8e8e93; font-size: 12px; }
+  .pick mark { background: none; color: #30D158; }
+  .simp { position: absolute; bottom: 68px; left: 12px; z-index: 4; display: flex; gap: 6px; align-items: center; font-size: 12px; color: #c7c7cc; border-radius: 12px; padding: 5px 10px; }
+  .sw { display: flex; gap: 8px; padding: 4px 0 10px; }
+  .sw i { width: 26px; height: 26px; border-radius: 50%; display: block; }
+  .sw i.on { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 4px #fff; }
+  .lab { font-size: 13px; color: #c7c7cc; }
+  .sl { height: 4px; border-radius: 2px; background: #3a3a3c; margin: 14px 0 12px; position: relative; }
+  .sl::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 45%; background: #30D158; border-radius: 2px; }
+  .sl::after { content: ""; position: absolute; left: 45%; top: -9px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #fff; }
+  .acts { display: flex; justify-content: space-around; padding: 0 20px 14px; font-size: 11px; color: #c7c7cc; text-align: center; }
+  .acts .fbtn { margin: 0 auto 4px; }
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0">
+<!-- Lucide icons (ISC, see LICENSE-lucide). One <symbol> per icon, id "lu-<name>". -->
+  <symbol id="lu-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></g></symbol>
+  <symbol id="lu-backup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18h.01" /> <path d="M12 2v8" /> <path d="m15 7-3 3-3-3" /> <path d="M6 18h.01" /> <rect x="2" y="14" width="20" height="8" rx="2" /></g></symbol>
+  <symbol id="lu-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></g></symbol>
+  <symbol id="lu-block" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M4.929 4.929 19.07 19.071" /></g></symbol>
+  <symbol id="lu-call" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></g></symbol>
+  <symbol id="lu-camera" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /></g></symbol>
+  <symbol id="lu-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></g></symbol>
+  <symbol id="lu-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></g></symbol>
+  <symbol id="lu-chevron" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></g></symbol>
+  <symbol id="lu-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></g></symbol>
+  <symbol id="lu-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></g></symbol>
+  <symbol id="lu-compose" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /> <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></g></symbol>
+  <symbol id="lu-contact" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v2" /> <path d="M7 21v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" /> <path d="M8 2v2" /> <circle cx="12" cy="10" r="3" /> <rect x="3" y="3" width="18" height="18" rx="2" /></g></symbol>
+  <symbol id="lu-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></g></symbol>
+  <symbol id="lu-delivered" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5" /> <path d="m22 10-7.5 7.5L13 16" /></g></symbol>
+  <symbol id="lu-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" /> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /> <path d="m2 2 20 20" /></g></symbol>
+  <symbol id="lu-filter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20" /> <path d="M6 12h12" /> <path d="M9 19h6" /></g></symbol>
+  <symbol id="lu-fingerprint" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" /> <path d="M14 13.12c0 2.38 0 6.38-1 8.88" /> <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" /> <path d="M2 12a10 10 0 0 1 18-6" /> <path d="M2 16h.01" /> <path d="M21.8 16c.2-2 .131-5.354 0-6" /> <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /> <path d="M8.65 22c.21-.66.45-1.32.57-2" /> <path d="M9 6.8a6 6 0 0 1 9 5.2v2" /></g></symbol>
+  <symbol id="lu-forward" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 17 5-5-5-5" /> <path d="M4 18v-2a4 4 0 0 1 4-4h12" /></g></symbol>
+  <symbol id="lu-grip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1" /> <circle cx="9" cy="5" r="1" /> <circle cx="9" cy="19" r="1" /> <circle cx="15" cy="12" r="1" /> <circle cx="15" cy="5" r="1" /> <circle cx="15" cy="19" r="1" /></g></symbol>
+  <symbol id="lu-heart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></g></symbol>
+  <symbol id="lu-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></g></symbol>
+  <symbol id="lu-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></g></symbol>
+  <symbol id="lu-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></g></symbol>
+  <symbol id="lu-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" /> <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" /> <path d="m9 15 6-6" /></g></symbol>
+  <symbol id="lu-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></g></symbol>
+  <symbol id="lu-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></g></symbol>
+  <symbol id="lu-money" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2" /> <circle cx="12" cy="12" r="2" /> <path d="M6 12h.01M18 12h.01" /></g></symbol>
+  <symbol id="lu-mute" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /> <path d="m2 2 20 20" /> <path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></g></symbol>
+  <symbol id="lu-palette" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" /> <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></g></symbol>
+  <symbol id="lu-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5" /> <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></g></symbol>
+  <symbol id="lu-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></g></symbol>
+  <symbol id="lu-react" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.267 2.08a10 10 0 1 0 8.653 8.653" /> <path d="M15 10V9" /> <path d="M16 5h6" /> <path d="M16.472 15a6 6 0 0 1-8.943 0" /> <path d="M19 2v6" /> <path d="M9 10V9" /></g></symbol>
+  <symbol id="lu-reply" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4" /> <path d="m9 17-5-5 5-5" /></g></symbol>
+  <symbol id="lu-scheduled" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v3" /> <path d="M17 15.5v1.7l1 .625" /> <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /> <path d="M3 9h9.873" /> <path d="M8 2v3" /> <circle cx="17" cy="17" r="5" /></g></symbol>
+  <symbol id="lu-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></g></symbol>
+  <symbol id="lu-send" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></g></symbol>
+  <symbol id="lu-settings" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></g></symbol>
+  <symbol id="lu-sim" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></g></symbol>
+  <symbol id="lu-sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></g></symbol>
+  <symbol id="lu-swipe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" /></g></symbol>
+  <symbol id="lu-tag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /> <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></g></symbol>
+  <symbol id="lu-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></g></symbol>
+  <symbol id="lu-unknown" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></g></symbol>
+  <symbol id="lu-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></g></symbol>
+  <symbol id="lu-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></g></symbol>
+  <symbol id="lu-zap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></g></symbol>
+</svg>
+
+
+<h2>Bubble: every screen</h2>
+<p class="subtitle">All 34 screens and states in the approved style, with real icons instead of emoji (emoji only appear as stand-in profile photos and in the reaction bar). Icons: Lucide.</p>
+<div class="map">
+  <b>Core</b> Inbox · Chat · New message · Settings · Appearance<br>
+  <b>Conversation</b> 1 Contact profile · 2 Long-press · 3 Attach · 4 Failed / scheduled / info · 5 Group chat<br>
+  <b>Inbox</b> 6 Filter menu · 7 Codes · 8 Money · 9 Select mode · 10 Search<br>
+  <b>Outside</b> 11 Welcome · 12 App lock · 13 Notifications · 14 Scheduled list<br>
+  <b>Settings</b> 15 Notifications · 16 Swipe actions · 17 Smart inbox · 18 Privacy · 19 Backup<br>
+  <b>More</b> 20 Quick replies · 21 Photos &amp; links · 22 Group members · 23 Block sheet · 24 Custom colour · 25 Wallpaper · 26 App icon · 27 Delete confirmation · 28 Empty states · 29 No longer default
+</div>
+
+<h2 class="sect">Core</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fpill sf">Edit</span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-filter"/></svg></span></div>
+    <div class="big">Messages</div>
+    <div class="pgrid">
+      <div><div class="pav" style="background:#cdb9f5">👩‍🦱</div><div class="pn">Ammu</div></div>
+      <div><div class="pav" style="background:#7cc0f0">😎<span class="dot"></span></div><div class="pn">Rafi</div></div>
+      <div><div class="pav" style="background:#f3d77a">🌸</div><div class="pn">Nusrat</div></div>
+    </div>
+    <div class="row"><div class="av" style="background:#e2136e">b</div><div class="rb"><div class="rh"><span>bKash</span><span>9:12</span></div><div class="rp">Cash In Tk 2,500.00 successful.</div></div></div>
+    <div class="row unread"><div class="av" style="background:#3a7bd5">R</div><div class="rb"><div class="rh"><span>Rafi</span><span>8:47</span></div><div class="rp">Are we still on for tonight? 🍕</div></div></div>
+    <div class="row"><div class="av" style="background:#48484a">#</div><div class="rb"><div class="rh"><span>16216</span><span>8:30</span></div><div class="rp">Your verification code is 482913.</div></div></div>
+    <div class="row"><div class="av" style="background:#c9762a">N</div><div class="rb"><div class="rh"><span>Nusrat</span><span>Yesterday</span></div><div class="rp">Sent you the photos from Cox's Bazar</div></div></div>
+    <div class="fade"></div>
+    <div class="bottom"><div class="spill sf"><svg class="ico" width="18" height="18"><use href="#lu-search"/></svg><span style="flex:1">Search</span><svg class="ico" width="18" height="18"><use href="#lu-mic"/></svg></div><div class="round sf"><svg class="ico" width="20" height="20"><use href="#lu-compose"/></svg></div></div>
+  </div><h3>Inbox</h3><p>Approved: iOS-faithful, floating buttons.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="hdr"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><div class="who"><div class="a" style="background:#7cc0f0">😎</div><div class="nm sf">Rafi ›</div></div><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-call"/></svg></span></div>
+    <div class="thread">
+      <div class="ts">SMS · Today 8:47 PM</div>
+      <div class="b in tail">Are we still on for tonight? 🍕</div>
+      <div class="b out gap">Yes! 8pm at the usual place</div>
+      <div class="b out tail">Bringing Nusrat too<span class="react">❤️</span></div>
+      <div class="meta"><svg class="ico" width="12" height="12"><use href="#lu-delivered"/></svg>Delivered</div>
+      <div class="b in gap">Perfect</div>
+      <div class="b in tail">Can you send the bKash for the tickets?</div>
+    </div>
+    <div class="comp"><span class="fbtn sf" style="color:#aeaeb2"><svg class="ico" width="18" height="18"><use href="#lu-plus"/></svg></span><span class="field sf"><span>Text Message · SMS</span><span style="color:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-mic"/></svg></span></span></div>
+  </div><h3>Chat</h3><p>Approved: iOS tails, floating header and composer.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="position:absolute;inset:52px 0 0;background:#0c0c0d;border-radius:22px 22px 0 0">
+      <div class="grab" style="margin-top:7px"></div>
+      <div class="bar" style="padding-top:0"><span class="fbtn sf" style="color:#c7c7cc"><svg class="ico" width="16" height="16"><use href="#lu-close"/></svg></span><span class="t">New Message</span><span style="width:38px"></span></div>
+      <div class="to sf"><span class="dim">To:</span><span class="chip">Nusrat</span><span style="flex:1;color:#8e8e93">Ra|</span><span class="fbtn" style="width:34px;height:34px;background:#2c2c2e"><svg class="ico" width="16" height="16"><use href="#lu-plus"/></svg></span></div>
+      <div class="sec">Contacts</div>
+      <div class="pick"><span class="av" style="width:36px;height:36px;background:#7cc0f0">😎</span><span><b><mark>Ra</mark>fi</b><small>Mobile · GP</small></span></div>
+      <div class="pick"><span class="av" style="width:36px;height:36px;background:#c9762a;font-size:15px">R</span><span><b><mark>Ra</mark>hat Bhai</b><small>Mobile · Robi</small></span></div>
+      <div class="pick"><span class="av" style="width:36px;height:36px;background:#5e5ce6;font-size:15px">T</span><span><b>Tanvir <mark>Ra</mark>hman</b><small>Work · Banglalink</small></span></div>
+    </div>
+    <div class="simp sf"><svg class="ico" width="14" height="14"><use href="#lu-sim"/></svg>From SIM 1 · GP ▾</div>
+    <div class="comp"><span class="fbtn sf" style="color:#aeaeb2"><svg class="ico" width="18" height="18"><use href="#lu-plus"/></svg></span><span class="field sf" style="color:#fff;padding-right:4px"><span>Running 10 min late 🙏</span><span class="sendc"><svg class="ico" width="16" height="16"><use href="#lu-send"/></svg></span></span></div>
+  </div><h3>New message</h3><p>Approved: sheet, contact chips, dual-SIM pick, long-press send to schedule.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span></span></div>
+    <div class="big">Settings</div>
+    <div class="grp">
+      <div class="it"><span class="ic" style="background:#30D158"><svg class="ico" width="16" height="16"><use href="#lu-palette"/></svg></span><span class="n">Appearance</span><span class="v">Black · Green</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#ff9f0a"><svg class="ico" width="16" height="16"><use href="#lu-bell"/></svg></span><span class="n">Notifications</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+    </div>
+    <div class="sec">Chats</div>
+    <div class="grp">
+      <div class="it"><span class="ic" style="background:#0a84ff"><svg class="ico" width="16" height="16"><use href="#lu-swipe"/></svg></span><span class="n">Swipe actions</span><span class="v">Pin · Delete</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#ff375f"><svg class="ico" width="16" height="16"><use href="#lu-react"/></svg></span><span class="n">Reactions</span><span class="v">Send as text</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#5e5ce6"><svg class="ico" width="16" height="16"><use href="#lu-sim"/></svg></span><span class="n">Send from</span><span class="v">Ask</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#64d2ff"><svg class="ico" width="16" height="16"><use href="#lu-delivered"/></svg></span><span class="n">Delivery reports</span><span class="tg"></span></div>
+    </div>
+    <div class="grp">
+      <div class="it"><span class="ic" style="background:#30D158"><svg class="ico" width="16" height="16"><use href="#lu-sparkles"/></svg></span><span class="n">Smart inbox</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#636366"><svg class="ico" width="16" height="16"><use href="#lu-lock"/></svg></span><span class="n">Privacy</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="ic" style="background:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-backup"/></svg></span><span class="n">Backup &amp; restore</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+    </div>
+  </div><h3>Settings</h3><p>Grouped list. Each row opens one of the pages in the Settings section below.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Appearance</span><span style="width:38px"></span></div>
+    <div style="margin:14px 12px 12px;border-radius:18px;border:0.5px solid #2c2c2e;padding:12px 14px;display:flex;flex-direction:column;gap:4px">
+      <div class="b in">Are we still on for tonight? 🍕</div><div class="b out">Yes! 8pm at the usual place</div>
+    </div>
+    <div class="grp"><div style="padding:8px 12px 2px">
+      <div class="lab">Theme</div>
+      <div class="seg" style="margin:8px 0"><span>Light</span><span>Dark</span><span class="on">Black</span><span>Auto</span></div>
+      <div class="lab">Accent &amp; my bubbles</div>
+      <div class="sw"><i class="on" style="background:#30D158"></i><i style="background:#0a84ff"></i><i style="background:#bf5af2"></i><i style="background:#ff9f0a"></i><i style="background:#ff375f"></i><i style="background:#64d2ff"></i><i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i></div>
+      <div class="lab">Their bubbles</div>
+      <div class="sw"><i class="on" style="background:#262628"></i><i style="background:#3a3a3c"></i><i style="background:#1c2a3a"></i><i style="background:#2a1f33"></i></div>
+      <div class="lab">Text size</div><div class="sl"></div>
+    </div></div>
+    <div class="grp"><div class="it"><span class="n">High-contrast bubbles</span><span class="tg off"></span></div><div class="it"><span class="n">Chat wallpaper</span><span class="v">None</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="n">App icon</span><span class="v">Green</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div></div>
+  </div><h3>Appearance</h3><p>Approved: live preview, theme, colours, text size, high-contrast bubbles, wallpaper, app icon.</p></div>
+
+</div>
+
+<h2 class="sect">Conversation</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="fpill sf">Edit</span></div>
+    <div style="text-align:center;padding:2px 0 12px"><div style="width:92px;height:92px;border-radius:50%;background:#7cc0f0;margin:0 auto;display:grid;place-items:center;font-size:48px">😎</div>
+      <div style="font-size:24px;font-weight:800;margin-top:8px">Rafi</div><div class="dim" style="font-size:13px">Mobile · GP · +880 1••• ••• 456</div></div>
+    <div class="acts"><span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-call"/></svg></span>Call</span><span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-search"/></svg></span>Search</span><span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-mute"/></svg></span>Mute</span><span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-pin"/></svg></span>Unpin</span></div>
+    <div class="sec" style="padding-top:2px">Just for Rafi</div>
+    <div class="grp">
+      <div class="it"><span class="n">Bubble colour</span><span style="width:16px;height:16px;border-radius:50%;background:#0a84ff"></span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+      <div class="it"><span class="n">Notification sound</span><span class="v">Pop</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div>
+    </div>
+    <div class="grp"><div class="it"><span class="n">Photos &amp; links</span><span class="v">14</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div></div>
+    <div class="grp"><div class="it red"><svg class="ico" width="16" height="16"><use href="#lu-block"/></svg>Block Rafi</div><div class="it red"><svg class="ico" width="16" height="16"><use href="#lu-trash"/></svg>Delete conversation</div></div>
+  </div><h3>1 · Contact profile</h3><p>Tap the name pill in a chat. Call, search this chat, mute or pin. Give this person their own bubble colour and sound. Block and delete sit at the bottom. "Edit" opens the phone's own contact editor.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="hdr"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><div class="who"><div class="a" style="background:#7cc0f0">😎</div><div class="nm sf">Rafi ›</div></div><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-call"/></svg></span></div>
+    <div class="thread"><div class="b in tail">Are we still on for tonight? 🍕</div><div class="b out tail gap">Yes! 8pm at the usual place</div></div>
+    <div class="shade"></div>
+    <div style="position:absolute;z-index:5;left:12px;top:250px"><div class="rbar"><span>❤️</span><span>👍</span><span>👎</span><span>😂</span><span>‼️</span><span>❓</span><span style="color:#c7c7cc"><svg class="ico" width="20" height="20"><use href="#lu-react"/></svg></span></div></div>
+    <div style="position:absolute;z-index:5;left:12px;top:296px;width:236px"><div class="b in" style="max-width:100%;transform:scale(1.04);transform-origin:left">Can you send the bKash for the tickets?</div></div>
+    <div class="menu" style="left:12px;top:360px"><div>Reply<svg class="ico" width="18" height="18"><use href="#lu-reply"/></svg></div><div>Copy<svg class="ico" width="18" height="18"><use href="#lu-copy"/></svg></div><div>Forward<svg class="ico" width="18" height="18"><use href="#lu-forward"/></svg></div><div>Info<svg class="ico" width="18" height="18"><use href="#lu-info"/></svg></div><div class="red">Delete<svg class="ico" width="18" height="18"><use href="#lu-trash"/></svg></div></div>
+  </div><h3>2 · Long-press a message</h3><p>Everything else blurs, the message lifts, reactions appear above and actions below. If the message contains a code or an amount, "Copy code" is added to the menu.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="hdr"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><div class="who"><div class="a" style="background:#7cc0f0">😎</div><div class="nm sf">Rafi ›</div></div><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-call"/></svg></span></div>
+    <div class="thread"><div class="b in tail">Can you send the bKash for the tickets?</div></div>
+    <div class="shade" style="background:rgba(0,0,0,.45)"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="sec" style="padding-top:0">Recent photos</div>
+      <div class="thumbs"><i style="background:linear-gradient(135deg,#f6a35c,#e2546b)"></i><i style="background:linear-gradient(135deg,#4facfe,#00f2fe)"></i><i style="background:linear-gradient(135deg,#43e97b,#38f9d7)"></i><i style="background:linear-gradient(135deg,#a18cd1,#fbc2eb)"></i></div>
+      <div class="grp" style="background:#2c2c2e">
+        <div class="it"><span class="ic" style="background:#0a84ff"><svg class="ico" width="16" height="16"><use href="#lu-image"/></svg></span><span class="n">Photos</span><span class="v">MMS</span></div>
+        <div class="it"><span class="ic" style="background:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-camera"/></svg></span><span class="n">Camera</span></div>
+        <div class="it"><span class="ic" style="background:#ff9f0a"><svg class="ico" width="16" height="16"><use href="#lu-contact"/></svg></span><span class="n">Share a contact</span></div>
+        <div class="it"><span class="ic" style="background:#bf5af2"><svg class="ico" width="16" height="16"><use href="#lu-zap"/></svg></span><span class="n">Quick replies</span></div>
+        <div class="it"><span class="ic" style="background:#30D158"><svg class="ico" width="16" height="16"><use href="#lu-scheduled"/></svg></span><span class="n">Send later</span></div>
+      </div>
+    </div>
+  </div><h3>3 · The + button</h3><p>A sheet with recent photos on top (sent as MMS), plus camera, share a contact card, your saved quick replies, and send later.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="hdr"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><div class="who"><div class="a" style="background:#cdb9f5">👩‍🦱</div><div class="nm sf">Ammu ›</div></div><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-call"/></svg></span></div>
+    <div class="thread">
+      <div class="ts">Today 6:10 PM</div>
+      <div class="b out tail">Reached home safely</div>
+      <div class="meta"><svg class="ico" width="12" height="12"><use href="#lu-delivered"/></svg>Delivered · SIM 1</div>
+      <div style="align-self:flex-end;display:flex;align-items:center;gap:6px;margin-top:10px"><div class="b out tail" style="opacity:.75">Buying the medicine now</div><span style="width:20px;height:20px;border-radius:50%;background:#ff453a;display:grid;place-items:center;font-weight:900;font-size:12px">!</span></div>
+      <div class="meta red">Not delivered · Tap to try again</div>
+      <div class="b out gap" style="background:transparent;border:1.5px dashed #30D158;color:#c7c7cc">Happy birthday Ammu! 🎂</div>
+      <div class="meta grn"><svg class="ico" width="12" height="12"><use href="#lu-clock"/></svg>Sends tomorrow 8:00 AM · Edit</div>
+      <div class="menu" style="position:relative;margin:14px 0 0 auto;min-width:0;width:200px"><div><span class="dim">Sent</span>6:10 PM</div><div><span class="dim">Delivered</span>6:11 PM</div><div><span class="dim">From</span>SIM 1 · GP</div><div><span class="dim">Parts</span>1 SMS</div></div>
+    </div>
+    <div class="comp"><span class="fbtn sf" style="color:#aeaeb2"><svg class="ico" width="18" height="18"><use href="#lu-plus"/></svg></span><span class="field sf"><span>Text Message · SMS</span><span style="color:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-mic"/></svg></span></span></div>
+  </div><h3>4 · Failed, scheduled, info</h3><p>A failed message gets a red "!" and retries on tap. A scheduled one shows as a dashed bubble until it sends. Swipe left on a message to see sent and delivered times, which SIM sent it, and how many SMS parts it took.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="hdr"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span>
+      <div class="who"><div style="display:flex;justify-content:center"><span class="a" style="width:34px;height:34px;background:#7cc0f0;font-size:16px;margin:0">😎</span><span class="a" style="width:34px;height:34px;background:#f3d77a;font-size:16px;margin:0 0 0 -10px">🌸</span><span class="a" style="width:34px;height:34px;background:#c9762a;font-size:14px;margin:0 0 0 -10px">R</span></div><div class="nm sf">Cox's Bazar Trip · 4 ›</div></div><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-users"/></svg></span></div>
+    <div class="thread">
+      <div style="font-size:11px;color:#8e8e93;margin-left:40px">Nusrat</div>
+      <div style="display:flex;gap:6px;align-items:flex-end"><span class="av" style="width:28px;height:28px;font-size:14px;background:#f3d77a">🌸</span><div style="width:170px;height:120px;border-radius:18px;background:linear-gradient(160deg,#4facfe,#f6d365);display:grid;place-items:center;color:#fff"><svg class="ico" width="36" height="36"><use href="#lu-image"/></svg></div></div>
+      <div style="font-size:11px;color:#8e8e93;margin:8px 0 0 40px">Rahat Bhai</div>
+      <div style="display:flex;gap:6px;align-items:flex-end"><span class="av" style="width:28px;height:28px;font-size:13px;background:#c9762a">R</span><div class="b in tail">Bus leaves at 10 pm sharp</div></div>
+      <div class="b out tail gap">I'll bring snacks 🍿</div>
+    </div>
+    <div class="comp"><span class="fbtn sf" style="color:#aeaeb2"><svg class="ico" width="18" height="18"><use href="#lu-plus"/></svg></span><span class="field sf"><span>Group MMS</span><span style="color:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-mic"/></svg></span></span></div>
+  </div><h3>5 · Group chat</h3><p>Group texts arrive as MMS. Stacked avatars and the group name sit at the top; each sender's name and avatar sit beside their messages, and photos show inline. The top-right button lists the members.</p></div>
+
+</div>
+
+<h2 class="sect">Inbox states</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fpill sf">Edit</span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-filter"/></svg></span></div>
+    <div class="big">Messages</div>
+    <div class="row"><div class="av" style="background:#e2136e">b</div><div class="rb"><div class="rh"><span>bKash</span><span>9:12</span></div><div class="rp">Cash In Tk 2,500.00 successful.</div></div></div>
+    <div class="row"><div class="av" style="background:#3a7bd5">R</div><div class="rb"><div class="rh"><span>Rafi</span><span>8:47</span></div><div class="rp">Are we still on for tonight? 🍕</div></div></div>
+    <div class="shade" style="backdrop-filter:none;background:rgba(0,0,0,.5)"></div>
+    <div class="menu" style="right:12px;top:100px;min-width:220px">
+      <div><span class="l grn"><svg class="ico" width="16" height="16"><use href="#lu-check"/></svg>All messages</span><span class="dim">48</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-users"/></svg>People</span><span class="dim">21</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-key"/></svg>Codes</span><span class="dim">6</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-money"/></svg>Money</span><span class="dim">9</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-tag"/></svg>Promos</span><span class="dim">12</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-unknown"/></svg>Unknown senders</span><span class="dim">4</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-block"/></svg>Spam &amp; blocked</span><span class="dim">3</span></div>
+      <div><span class="l"><svg class="ico" width="16" height="16"><use href="#lu-scheduled"/></svg>Scheduled</span><span class="dim">3</span></div>
+    </div>
+  </div><h3>6 · Filter menu</h3><p>The top-right button is the smart inbox: People, Codes, Money, Promos, Unknown senders, Spam &amp; blocked and Scheduled, each with a count.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-filter"/></svg></span></div>
+    <div class="big">Codes</div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="code">482 913</span><span class="cp"><svg class="ico" width="14" height="14"><use href="#lu-copy"/></svg>Copy</span></div><div class="dim" style="font-size:12px;margin-top:4px">16216 · Login code · 8:30 AM</div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="code">739 204</span><span class="cp"><svg class="ico" width="14" height="14"><use href="#lu-copy"/></svg>Copy</span></div><div class="dim" style="font-size:12px;margin-top:4px">bKash · Verification · 7:58 AM</div></div>
+    <div class="card" style="opacity:.55"><div style="display:flex;justify-content:space-between;align-items:center"><span class="code">5521</span><span class="cp" style="background:#3a3a3c;color:#c7c7cc"><svg class="ico" width="14" height="14"><use href="#lu-copy"/></svg>Copy</span></div><div class="dim" style="font-size:12px;margin-top:4px">Daraz · Yesterday</div></div>
+    <div class="note" style="padding-top:4px">Codes delete themselves 24 h after they arrive. Change this in Settings.</div>
+  </div><h3>7 · Codes</h3><p>Every OTP in large, easy-to-read digits with a Copy button. Older codes fade and delete themselves after the time you choose.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-filter"/></svg></span></div>
+    <div class="big">Money</div>
+    <div class="card"><div class="dim" style="font-size:12px">December so far</div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px"><span><span class="dim" style="font-size:12px">In</span><br><b class="grn" style="font-size:20px">৳12,500</b></span><span style="text-align:right"><span class="dim" style="font-size:12px">Out</span><br><b style="font-size:20px">৳4,320</b></span></div>
+      <div style="height:6px;border-radius:3px;background:#3a3a3c;margin-top:8px;overflow:hidden"><div style="width:74%;height:100%;background:#30D158"></div></div></div>
+    <div class="row"><div class="av" style="background:#e2136e">b</div><div class="rb"><div class="rh"><span>Cash In</span><span style="font-weight:700;color:#30D158;font-size:14px">+৳2,500</span></div><div class="rp">bKash · Today 9:12</div></div></div>
+    <div class="row"><div class="av" style="background:#f15a29">N</div><div class="rb"><div class="rh"><span>Send Money</span><span style="font-weight:700;font-size:14px;color:#fff">−৳1,000</span></div><div class="rp">Nagad · Yesterday</div></div></div>
+    <div class="row"><div class="av" style="background:#0a84ff"><svg class="ico" width="18" height="18"><use href="#lu-money"/></svg></div><div class="rb"><div class="rh"><span>Card purchase</span><span style="font-weight:700;font-size:14px;color:#fff">−৳1,820</span></div><div class="rp">Bank · 4 Dec</div></div></div>
+    <div class="note" style="padding-top:8px">Amounts are read from your SMS on this phone. Nothing is uploaded.</div>
+  </div><h3>8 · Money</h3><p>bKash, Nagad and bank SMS as a simple list, with this month's money in and out. Tap a row to open the original SMS.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fpill sf">Done</span><span class="t">2 selected</span><span class="fpill sf" style="font-size:13px">All</span></div>
+    <div class="big" style="font-size:24px">Messages</div>
+    <div class="row"><span class="chk on"><svg class="ico" width="14" height="14"><use href="#lu-check"/></svg></span><div class="av" style="background:#e2136e">b</div><div class="rb"><div class="rh"><span>bKash</span><span>9:12</span></div><div class="rp">Cash In Tk 2,500.00 successful.</div></div></div>
+    <div class="row"><span class="chk"></span><div class="av" style="background:#3a7bd5">R</div><div class="rb"><div class="rh"><span>Rafi</span><span>8:47</span></div><div class="rp">Are we still on for tonight? 🍕</div></div></div>
+    <div class="row"><span class="chk on"><svg class="ico" width="14" height="14"><use href="#lu-check"/></svg></span><div class="av" style="background:#48484a">#</div><div class="rb"><div class="rh"><span>16216</span><span>8:30</span></div><div class="rp">Your verification code is 482913.</div></div></div>
+    <div class="row"><span class="chk"></span><div class="av" style="background:#c9762a">N</div><div class="rb"><div class="rh"><span>Nusrat</span><span>Yest.</span></div><div class="rp">Sent you the photos</div></div></div>
+    <div class="float sf"><span class="grn"><svg class="ico" width="18" height="18"><use href="#lu-delivered"/></svg>Read</span><span class="grn"><svg class="ico" width="18" height="18"><use href="#lu-pin"/></svg>Pin</span><span class="grn"><svg class="ico" width="18" height="18"><use href="#lu-mute"/></svg>Mute</span><span class="red"><svg class="ico" width="18" height="18"><use href="#lu-trash"/></svg>Delete</span></div>
+  </div><h3>9 · Select mode</h3><p>Opened from Edit or by long-pressing a chat. Selected chats get green checks, and a floating bar offers Read, Pin, Mute and Delete. Delete asks before removing anything.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="display:flex;gap:8px;padding:12px 12px 6px;align-items:center"><span class="field sf" style="color:#fff;justify-content:flex-start;gap:8px;height:42px;border-radius:21px"><span style="color:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-search"/></svg></span>tickets</span><span class="fpill sf" style="font-size:14px">Cancel</span></div>
+    <div class="sec">Messages · 3</div>
+    <div class="row"><div class="av" style="background:#3a7bd5">R</div><div class="rb"><div class="rh"><span>Rafi</span><span>8:47</span></div><div class="rp">Can you send the bKash for the <b style="color:#fff">tickets</b>?</div></div></div>
+    <div class="row"><div class="av" style="background:#c9762a">C</div><div class="rb"><div class="rh"><span>Cox's Bazar Trip</span><span>Mon</span></div><div class="rp">Bus <b style="color:#fff">tickets</b> are booked for Friday</div></div></div>
+    <div class="row"><div class="av" style="background:#48484a">S</div><div class="rb"><div class="rh"><span>Shohoz</span><span>Mon</span></div><div class="rp">Your <b style="color:#fff">tickets</b> PNR 8XK2 confirmed</div></div></div>
+    <div class="kb"><div><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div><div><span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span></div><div><span class="m">⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span class="m">⌫</span></div><div><span class="m">123</span><span class="w">space</span><span class="m" style="background:#30D158;color:#00210c">go</span></div></div>
+  </div><h3>10 · Search</h3><p>The search pill moves to the top and results update as you type, with the match highlighted. It covers names, numbers and every message, and runs entirely on the phone.</p></div>
+
+</div>
+
+<h2 class="sect">First run &amp; outside the app</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="text-align:center;padding-top:70px">
+      <div style="width:96px;height:96px;border-radius:30px;background:#30D158;margin:0 auto;display:grid;place-items:center;color:#fff;box-shadow:0 12px 40px rgba(48,209,88,.35)"><svg class="ico" width="48" height="48"><use href="#lu-chat"/></svg></div>
+      <div style="font-size:32px;font-weight:800;margin-top:18px">Bubble</div>
+      <div class="dim" style="margin-top:4px">Your texts, your way.</div>
+    </div>
+    <div style="padding:34px 30px 0;display:flex;flex-direction:column;gap:16px;font-size:14px">
+      <div style="display:flex;gap:12px;align-items:center"><span class="grn"><svg class="ico" width="20" height="20"><use href="#lu-lock"/></svg></span>No internet access. Messages never leave this phone.</div>
+      <div style="display:flex;gap:12px;align-items:center"><span class="grn"><svg class="ico" width="20" height="20"><use href="#lu-key"/></svg></span>Codes and bKash alerts sorted for you.</div>
+      <div style="display:flex;gap:12px;align-items:center"><span class="grn"><svg class="ico" width="20" height="20"><use href="#lu-palette"/></svg></span>Make every colour and sound your own.</div>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:40px;text-align:center">
+      <div style="height:52px;border-radius:26px;background:#30D158;color:#00210c;font-weight:800;display:grid;place-items:center;font-size:15px">Set as default SMS app</div>
+      <div class="dim" style="font-size:12px;margin-top:10px">Next: contacts and notifications. Change it back anytime in Settings.</div>
+    </div>
+  </div><h3>11 · Welcome &amp; default SMS</h3><p>Shown on first launch. One button brings up Android's "set as default SMS app" prompt, then the contacts and notifications prompts. Until Bubble is the default, this is the only screen it shows.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="text-align:center;padding-top:150px">
+      <div style="display:flex;justify-content:center"><svg class="ico" width="40" height="40"><use href="#lu-lock"/></svg></div>
+      <div style="font-size:20px;font-weight:700;margin-top:10px">Bubble is locked</div>
+      <div class="dim" style="margin-top:4px;font-size:13px">Touch the sensor to open</div>
+      <div class="sf" style="width:84px;height:84px;border-radius:50%;margin:60px auto 0;display:grid;place-items:center;color:#30D158;box-shadow:0 0 0 10px rgba(48,209,88,.12),0 0 0 22px rgba(48,209,88,.06)"><svg class="ico" width="40" height="40"><use href="#lu-fingerprint"/></svg></div>
+      <div class="grn" style="margin-top:40px;font-weight:600">Use PIN</div>
+    </div>
+  </div><h3>12 · App lock</h3><p>When lock is on, this screen appears on opening Bubble or returning after your chosen delay. It uses your fingerprint, with the phone PIN as a fallback. The recent-apps preview stays blank too.</p></div>
+
+  <div class="mockup"><div class="ph" style="background:linear-gradient(180deg,#1a2a3a,#0b1a12)">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="text-align:center;padding:26px 0 18px"><div style="font-size:54px;font-weight:300">9:41</div><div style="font-size:13px;color:#e5e5ea">Sunday, 6 December</div></div>
+    <div class="noti"><div class="h"><i><svg class="ico" width="12" height="12"><use href="#lu-chat"/></svg></i>Bubble · 16216 · now</div><div class="x">Your verification code is <b>482913</b></div><div class="nact"><span class="p"><svg class="ico" width="14" height="14"><use href="#lu-copy"/></svg>Copy 482913</span><span>Mark read</span></div></div>
+    <div class="noti"><div class="h"><i><svg class="ico" width="12" height="12"><use href="#lu-chat"/></svg></i>Bubble · Rafi · 2m</div><b>Rafi</b><div class="x">Can you send the bKash for the tickets?</div><div class="pill-in">Reply to Rafi…<span class="sendc"><svg class="ico" width="14" height="14"><use href="#lu-send"/></svg></span></div></div>
+    <div class="noti"><div class="h"><i><svg class="ico" width="12" height="12"><use href="#lu-chat"/></svg></i>Bubble · bKash · 9:12</div><div class="x">Received <b>৳2,500</b> · Balance ৳8,140</div></div>
+    <div class="noti" style="opacity:.8"><div class="h"><i><svg class="ico" width="12" height="12"><use href="#lu-chat"/></svg></i>Bubble</div><div class="x">2 new messages</div></div>
+  </div><h3>13 · Notifications</h3><p>OTP alerts get a "Copy code" button, chats let you reply from the shade, and money alerts show the amount. With "Hide previews when locked" on, the lock screen shows only "2 new messages".</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span></span></div>
+    <div class="big">Scheduled</div>
+    <div class="card"><div style="display:flex;justify-content:space-between"><b>Ammu</b><span class="grn" style="font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center"><svg class="ico" width="12" height="12"><use href="#lu-clock"/></svg>Tomorrow 8:00 AM</span></div><div class="dim" style="font-size:13px;margin-top:4px">Happy birthday Ammu! 🎂</div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between"><b>Office group</b><span class="grn" style="font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center"><svg class="ico" width="12" height="12"><use href="#lu-clock"/></svg>Mon 9:30 AM</span></div><div class="dim" style="font-size:13px;margin-top:4px">Running late today, start without me</div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between"><b>Rafi</b><span class="grn" style="font-size:12px;font-weight:700;display:flex;gap:4px;align-items:center"><svg class="ico" width="12" height="12"><use href="#lu-clock"/></svg>Every Fri 6 PM</span></div><div class="dim" style="font-size:13px;margin-top:4px">Football tonight?</div></div>
+    <div class="note">Tap to edit, swipe left to cancel. Scheduled texts send even when Bubble is closed, as long as the phone is on.</div>
+  </div><h3>14 · Scheduled list</h3><p>Every text waiting to go out, in one place (also under Filter → Scheduled). Edit or cancel any of them, including repeating ones like "every Friday".</p></div>
+
+</div>
+
+<h2 class="sect">Settings pages</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Notifications</span><span style="width:38px"></span></div>
+    <div style="height:12px"></div>
+    <div class="grp"><div class="it"><span class="n">Sound</span><span class="v">Bubble pop</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="n">Vibrate</span><span class="tg"></span></div><div class="it"><span class="n">Pop-up on screen</span><span class="tg"></span></div></div>
+    <div class="sec">Smart</div>
+    <div class="grp"><div class="it"><span class="n">Copy button on codes</span><span class="tg"></span></div><div class="it"><span class="n">Silent promos</span><span class="tg"></span></div><div class="it"><span class="n">Silent unknown senders</span><span class="tg off"></span></div></div>
+    <div class="sec">Just for them</div>
+    <div class="grp"><div class="it"><span class="av" style="width:28px;height:28px;font-size:14px;background:#cdb9f5">👩‍🦱</span><span class="n">Ammu</span><span class="v">Bells · always ring</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="av" style="width:28px;height:28px;font-size:14px;background:#7cc0f0">😎</span><span class="n">Rafi</span><span class="v">Pop</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it grn"><svg class="ico" width="16" height="16"><use href="#lu-plus"/></svg>Add person</div></div>
+  </div><h3>15 · Notification settings</h3><p>Your default sound, vibration and pop-up, plus smart rules like a copy button on codes and silent promos. Anyone can get their own sound or always ring through Do Not Disturb.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Swipe actions</span><span style="width:38px"></span></div>
+    <div style="margin:18px 12px 14px;border-radius:14px;overflow:hidden;display:flex;background:#1c1c1e">
+      <div style="width:64px;background:#30D158;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;color:#00210c;font-size:11px;font-weight:700"><svg class="ico" width="18" height="18"><use href="#lu-pin"/></svg>Pin</div>
+      <div class="row" style="flex:1;padding:10px"><div class="av" style="background:#3a7bd5">R</div><div style="min-width:0"><div style="font-weight:700">Rafi</div><div class="rp">Are we still on…</div></div></div>
+      <div style="width:64px;background:#ff453a;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;font-size:11px;font-weight:700"><svg class="ico" width="18" height="18"><use href="#lu-trash"/></svg>Delete</div>
+    </div>
+    <div class="sec">Swipe right</div>
+    <div class="seg"><span class="on">Pin</span><span>Read</span><span>Mute</span><span>Off</span></div>
+    <div class="sec">Swipe left</div>
+    <div class="seg"><span class="on">Delete</span><span>Read</span><span>Mute</span><span>Off</span></div>
+    <div class="note">Delete always asks first. Inside a chat, swiping a message shows its time and info.</div>
+  </div><h3>16 · Swipe actions</h3><p>Pick what swiping a chat left or right does. The preview at the top updates as you change it.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Smart inbox</span><span style="width:38px"></span></div>
+    <div style="height:12px"></div>
+    <div class="grp"><div class="it"><span class="ic" style="background:#30D158"><svg class="ico" width="16" height="16"><use href="#lu-key"/></svg></span><span class="n">Codes</span><span class="tg"></span></div><div class="it"><span class="ic" style="background:#e2136e"><svg class="ico" width="16" height="16"><use href="#lu-money"/></svg></span><span class="n">Money</span><span class="tg"></span></div><div class="it"><span class="ic" style="background:#8e8e93"><svg class="ico" width="16" height="16"><use href="#lu-tag"/></svg></span><span class="n">Promos</span><span class="tg"></span></div><div class="it"><span class="ic" style="background:#636366"><svg class="ico" width="16" height="16"><use href="#lu-unknown"/></svg></span><span class="n">Unknown senders</span><span class="tg"></span></div></div>
+    <div class="sec">Delete codes after</div>
+    <div class="seg"><span>1 h</span><span class="on">24 h</span><span>7 days</span><span>Never</span></div>
+    <div class="sec">Promos</div>
+    <div class="grp"><div class="it"><span class="n">Keep out of main inbox</span><span class="tg"></span></div><div class="it"><span class="n">Delete promos after</span><span class="v">30 days</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div></div>
+    <div class="note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to People.</div>
+  </div><h3>17 · Smart inbox</h3><p>Turn each category on or off, choose when codes and promos delete themselves, and move anything that was sorted wrongly.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Privacy</span><span style="width:38px"></span></div>
+    <div style="height:12px"></div>
+    <div class="grp"><div class="it"><span class="ic" style="background:#636366"><svg class="ico" width="16" height="16"><use href="#lu-fingerprint"/></svg></span><span class="n">Fingerprint lock</span><span class="tg"></span></div><div class="it"><span class="ic" style="background:#636366"><svg class="ico" width="16" height="16"><use href="#lu-clock"/></svg></span><span class="n">Lock after</span><span class="v">1 min</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="ic" style="background:#636366"><svg class="ico" width="16" height="16"><use href="#lu-eyeoff"/></svg></span><span class="n">Hide previews when locked</span><span class="tg"></span></div></div>
+    <div class="sec">Blocked · 3</div>
+    <div class="grp"><div class="it"><span class="n">+880 1••• ••• 019</span><span class="red" style="font-size:13px">Unblock</span></div><div class="it"><span class="n">"lottery", "you won"</span><span class="v">Words</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it grn"><svg class="ico" width="16" height="16"><use href="#lu-block"/></svg>Block a number or word</div></div>
+    <div class="note">Blocked texts still arrive, so nothing is lost. They go straight to Spam &amp; blocked with no notification.</div>
+  </div><h3>18 · Privacy &amp; blocking</h3><p>App lock and how soon it kicks in, plus hiding previews on the lock screen. Block numbers or words: those texts go silently into Spam &amp; blocked.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Backup</span><span style="width:38px"></span></div>
+    <div class="card" style="margin-top:18px;text-align:center"><div class="grn" style="display:flex;justify-content:center;margin-bottom:6px"><svg class="ico" width="30" height="30"><use href="#lu-backup"/></svg></div><b>Last backup: 1 Dec, 11:02 PM</b><div class="dim" style="font-size:12px;margin-top:2px">4,812 messages · 38 MB · Encrypted</div></div>
+    <div class="grp"><div class="it grn">Back up now</div><div class="it"><span class="n">Automatic backup</span><span class="v">Weekly</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="n">Save to</span><span class="v">Documents/Bubble</span><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-chevron"/></svg></span></div><div class="it"><span class="n">Include photos</span><span class="tg off"></span></div></div>
+    <div class="grp"><div class="it grn">Restore from a file…</div></div>
+    <div class="note">Backups are a password-protected file on your phone. Bubble has no internet, so to keep a copy off the phone, move the file to your PC or Drive yourself.</div>
+  </div><h3>19 · Backup &amp; restore</h3><p>A password-protected backup file, made by hand or weekly. Restore it on a new phone. No cloud, so you decide where the file goes.</p></div>
+
+</div>
+
+<h2 class="sect">More screens &amp; states</h2>
+<div class="bb-wrap">
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Quick replies</span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-plus"/></svg></span></div>
+    <div style="height:14px"></div>
+    <div class="grp">
+      <div class="it"><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-grip"/></svg></span><span class="n">On my way 🚗</span></div>
+      <div class="it"><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-grip"/></svg></span><span class="n">Call you back in 5 minutes</span></div>
+      <div class="it"><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-grip"/></svg></span><span class="n">Can't talk now, text me</span></div>
+      <div class="it"><span class="ch"><svg class="ico" width="16" height="16"><use href="#lu-grip"/></svg></span><span class="n">পৌঁছে গেছি, ধন্যবাদ!</span></div>
+    </div>
+    <div class="note">Tap to edit, drag to reorder, swipe left to delete. Quick replies appear in the + sheet and as one-tap chips in notifications.</div>
+  </div><h3>20 · Quick replies</h3><p>Manage your saved replies, including Bangla ones. Opened from the + sheet or from Settings → Chats.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Rafi</span><span style="width:38px"></span></div>
+    <div class="seg" style="margin:14px 12px 10px"><span class="on">Photos · 11</span><span>Links · 3</span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 12px">
+      <i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#f6a35c,#e2546b)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#4facfe,#00f2fe)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#43e97b,#38f9d7)"></i>
+      <i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#a18cd1,#fbc2eb)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#f093fb,#f5576c)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#5ee7df,#b490ca)"></i>
+      <i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#fccb90,#d57eeb)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#e0c3fc,#8ec5fc)"></i><i style="aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#f6d365,#fda085)"></i>
+    </div>
+    <div class="sec" style="padding-top:14px">Links</div>
+    <div class="grp"><div class="it"><span class="ic" style="background:#2c2c2e"><svg class="ico" width="14" height="14"><use href="#lu-link"/></svg></span><span class="n" style="font-size:13px">shohoz.com/bus/booking/8XK2</span></div><div class="it"><span class="ic" style="background:#2c2c2e"><svg class="ico" width="14" height="14"><use href="#lu-link"/></svg></span><span class="n" style="font-size:13px">maps.app.goo.gl/coxs-bazar</span></div></div>
+  </div><h3>21 · Photos &amp; links</h3><p>Every photo and link from one chat. Tap a photo to view it full screen. Links open in your browser, since Bubble has no internet of its own.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Group</span><span style="width:38px"></span></div>
+    <div style="text-align:center;padding:16px 0 12px"><div style="display:flex;justify-content:center"><span class="av" style="width:56px;height:56px;font-size:26px;background:#7cc0f0">😎</span><span class="av" style="width:56px;height:56px;font-size:26px;background:#f3d77a;margin-left:-16px">🌸</span><span class="av" style="width:56px;height:56px;background:#c9762a;margin-left:-16px">R</span></div>
+      <div style="font-size:20px;font-weight:800;margin-top:8px">Cox's Bazar Trip</div><div class="grn" style="font-size:13px">Rename</div></div>
+    <div class="sec">4 people</div>
+    <div class="grp">
+      <div class="it"><span class="av" style="width:30px;height:30px;font-size:15px;background:#7cc0f0">😎</span><span class="n">Rafi</span><span class="v">GP</span></div>
+      <div class="it"><span class="av" style="width:30px;height:30px;font-size:15px;background:#f3d77a">🌸</span><span class="n">Nusrat</span><span class="v">Robi</span></div>
+      <div class="it"><span class="av" style="width:30px;height:30px;font-size:13px;background:#c9762a">R</span><span class="n">Rahat Bhai</span><span class="v">Banglalink</span></div>
+      <div class="it"><span class="av" style="width:30px;height:30px;font-size:13px;background:#636366"><svg class="ico" width="14" height="14"><use href="#lu-user"/></svg></span><span class="n">You</span><span class="v">SIM 1</span></div>
+    </div>
+    <div class="grp"><div class="it"><span class="n">Mute group</span><span class="tg off"></span></div></div>
+    <div class="note">The group name is saved only on your phone. Adding someone starts a new group, because SMS groups can't change members.</div>
+  </div><h3>22 · Group members</h3><p>Who's in the group, a local group name, and mute. Tap someone to open their profile.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Privacy</span><span style="width:38px"></span></div>
+    <div class="shade" style="backdrop-filter:none;background:rgba(0,0,0,.55)"></div>
+    <div class="sheet" style="padding-bottom:28px"><div class="grab"></div>
+      <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:6px">Block</div>
+      <div class="seg" style="background:#2c2c2e"><span class="on">Number</span><span>Word</span></div>
+      <div class="to sf" style="margin:12px"><span style="color:#fff;flex:1">+880 1</span><span class="fbtn" style="width:34px;height:34px;background:#2c2c2e"><svg class="ico" width="16" height="16"><use href="#lu-contact"/></svg></span></div>
+      <div class="note" style="padding:0 24px 14px">Texts from this number go silently into Spam &amp; blocked. They aren't deleted.</div>
+      <div style="margin:0 16px;height:48px;border-radius:24px;background:#ff453a;display:grid;place-items:center;font-weight:800">Block number</div>
+    </div>
+  </div><h3>23 · Block sheet</h3><p>Opened from Privacy, a profile or a long-press. Block a number (type it or pick a contact) or a word. The Word tab blocks any text containing it, Bangla words included.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Appearance</span><span style="width:38px"></span></div>
+    <div class="shade" style="backdrop-filter:none;background:rgba(0,0,0,.55)"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:0 16px 12px"><span class="fbtn" style="background:#2c2c2e;color:#c7c7cc"><svg class="ico" width="16" height="16"><use href="#lu-close"/></svg></span><b>My bubble colour</b><span class="grn" style="font-weight:700">Done</span></div>
+      <div style="width:170px;height:170px;border-radius:50%;margin:0 auto;background:radial-gradient(circle,#fff 0,transparent 62%),conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative"><i style="position:absolute;left:96px;top:58px;width:22px;height:22px;border-radius:50%;border:3px solid #fff;background:#30D158;box-shadow:0 2px 6px rgba(0,0,0,.6)"></i></div>
+      <div style="padding:16px 16px 0"><div class="lab">Brightness</div><div class="sl"></div></div>
+      <div style="display:flex;gap:10px;align-items:center;padding:4px 16px 0"><div class="b out" style="max-width:none">Looks good?</div><span style="flex:1"></span><span class="dim" style="font-family:monospace">#30D158</span></div>
+      <div class="note" style="padding:10px 16px 0">Text colour switches to black automatically if white wouldn't be readable on your colour.</div>
+    </div>
+  </div><h3>24 · Custom colour</h3><p>Opened by the rainbow swatch in Appearance or "Bubble colour" on a profile. A colour wheel, brightness and hex code, with a live bubble preview.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">Chat wallpaper</span><span style="width:38px"></span></div>
+    <div style="margin:14px 12px 12px;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(160deg,#0f2a1c,#04140c)"><div class="b in">Are we still on for tonight? 🍕</div><div class="b out">Yes! 8pm</div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 12px">
+      <div style="aspect-ratio:.7;border-radius:12px;background:#000;border:1px solid #3a3a3c;display:grid;place-items:center;font-size:11px;color:#8e8e93">None</div>
+      <div style="aspect-ratio:.7;border-radius:12px;background:linear-gradient(160deg,#0f2a1c,#04140c);box-shadow:0 0 0 2px #000,0 0 0 4px #30D158"></div>
+      <div style="aspect-ratio:.7;border-radius:12px;background:linear-gradient(160deg,#1a2a3a,#05080c)"></div>
+      <div style="aspect-ratio:.7;border-radius:12px;background:linear-gradient(160deg,#2a1f33,#0a050d)"></div>
+      <div style="aspect-ratio:.7;border-radius:12px;background:linear-gradient(160deg,#33241a,#0d0805)"></div>
+      <div style="aspect-ratio:.7;border-radius:12px;background:#1c1c1e;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-size:11px;color:#30D158"><svg class="ico" width="18" height="18"><use href="#lu-image"/></svg>Photo</div>
+    </div>
+    <div style="padding:12px 24px 0"><div class="lab">Dim</div><div class="sl"></div></div>
+  </div><h3>25 · Chat wallpaper</h3><p>Dark gradient presets or your own photo, with a dim slider so bubbles stay readable. Applies to all chats; each profile can override it.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fbtn sf"><svg class="ico" width="20" height="20"><use href="#lu-back"/></svg></span><span class="t">App icon</span><span style="width:38px"></span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px 0;padding:26px 12px;text-align:center;font-size:12px;color:#c7c7cc">
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:#30D158;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2px #000,0 0 0 4px #30D158"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Green</div>
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:#000;border:1px solid #3a3a3c;display:grid;place-items:center;color:#30D158"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Midnight</div>
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:#0a84ff;display:grid;place-items:center;color:#fff"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Blue</div>
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:#bf5af2;display:grid;place-items:center;color:#fff"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Purple</div>
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:linear-gradient(135deg,#30D158,#0a84ff);display:grid;place-items:center;color:#fff"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Ocean</div>
+      <div><div style="width:64px;height:64px;border-radius:18px;margin:0 auto 6px;background:#fff;display:grid;place-items:center;color:#30D158"><svg class="ico" width="32" height="32"><use href="#lu-chat"/></svg></div>Light</div>
+    </div>
+    <div class="note">Your home screen may take a moment to update after changing the icon.</div>
+  </div><h3>26 · App icon</h3><p>Six launcher icons to choose from. Picking one switches the home-screen icon (via activity aliases), with no restart.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fpill sf">Done</span><span class="t">2 selected</span><span class="fpill sf" style="font-size:13px">All</span></div>
+    <div class="row"><span class="chk on"><svg class="ico" width="14" height="14"><use href="#lu-check"/></svg></span><div class="av" style="background:#e2136e">b</div><div class="rb"><div class="rh"><span>bKash</span><span>9:12</span></div><div class="rp">Cash In Tk 2,500.00 successful.</div></div></div>
+    <div class="row"><span class="chk on"><svg class="ico" width="14" height="14"><use href="#lu-check"/></svg></span><div class="av" style="background:#48484a">#</div><div class="rb"><div class="rh"><span>16216</span><span>8:30</span></div><div class="rp">Your verification code is 482913.</div></div></div>
+    <div class="shade" style="backdrop-filter:none;background:rgba(0,0,0,.55)"></div>
+    <div style="position:absolute;left:10px;right:10px;bottom:20px;z-index:5;display:flex;flex-direction:column;gap:8px">
+      <div style="border-radius:16px;background:#2c2c2e;overflow:hidden;text-align:center">
+        <div style="padding:14px 16px 12px;font-size:13px;color:#8e8e93;border-bottom:0.5px solid #3a3a3c">Delete 2 conversations? They'll be removed from this phone and can't be recovered.</div>
+        <div style="padding:14px;color:#ff453a;font-weight:700;font-size:16px">Delete 2 conversations</div>
+      </div>
+      <div style="border-radius:16px;background:#2c2c2e;padding:14px;text-align:center;font-weight:700;font-size:16px;color:#30D158">Cancel</div>
+    </div>
+  </div><h3>27 · Delete confirmation</h3><p>Every delete (chats, messages, schedules) asks first with this sheet, which says exactly what goes and that it can't be undone.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div class="bar"><span class="fpill sf">Edit</span><span class="fbtn sf"><svg class="ico" width="18" height="18"><use href="#lu-filter"/></svg></span></div>
+    <div class="big">Messages</div>
+    <div style="text-align:center;padding-top:110px">
+      <div class="sf" style="width:84px;height:84px;border-radius:50%;margin:0 auto;display:grid;place-items:center;color:#30D158"><svg class="ico" width="38" height="38"><use href="#lu-chat"/></svg></div>
+      <div style="font-size:18px;font-weight:700;margin-top:16px">No messages yet</div>
+      <div class="dim" style="font-size:13px;margin-top:4px">Texts you send and receive show up here.</div>
+      <div style="display:inline-flex;gap:8px;align-items:center;margin-top:18px;height:42px;padding:0 18px;border-radius:21px;background:#30D158;color:#00210c;font-weight:800"><svg class="ico" width="16" height="16"><use href="#lu-compose"/></svg>New message</div>
+    </div>
+    <div class="bottom"><div class="spill sf"><svg class="ico" width="18" height="18"><use href="#lu-search"/></svg><span style="flex:1">Search</span><svg class="ico" width="18" height="18"><use href="#lu-mic"/></svg></div><div class="round sf"><svg class="ico" width="20" height="20"><use href="#lu-compose"/></svg></div></div>
+  </div><h3>28 · Empty states</h3><p>An empty inbox looks like this. Empty search ("No results for…"), empty Codes ("No codes in the last 24 h") and empty Scheduled use the same layout.</p></div>
+
+  <div class="mockup"><div class="ph">
+    <div class="isl"></div><div class="sb"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+    <div style="text-align:center;padding-top:120px">
+      <div style="width:96px;height:96px;border-radius:30px;background:#1c1c1e;margin:0 auto;display:grid;place-items:center;color:#30D158"><svg class="ico" width="48" height="48"><use href="#lu-chat"/></svg></div>
+      <div style="font-size:22px;font-weight:800;margin-top:20px;padding:0 24px">Bubble isn't your SMS app right now</div>
+      <div class="dim" style="margin-top:8px;font-size:14px;padding:0 30px;line-height:1.4">Your messages are safe. Make Bubble the default again to read and send them here.</div>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:40px;text-align:center">
+      <div style="height:52px;border-radius:26px;background:#30D158;color:#00210c;font-weight:800;display:grid;place-items:center;font-size:15px">Make Bubble the default</div>
+    </div>
+  </div><h3>29 · No longer default</h3><p>Shown if you pick another SMS app. Nothing is deleted, and one tap brings Bubble back.</p></div>
+
+</div>
+
+</body></html>
