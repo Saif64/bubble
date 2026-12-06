@@ -39,6 +39,17 @@ Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".
 
 ## Track UI · owns every screen and the shared files
 Owns: `MainActivity.kt` (navigation), `BubbleApp.kt` (`AppGraph`), `AndroidManifest.xml`, `res/values/strings.xml`, `design/*`, all screen packages. Builds in spec §15 order. Each slice includes its mockup screens, its goldens, and its settings page:
+
+**Progress (2026-12-06):** slices 2, 3, 4, 5 and 8 are on `main`, plus the owner's Inter font switch (app and mockups) and a fidelity pass on every earlier screen. Settings opens by long-pressing the inbox title (owner's choice). Details: `decisions/sde/bubble-sms-app.md`. Tools for comparing with the mockups: render a phone with the isolate trick at 300×640 and 3x, and a temporary Robolectric test at `w300dp-h640dp-night-xxhdpi` with a 27.73dp top spacer (the mockup's status bar).
+
+**Left, in order:**
+1. **Slice 7:** search (screen 10), FTS4 `unicode61 "remove_diacritics=0"`, Bangla digits normalised; Search from the profile and the inbox pill.
+2. **Slice 6b:** filter menu (screen 6), Codes (7), Money (8), smart-inbox settings (17), `message_meta` categories written on receive, Spam & blocked list.
+3. **Slices 9, 10, 11:** scheduling (14, long-press send, dashed bubble already drawn by `ChatRow.Scheduled`), privacy (12, 18 + the Privacy entry for the block sheet), appearance (Appearance, 24 custom colour wired to the profile's Bubble colour row, 25, 26, high-contrast switch).
+4. **Slices 12b, 13b:** MMS receive and send (group sends are blocked in New message until then), group chat (5), + sheet (3), photos and links (21, and the profile row's count), members (22), backup UI (19).
+5. **Remaining:** Notification settings (15), Quick replies (20), Send from page, empty states (28) for search, Codes and Scheduled.
+
+**Original order:**
 1. **Finish slice 2:**
    - `MessageBubble` with iOS tails on the last bubble of a run, 2dp within a run and 8dp between runs, reaction badge with room above.
    - `ChatScreen` ("Chat" mockup plus screen 4 states).

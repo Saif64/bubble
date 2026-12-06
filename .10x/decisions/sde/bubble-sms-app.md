@@ -181,3 +181,21 @@
 
 **Not verified (no device):** Android's conversation settings page and sound title, the contact editor round trip, deleting a thread in the real provider, blocking on a real incoming SMS.
 
+## Slice 8 (2026-12-06, UI track): interactions, on `main`
+
+**Built**
+- `chat/MessageMenu.kt` (screen 2): the chat blurs (3dp) under a 60% shade; the pressed bubble is lifted 1.04× in place with the reaction bar 4dp above and the menu 12dp below; the group shifts only as far as needed to stay on screen. Menu: Reply (focuses the composer), Copy, Copy code / Copy amount when `SmartClassifier` finds one (code copied as a sensitive clip, amount as plain digits), Forward (New message prefilled), Info (the info card), Delete (screen 27, then removed from the provider).
+- Reactions (`chat/Reactions.kt`): the six tapbacks plus six more. By default they're sent as iOS text (`Loved “…”`, `Reacted 🔥 to “…”`), which iPhones show as tapbacks. `chatRows` turns those texts, sent or received, into a badge on the quoted message (iOS's "…" shortening matches) and hides the text itself. With Settings → Reactions → Keep on this phone, they're stored in `message_meta.reaction` instead.
+- `bubble.db` v2: `message_meta` (all spec §8 columns) via `AutoMigration(1, 2)`; schema `2.json` exported.
+- Settings in Preferences DataStore 1.3.0 (`SettingsRepository`): swipe actions, reactions as text, delivery reports (wired into sending).
+- Inbox: select mode (screen 9: Done / "n selected" / All, 24dp title, green checks, floating Read / Pin / Mute / Delete bar; Pin and Mute toggle when everything chosen already is); long-pressing a chat starts it. `SwipeRow`: right and left actions from settings run past 64dp and spring back; Delete asks first; screen readers get both as custom actions.
+- Settings (`settings/`): the main list (approved "Settings" screen), Swipe actions (screen 16) and Reactions pages; `Toggle` (`.tg`), `SettingsPage`, `Note`.
+
+**Decisions**
+- **Settings opens by long-pressing the inbox's "Messages" title** (owner's choice, 2026-12-06): the mockups have no Settings button. Screen readers get it as a custom action on the title.
+- Rows of Settings pages that later slices build (Appearance, Notifications, Send from, Smart inbox, Privacy, Backup) don't open yet (`shortcut:` in `SettingsRoute`).
+- Swipe-preview blocks keep their declared 64dp; the mockup renders them about 55dp because CSS flex shrinks them.
+- Received reactions to a message older than the loaded thread stay as plain text.
+
+**Not verified (no device):** the long-press gesture and haptics, swiping inside the scrolling list, focus and keyboard after Reply, iPhones showing Bubble's reaction texts as tapbacks.
+
