@@ -20,6 +20,13 @@ sealed interface Route {
         override val key = "chat/$threadId"
     }
 
+    /** Settings ([page] "" is the main list; others are [io.github.saif64.bubble.settings.SettingsPageId] keys). */
+    data class Settings(
+        val page: String = "",
+    ) : Route {
+        override val key = "settings/$page"
+    }
+
     data class Profile(
         val threadId: Long,
     ) : Route {
@@ -43,6 +50,10 @@ sealed interface Route {
 
                 key.startsWith("chat/") -> {
                     key.removePrefix("chat/").toLongOrNull()?.let(::Chat)
+                }
+
+                key.startsWith("settings/") -> {
+                    Settings(key.removePrefix("settings/"))
                 }
 
                 key.startsWith("profile/") -> {

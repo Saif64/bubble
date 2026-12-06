@@ -32,6 +32,7 @@ import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.profile.ProfileRoute
+import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
@@ -181,6 +182,10 @@ private fun AppScreens(
                     onProfile = { stack.push(Route.Profile(route.threadId)) },
                     onForward = { stack.push(Route.NewMessage(body = it)) },
                 )
+            }
+
+            is Route.Settings -> {
+                SettingsRoute(graph, route.page, onOpen = { stack.push(Route.Settings(it)) }, onBack = back)
             }
 
             is Route.Profile -> {
