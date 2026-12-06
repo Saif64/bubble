@@ -10,6 +10,8 @@ permissions:
 
 env:
   KTLINT_VERSION: "1.8.0"
+  # SHA-256 published by GitHub for the ktlint 1.8.0 release asset; a swapped binary fails the build.
+  KTLINT_SHA256: "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75"
 
 jobs:
   build:
@@ -39,6 +41,7 @@ jobs:
       - name: ktlint
         run: |
           curl -sSLo ktlint "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          echo "${KTLINT_SHA256}  ktlint" | sha256sum --check --strict -
           chmod +x ktlint
           ./ktlint "app/src/**/*.kt"
 
