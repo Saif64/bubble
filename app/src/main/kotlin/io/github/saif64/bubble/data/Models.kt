@@ -1,0 +1,25 @@
+package io.github.saif64.bubble.data
+
+/** One thread in Android's message store (ADR-002). `addresses` has one entry for 1:1 chats, more for groups. */
+data class Conversation(
+    val threadId: Long,
+    val addresses: List<String>,
+    val title: String,
+    val snippet: String,
+    val date: Long,
+    val unread: Boolean,
+    val photoUri: String? = null,
+)
+
+enum class MessageStatus { Received, Pending, Sent, Delivered, Failed }
+
+data class Message(
+    val id: Long,
+    val threadId: Long,
+    val address: String,
+    val body: String,
+    val date: Long,
+    val outgoing: Boolean,
+    val status: MessageStatus,
+    val subId: Int,
+)
