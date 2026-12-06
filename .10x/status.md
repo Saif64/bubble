@@ -1,6 +1,6 @@
 # Bubble · status
 
-**Phase:** slice 0 built and verified, waiting for the owner's review and merge. Slice 1 is next.
+**Phase:** v1 build in progress, straight to `main` (owner: no PRs or reviews for v1; device QA when the whole app is done). Next: slice 2 chat screen.
 **Updated:** 2026-12-06
 
 | Phase | State |
@@ -15,9 +15,11 @@
 
 | Slice | State |
 |---|---|
-| 0 Skeleton | ✅ Built, in review (#1, #2) |
-| 1–14 | Not started |
+| 0 Skeleton | ✅ On main (PRs #1, #2 closed after landing) |
+| 1 Default SMS + inbox | ✅ On main: role request, required components, write-first receiver, live inbox, screen 29, launcher icon |
+| 2 Chat + send | In progress. Done: `MessageRepository`, `SmsSender`, `SentStatusReceiver`, `Sims`, call-screen replies. Left: `MessageBubble` (iOS tails), `ChatScreen` + goldens, `ChatViewModel` (runs, stamps, Delivered/failed meta, part counter, SIM pill), inbox → chat navigation, mark read |
+| 3–14 | Not started |
 
-**Blockers:** the owner reviews and merges #1, then #2 (retarget #2 to `main` after #1 merges).
+**Blockers:** none.
 
 **Version control:** public repo `Saif64/bubble`, GPL-3.0. Docs go straight to `main`; code via PRs (≤10 source files; generated files listed separately), many small commits, owner merges. Conventional Commit subjects, no attribution.
