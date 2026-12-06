@@ -20,6 +20,7 @@
 | 2 Chat + send | In progress. Done: `MessageRepository`, `SmsSender`, `SentStatusReceiver`, `Sims`, call-screen replies. Left: `MessageBubble` (iOS tails), `ChatScreen` + goldens, `ChatViewModel` (runs, stamps, Delivered/failed meta, part counter, SIM pill), inbox → chat navigation, mark read |
 | 3–13 | Not started (except the Logic track rows below) |
 | 6a Smart classifier (Logic) | ✅ On main: `smart/` with `SmartClassifier.classify(sender, body, isKnownContact, hasOutgoing)`, Bangla digit normalisation, code extraction, money in poisha with direction, sender lists, 51 unit tests incl. a 46-SMS English/Bangla corpus. UI wiring is slice 6b |
+| 12a MMS PDU codec (Logic) | ✅ On main: ADR-006 (own minimal Kotlin codec; AOSP as reference; Fossify `mmslib` and klinker rejected). `MmsPduParser.parse(bytes)` → `NotificationInd` / `RetrieveConf` / `null`; `SendReqComposer.compose(transactionId, to, parts, subject)` with generated SMIL. 24 tests on hand-built PDUs. Wiring is slice 12b |
 | 14 Release pipeline | ✅ Built, on `main`: `release.yml` (tag `v*` → signed APK → GitHub Release), optional signing block, all Actions pinned to commit SHAs, `RELEASING.md`, README Install. Not run live: waits on the owner (create keystore, add 4 secrets, bump version, tag `v1.0.0`; see `RELEASING.md`). Details: `decisions/devops/bubble-sms-app.md` |
 
 **Blockers:** none.

@@ -40,3 +40,19 @@
 **For the UI track (6b)**
 - Spec order puts Codes before People, so a saved contact texting "Gate code 4821" is a Code and would be auto-deleted after 24 h. Consider skipping auto-delete for known contacts.
 - Catch any `Throwable` from `classify` in the receiver and fall back to People (spec §8 step 3); none is expected.
+
+## Slice 12a (2026-12-06, Logic track): MMS PDU codec, on `main`
+
+**Built** (`app/src/main/kotlin/io/github/saif64/bubble/sms/mms/`, pure Kotlin, no logging). Choice and spike evidence: ADR-006.
+- `MmsPduParser.parse(pdu: ByteArray): MmsPdu?` returns `NotificationInd(transactionId, contentLocation, from, subject, messageSize)` or `RetrieveConf(transactionId, messageId, from, to, cc, subject, date, contentType, parts)`. Malformed input or other message types give `null`; it never throws. Addresses lose their `/TYPE=PLMN` suffix.
+- `SendReqComposer.compose(transactionId, to, parts, subject = null): ByteArray` writes an MMS 1.2 `m-send-req`: insert-address From, one To per recipient (numbers become `+digits/TYPE=PLMN`, e-mail kept), Message-Class Personal, `multipart.related` with a generated SMIL first part (`start=<smil>`). Parts get a default name (`text_N.txt` / `part_N`) and Content-ID when none is given. It throws `IllegalArgumentException` for no recipients, no parts, or an address with no digits and no `@`.
+- `MmsPart(contentType, data, charset, name, contentId, contentLocation)`, `MmsPart.text(String)` for UTF-8 text, and `part.text()` to decode.
+
+**Decisions**
+- Encoded strings with a charset are bounded by their length rather than a NUL, so UCS-2/UTF-16 subjects survive.
+- No Date, Delivery-Report or Read-Report headers in `m-send-req` (all optional; the MMSC stamps the date). Add Delivery-Report when the "Delivery reports" setting is wired.
+- The part-count check (`count <= remaining / 3`) stops a hostile PDU from allocating a huge list.
+
+**Not handled (see ADR-006):** Content-Transfer-Encoding parts, nested multiparts (one opaque part), charsets other than UTF-8, US-ASCII, ISO-8859-1 and UTF-16. Not tested against real carrier PDUs: no phone connected.
+
+**For the UI track (12b):** pass `transactionId` from an injected random source ("T" plus hex). Use `RetrieveConf.from + to + cc` minus the phone's own number for group membership. Write `contentType` to `ct_t` and each part to `content://mms/part`.
