@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -34,6 +35,16 @@ androidComponents {
     }
 }
 
+// Release signing (ADR-003). Values come from BUBBLE_* environment variables (CI) or a gitignored
+// keystore.properties at the repo root (local). If any of the four is missing the release build stays
+// unsigned, so debug builds and CI need no key.
+val keystoreProperties = providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
+    .asText.map { text -> Properties().apply { load(text.reader()) } }
+
+fun signingValue(env: String, property: String): String? =
+    (providers.environmentVariable(env).orNull ?: keystoreProperties.orNull?.getProperty(property))
+        ?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "io.github.saif64.bubble"
     // Compose 1.13 needs API 37.1 (a minor SDK release) to compile against.
@@ -49,11 +60,27 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        val storeFile = signingValue("BUBBLE_KEYSTORE_FILE", "storeFile")
+        val storePassword = signingValue("BUBBLE_KEYSTORE_PASSWORD", "storePassword")
+        val keyAlias = signingValue("BUBBLE_KEY_ALIAS", "keyAlias")
+        val keyPassword = signingValue("BUBBLE_KEY_PASSWORD", "keyPassword")
+        if (storeFile != null && storePassword != null && keyAlias != null && keyPassword != null) {
+            create("release") {
+                this.storeFile = rootProject.file(storeFile)
+                this.storePassword = storePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
