@@ -1,14 +1,21 @@
 package io.github.saif64.bubble.design
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.saif64.bubble.R
 
 /** Colour tokens from the approved mockups (spec §6, `design/screens.html`). */
 object BubbleColors {
@@ -37,14 +44,61 @@ object BubbleShapes {
     val Sheet = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 }
 
-/** Type scale from the mockups. The system font is kept so Bangla falls back to the system Bengali font. */
+/**
+ * Inter (OFL-1.1, `assets/licenses/LICENSE-inter.txt`), the same files `design/screens.html` loads, so the app and
+ * the mockups render identically. Characters Inter lacks, such as Bangla, fall back to the system font.
+ */
+val Inter =
+    FontFamily(
+        Font(R.font.inter_regular, FontWeight.Normal),
+        Font(R.font.inter_medium, FontWeight.Medium),
+        Font(R.font.inter_semibold, FontWeight.SemiBold),
+        Font(R.font.inter_bold, FontWeight.Bold),
+        Font(R.font.inter_extrabold, FontWeight.ExtraBold),
+    )
+
+/**
+ * Type from the mockup CSS, 1px = 1sp. No line height means CSS "normal" (Inter's own metrics); a set line
+ * height spreads its extra space evenly above and below, as CSS does.
+ */
 object BubbleType {
-    val LargeTitle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-    val RowName = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    val Body = TextStyle(fontSize = 14.sp, lineHeight = 19.sp)
-    val Preview = TextStyle(fontSize = 13.sp, lineHeight = 17.sp)
-    val Meta = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+    val Default =
+        TextStyle(
+            fontFamily = Inter,
+            fontSize = 14.sp,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        )
+    val LargeTitle = Default.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+    val RowName = Default.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    val Body = Default
+    val Preview = Default.copy(fontSize = 13.sp, lineHeight = 16.9.sp)
+    val Meta = Default.copy(fontSize = 12.sp)
 }
+
+/** Inter's x-height as a fraction of the font size (OS/2 sxHeight 1118 / 2048), for CSS `vertical-align: middle`. */
+const val INTER_X_HEIGHT = 0.5459f
+
+/** Material's own styles in Inter too, for any Material component that brings its own text. */
+private val InterTypography =
+    Typography().run {
+        Typography(
+            displayLarge = displayLarge.copy(fontFamily = Inter),
+            displayMedium = displayMedium.copy(fontFamily = Inter),
+            displaySmall = displaySmall.copy(fontFamily = Inter),
+            headlineLarge = headlineLarge.copy(fontFamily = Inter),
+            headlineMedium = headlineMedium.copy(fontFamily = Inter),
+            headlineSmall = headlineSmall.copy(fontFamily = Inter),
+            titleLarge = titleLarge.copy(fontFamily = Inter),
+            titleMedium = titleMedium.copy(fontFamily = Inter),
+            titleSmall = titleSmall.copy(fontFamily = Inter),
+            bodyLarge = bodyLarge.copy(fontFamily = Inter),
+            bodyMedium = bodyMedium.copy(fontFamily = Inter),
+            bodySmall = bodySmall.copy(fontFamily = Inter),
+            labelLarge = labelLarge.copy(fontFamily = Inter),
+            labelMedium = labelMedium.copy(fontFamily = Inter),
+            labelSmall = labelSmall.copy(fontFamily = Inter),
+        )
+    }
 
 /** Bubble is always black (the designed theme); Material components inherit the same tokens. */
 @Composable
@@ -60,6 +114,9 @@ fun BubbleTheme(content: @Composable () -> Unit) {
                 onSurface = BubbleColors.TextPrimary,
                 error = BubbleColors.Destructive,
             ),
-        content = content,
-    )
+        typography = InterTypography,
+    ) {
+        // Plain Text() gets the mockup's base text (Inter 14, normal line height) rather than Material's bodyLarge.
+        CompositionLocalProvider(LocalTextStyle provides BubbleType.Default, content = content)
+    }
 }

@@ -56,9 +56,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +67,7 @@ import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleLook
+import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.floatingSurface
@@ -112,22 +111,17 @@ sealed interface ChatEvent {
     ) : ChatEvent
 }
 
-/** Text inside the thread uses the mockup's 1.3 line height, centred like CSS. */
-private fun threadText(size: Int) =
-    TextStyle(
-        fontSize = size.sp,
-        lineHeight = (size * 1.3f).sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-    )
+/** Text inside the thread uses the mockup's 1.3 line height. */
+private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp)
 
 private val MetaText = threadText(11)
 private val CardText = threadText(14)
 
-// Outside the thread the mockup uses CSS's "normal" line height, about 1.2.
-private val NameText = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
-private val PillText = TextStyle(fontSize = 12.sp, lineHeight = 14.sp)
-private val FieldText = TextStyle(fontSize = 14.sp, color = BubbleColors.TextPrimary)
-private val BadgeText = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Black)
+// Outside the thread the mockup uses CSS's "normal" line height.
+private val NameText = BubbleType.Default.copy(fontSize = 11.sp)
+private val PillText = BubbleType.Default.copy(fontSize = 12.sp)
+private val FieldText = BubbleType.Default.copy(color = BubbleColors.TextPrimary)
+private val BadgeText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.Black)
 
 /** The approved "Chat" screen and screen 4's states in `design/screens.html`. */
 @Composable

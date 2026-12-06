@@ -25,8 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -38,12 +36,7 @@ import androidx.compose.ui.unit.sp
 /** How a bubble is drawn: sent or received, waiting to send (dimmed, like a failed one), or scheduled (dashed). */
 enum class BubbleLook { Normal, Dimmed, Scheduled }
 
-private val BubbleText =
-    TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 18.2.sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-    )
+private val BubbleText = BubbleType.Default.copy(lineHeight = 18.2.sp)
 
 /**
  * One message bubble (spec §6). [tail] goes on the last bubble of a sender's run. [reaction] adds the badge on the
@@ -95,7 +88,7 @@ private fun ReactionBadge(
             .border(2.dp, BubbleColors.Background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(emoji, style = TextStyle(fontSize = 13.sp))
+        Text(emoji, style = BubbleType.Default.copy(fontSize = 13.sp))
     }
 }
 
