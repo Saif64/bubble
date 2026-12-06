@@ -51,10 +51,33 @@ class MessageRepository(
             .map { load(threadId) }
             .flowOn(io)
 
-    fun load(threadId: Long): List<Message> {
+    fun load(threadId: Long): List<Message> = query("${Sms.THREAD_ID} = ?", arrayOf(threadId.toString()))
+
+    /** Received messages in a thread not read yet, oldest first: what a notification shows. */
+    fun unreadIncoming(threadId: Long): List<Message> =
+        query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString()))
+
+    /** One message by id, or null if it's gone. */
+    fun find(id: Long): Message? = query("${Sms._ID} = ?", arrayOf(id.toString())).firstOrNull()
+
+    /** True when the user has ever sent something in this thread (the smart inbox's "Unknown" rule). */
+    fun hasOutgoing(threadId: Long): Boolean =
+        resolver
+            .query(
+                Sms.CONTENT_URI,
+                arrayOf(Sms._ID),
+                "${Sms.THREAD_ID} = ? AND ${Sms.TYPE} != ${Sms.MESSAGE_TYPE_INBOX}",
+                arrayOf(threadId.toString()),
+                null,
+            )?.use { it.count > 0 } ?: false
+
+    private fun query(
+        selection: String,
+        args: Array<String>,
+    ): List<Message> {
         val result = mutableListOf<Message>()
         resolver
-            .query(Sms.CONTENT_URI, PROJECTION, "${Sms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Sms.DATE} ASC")
+            .query(Sms.CONTENT_URI, PROJECTION, selection, args, "${Sms.DATE} ASC")
             ?.use { c ->
                 while (c.moveToNext()) {
                     val type = c.getInt(5)
