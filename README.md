@@ -4,6 +4,27 @@ An open-source SMS app for Android that looks like iOS Messages in dark mode, is
 
 > **Status:** design approved, app code not started. The app is built in small vertical slices; see the [build order](.10x/specs/2026-12-06-bubble-sms-app-design.md#15-build-order-vertical-slices-each-one-pr-of-10-files-or-fewer).
 
+## Screenshots
+
+These are the approved designs. The app is built to match them, and screenshot tests will enforce that pixel for pixel.
+
+<table>
+  <tr>
+    <td align="center"><img src="design/screenshots/inbox.png" width="200" alt="Inbox with pinned contacts and a floating search bar"><br><sub>Inbox</sub></td>
+    <td align="center"><img src="design/screenshots/chat.png" width="200" alt="Chat with green iOS-style bubbles"><br><sub>Chat</sub></td>
+    <td align="center"><img src="design/screenshots/long-press.png" width="200" alt="Long-press menu with reactions"><br><sub>Reactions &amp; actions</sub></td>
+    <td align="center"><img src="design/screenshots/codes.png" width="200" alt="Codes screen with one-tap copy"><br><sub>Codes</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="design/screenshots/money.png" width="200" alt="Money screen with bKash, Nagad and bank alerts"><br><sub>Money</sub></td>
+    <td align="center"><img src="design/screenshots/notifications.png" width="200" alt="Notifications with copy-code and inline reply"><br><sub>Notifications</sub></td>
+    <td align="center"><img src="design/screenshots/settings.png" width="200" alt="Settings"><br><sub>Settings</sub></td>
+    <td align="center"><img src="design/screenshots/appearance.png" width="200" alt="Appearance settings with live preview"><br><sub>Appearance</sub></td>
+  </tr>
+</table>
+
+All 34 screens and states are in [`design/screens.html`](design/screens.html).
+
 ## What it will do
 
 - **Looks like iOS Messages:** pinned contacts as big circles, bubbles with tails, floating rounded buttons, black theme with green bubbles.
@@ -20,7 +41,7 @@ Requires Android 13 or newer. No RCS (only Google Messages can use it).
 - [Design spec](.10x/specs/2026-12-06-bubble-sms-app-design.md): what Bubble does and how it's built.
 - [`design/screens.html`](design/screens.html): all 34 approved screens. Download it and open it in a browser. The app must match it, and screenshot tests will enforce that.
 
-To change a mockup, edit `design/screens.src.html` and run `python3 design/build_gallery.py`.
+To change a mockup, edit `design/screens.src.html` and run `python3 design/build_gallery.py`, then `python3 design/capture_screenshots.py` to refresh the README images (needs Google Chrome).
 
 ## Install
 
