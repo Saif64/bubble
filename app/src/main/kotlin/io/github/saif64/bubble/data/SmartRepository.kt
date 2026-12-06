@@ -17,6 +17,7 @@ data class SmartMessage(
 /** The smart inbox (spec §10) over what the indexer filed in `message_meta`. */
 class SmartRepository(
     private val dao: MessageMetaDao,
+    private val overrides: CategoryOverrideDao,
     private val messages: MessageRepository,
     private val settings: SettingsRepository,
     private val io: CoroutineDispatcher,
@@ -68,6 +69,16 @@ class SmartRepository(
         val ids = dao.inCategory(category.name).map { it.providerId }
         return messages.byIds(ids).filter { now - it.date > windowMs }.map { it.id }
     }
+
+    /** "Move to People": this sender's texts, past and future, are People from now on. */
+    suspend fun moveToPeople(addresses: Collection<String>) =
+        addresses.forEach {
+            overrides.upsert(CategoryOverride(it, SmartCategory.People.name))
+            dao.refile(it, SmartCategory.People.name)
+        }
+
+    /** The user's categories by sender, which win over the classifier. */
+    suspend fun overrides(): Map<String, String> = overrides.all().associate { it.address to it.category }
 
     /** Deletes [ids] from the provider and the smart inbox. */
     suspend fun delete(ids: List<Long>) {

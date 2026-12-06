@@ -92,6 +92,22 @@ interface MessageFtsDao {
     )
 }
 
+/** "Move to …" (spec §10): the user's own category for a sender, which wins over the classifier. */
+@Entity(tableName = "category_override")
+data class CategoryOverride(
+    @PrimaryKey val address: String,
+    val category: String,
+)
+
+@Dao
+interface CategoryOverrideDao {
+    @Query("SELECT * FROM category_override")
+    suspend fun all(): List<CategoryOverride>
+
+    @Upsert
+    suspend fun upsert(override: CategoryOverride)
+}
+
 @Dao
 interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
@@ -109,6 +125,13 @@ interface MessageMetaDao {
 
     @Upsert
     suspend fun upsertAll(rows: List<MessageMeta>)
+
+    /** Refiles everything already received from [address]. */
+    @Query("UPDATE message_meta SET category = :category WHERE kind = 'sms' AND counterparty = :address")
+    suspend fun refile(
+        address: String,
+        category: String,
+    )
 
     @Query("SELECT * FROM message_meta WHERE kind = :kind AND provider_id = :id")
     suspend fun get(
@@ -155,9 +178,9 @@ interface BlockRuleDao {
 
 /** Bubble's own database, "bubble.db": extras only, never a copy of the messages (ADR-002). */
 @Database(
-    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class, MessageFts::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class, MessageFts::class, CategoryOverride::class],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class BubbleDatabase : RoomDatabase() {
     abstract fun threadPrefs(): ThreadPrefsDao
@@ -167,6 +190,8 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun messageMeta(): MessageMetaDao
 
     abstract fun messageFts(): MessageFtsDao
+
+    abstract fun categoryOverrides(): CategoryOverrideDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

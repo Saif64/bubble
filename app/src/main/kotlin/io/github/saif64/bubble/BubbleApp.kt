@@ -57,7 +57,7 @@ class AppGraph(
     val meta = MessageMetaRepository(db.messageMeta())
     val settings = SettingsRepository(app)
     val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), ::classify)
-    val smart = SmartRepository(db.messageMeta(), messages, settings, io)
+    val smart = SmartRepository(db.messageMeta(), db.categoryOverrides(), messages, settings, io)
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)
@@ -73,8 +73,13 @@ class AppGraph(
         if (received.isEmpty()) return emptyList()
         val rules = blocks.all()
         val talkedTo = messages.threadsWithOutgoing()
+        val moved = smart.overrides()
         return received.map { m ->
-            if (isBlocked(rules, m.address, m.body)) {
+            val own = moved[m.address]
+            if (own != null) {
+                // The user's "Move to …" comes first (spec §10).
+                MessageMeta("sms", m.id, category = own, counterparty = m.address)
+            } else if (isBlocked(rules, m.address, m.body)) {
                 MessageMeta("sms", m.id, category = SmartRepository.BLOCKED, counterparty = m.address)
             } else {
                 val r =

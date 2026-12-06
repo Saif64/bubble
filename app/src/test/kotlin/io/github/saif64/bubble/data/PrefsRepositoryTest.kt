@@ -62,4 +62,33 @@ class PrefsRepositoryTest {
             assertFalse(blocks.isNumberBlocked("01711000456"))
             assertEquals(1, blocks.rules().first().size)
         }
+
+    @Test fun moveToPeople_refilesPastTexts_andIsRemembered() =
+        runBlocking {
+            val meta = db.messageMeta()
+            meta.upsertAll(
+                listOf(
+                    MessageMeta("sms", 1, category = "Codes", counterparty = "01711000456"),
+                    MessageMeta("sms", 2, category = "Promos", counterparty = "Daraz"),
+                ),
+            )
+            val smart =
+                SmartRepository(
+                    meta,
+                    db.categoryOverrides(),
+                    MessageRepository(RuntimeEnvironment.getApplication().contentResolver, kotlinx.coroutines.Dispatchers.Unconfined),
+                    SettingsRepository(RuntimeEnvironment.getApplication()),
+                    kotlinx.coroutines.Dispatchers.Unconfined,
+                )
+            smart.moveToPeople(listOf("01711000456"))
+            assertEquals(
+                listOf("People", "Promos"),
+                meta
+                    .classified()
+                    .first()
+                    .sortedBy { it.providerId }
+                    .map { it.category },
+            )
+            assertEquals(mapOf("01711000456" to "People"), smart.overrides())
+        }
 }
