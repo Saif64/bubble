@@ -118,6 +118,7 @@ dependencies {
     implementation(libs.icons.lucide)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
+    implementation(libs.datastore.preferences)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
