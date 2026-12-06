@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bubble</string>
+
+    <string name="welcome_tagline">Your texts, your way.</string>
+    <string name="welcome_promise_offline">No internet access. Messages never leave this phone.</string>
+    <string name="welcome_promise_sorted">Codes and bKash alerts sorted for you.</string>
+    <string name="welcome_promise_yours">Make every colour and sound your own.</string>
+    <string name="welcome_set_default">Set as default SMS app</string>
+    <string name="welcome_footnote">Next: contacts and notifications. Change it back anytime in Settings.</string>
 </resources>
