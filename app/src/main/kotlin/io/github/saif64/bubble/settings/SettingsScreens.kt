@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -219,3 +221,94 @@ fun ReactionsSettingsScreen(
 
 @Composable
 private fun Check() = Icon(painterResource(BubbleIcons.Check), null, tint = BubbleColors.Accent, modifier = Modifier.size(18.dp))
+
+/** Screen 17: categories on or off, deletion windows, promos out of the inbox, and what was deleted. */
+@Composable
+fun SmartInboxSettingsScreen(
+    settings: AppSettings,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    SettingsPage(stringResource(R.string.settings_smart_inbox), onBack) {
+        Spacer(Modifier.height(12.dp))
+        Group {
+            SmartToggle(R.string.filter_codes, BubbleIcons.Key, BubbleColors.Accent, settings.smartCodes) { on ->
+                onChange {
+                    it.copy(smartCodes = on)
+                }
+            }
+            SmartToggle(R.string.filter_money, BubbleIcons.Money, BubbleColors.Magenta, settings.smartMoney) { on ->
+                onChange {
+                    it.copy(smartMoney = on)
+                }
+            }
+            SmartToggle(R.string.filter_promos, BubbleIcons.Tag, BubbleColors.TextSecondary, settings.smartPromos) { on ->
+                onChange {
+                    it.copy(smartPromos = on)
+                }
+            }
+            SmartToggle(R.string.filter_unknown, BubbleIcons.Unknown, BubbleColors.TextTertiary, settings.smartUnknown, last = true) { on ->
+                onChange { it.copy(smartUnknown = on) }
+            }
+        }
+        SectionHeader(stringResource(R.string.smart_delete_codes))
+        val hours = listOf(1, 24, 7 * 24, 0)
+        Segmented(
+            hours.map { h -> if (h == 0) stringResource(R.string.smart_never) else windowText(h) },
+            hours.indexOf(settings.codeHours).coerceAtLeast(0),
+            { i -> onChange { it.copy(codeHours = hours[i]) } },
+        )
+        SectionHeader(stringResource(R.string.filter_promos))
+        Group {
+            val keepOut = stringResource(R.string.smart_keep_out)
+            GroupRow(
+                keepOut,
+                trailing = { Toggle(settings.promosOutOfInbox, { on -> onChange { it.copy(promosOutOfInbox = on) } }, keepOut) },
+            )
+            val days = listOf(7, 30, 90, 0)
+            GroupRow(
+                stringResource(R.string.smart_delete_promos),
+                onClick = { onChange { it.copy(promoDays = days[(days.indexOf(it.promoDays) + 1) % days.size]) } },
+                value =
+                    if (settings.promoDays ==
+                        0
+                    ) {
+                        stringResource(R.string.smart_never)
+                    } else {
+                        pluralStringResource(R.plurals.window_days, settings.promoDays, settings.promoDays)
+                    },
+                chevron = true,
+                last = true,
+            )
+        }
+        Note(stringResource(R.string.smart_note))
+        if (settings.deletionLog.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.smart_log))
+            Group { settings.deletionLog.forEachIndexed { i, line -> GroupRow(line, last = i == settings.deletionLog.lastIndex) } }
+        }
+    }
+}
+
+/** "1 h", "24 h", "7 days". */
+@Composable
+private fun windowText(hours: Int) =
+    if (hours % 24 == 0 &&
+        hours > 24
+    ) {
+        pluralStringResource(R.plurals.window_days, hours / 24, hours / 24)
+    } else {
+        pluralStringResource(R.plurals.window_hours, hours, hours)
+    }
+
+@Composable
+private fun SmartToggle(
+    label: Int,
+    icon: Int,
+    color: Color,
+    on: Boolean,
+    last: Boolean = false,
+    onChange: (Boolean) -> Unit,
+) {
+    val text = stringResource(label)
+    GroupRow(text, last = last, leading = { RowIcon(icon, color) }, trailing = { Toggle(on, onChange, text) })
+}

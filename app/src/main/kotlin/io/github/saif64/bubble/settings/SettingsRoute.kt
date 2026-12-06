@@ -26,6 +26,10 @@ fun SettingsRoute(
             SwipeSettingsScreen(settings, { right, action -> save { store.setSwipe(right, action) } }, onBack)
         }
 
+        SettingsPageId.SmartInbox -> {
+            SmartInboxSettingsScreen(settings, { change -> save { store.update(change) } }, onBack)
+        }
+
         SettingsPageId.Reactions -> {
             ReactionsSettingsScreen(settings.reactionsAsText, { on -> save { store.setReactionsAsText(on) } }, onBack)
         }
@@ -41,5 +45,5 @@ fun SettingsRoute(
     }
 }
 
-// shortcut: Appearance, Notifications, Send from, Smart inbox, Privacy and Backup open once their slices land.
-private val Built = setOf(SettingsPageId.Swipe, SettingsPageId.Reactions)
+// shortcut: Appearance, Notifications, Send from, Privacy and Backup open once their slices land.
+private val Built = setOf(SettingsPageId.Swipe, SettingsPageId.Reactions, SettingsPageId.SmartInbox)

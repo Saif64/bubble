@@ -44,6 +44,7 @@ object BubbleColors {
     val Pink = Color(0xFFFF375F)
     val Teal = Color(0xFF64D2FF)
     val Purple = Color(0xFFBF5AF2)
+    val Magenta = Color(0xFFE2136E)
     val ToggleOff = Color(0xFF39393D)
 }
 
