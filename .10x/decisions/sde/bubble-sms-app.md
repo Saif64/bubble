@@ -126,3 +126,22 @@
 
 **Known differences:** emoji (Apple in the mockup, Noto in the app); CSS sizes floating controls 1px larger than declared (content-box border); avatar colours and initials depend on the contact, not on the mockup's sample photos.
 
+## Slice 3 (2026-12-06, UI track): receive + notifications, on `main`
+
+**Built**
+- `AppGraph.onSmsReceived`: thread id, then `SmartClassifier` (any throwable files the SMS under People), then `Notifier`. Runs after the write-first insert, as before.
+- `notify/Notifier`: channels `messages` (high), `codes` (high), `money`, `promos` (low, silent), `unknown`, `other`. One `MessagingStyle` notification per thread with its unread texts (up to 8), a long-lived conversation shortcut (`thread/<id>`, so Android's conversation settings give per-person sound and priority), and the contact photo or a coloured initial as the person icon. Visibility private with a public version "n new messages".
+- Actions as in screen 13: Codes → "Copy 482913" + Mark read; People and Unknown → inline Reply ("Reply to Rafi…") + Mark read; others → Mark read. The code is bold; a money alert starts with "Received ৳2,500 · " (`taka()`, lakh grouping).
+- `NotificationActionReceiver` (not exported): copy marks the clip `EXTRA_IS_SENSITIVE`; reply sends on the thread's remembered SIM; every action marks the thread read and clears it. Work runs on `AppGraph.scope` under `goAsync()`.
+- A failed insert posts "Message couldn't be saved" with the sender and full text (and Copy for codes). A failed send posts on Other; tapping opens the chat.
+- Tapping a notification or shortcut opens the chat (`MainActivity.openThread`). The open chat's texts aren't announced, and opening a chat clears its notification.
+- 8 Robolectric tests (`NotifierTest`), taka formatting tests.
+
+**Decisions**
+- Classification is wired here rather than in 6b, since the channel depends on it. The receiver still runs on the main thread (provider calls take milliseconds); only the action receiver uses `goAsync()`.
+- Copy also marks the thread read and clears the notification (the code has been used).
+- Screen 13's money line "Received ৳2,500 · Balance ৳8,140" is approximated as the amount followed by the SMS itself: the parser doesn't extract balances.
+- No golden: notifications are drawn by the system.
+
+**Not verified (no device):** heads-up, lock-screen public version, conversation section and shortcut, inline reply sending, clipboard hiding the code, timing from broadcast to notification (budget 300 ms).
+
