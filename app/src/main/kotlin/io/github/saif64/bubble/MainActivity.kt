@@ -32,6 +32,7 @@ import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.profile.ProfileRoute
+import io.github.saif64.bubble.search.SearchRoute
 import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
@@ -176,8 +177,12 @@ private fun AppScreens(
                             stack.push(Route.Settings())
                         }
 
-                        // shortcut: search (slice 7) and the filter menu (slice 6b) open in later slices.
-                        InboxEvent.Search, InboxEvent.Filter -> {}
+                        InboxEvent.Search -> {
+                            stack.push(Route.Search())
+                        }
+
+                        // shortcut: the filter menu (slice 6b) opens in a later slice.
+                        InboxEvent.Filter -> {}
 
                         else -> {
                             inbox.onEvent(event)
@@ -196,12 +201,16 @@ private fun AppScreens(
                 )
             }
 
+            is Route.Search -> {
+                SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { stack.push(Route.Chat(it)) }, onCancel = back)
+            }
+
             is Route.Settings -> {
                 SettingsRoute(graph, route.page, onOpen = { stack.push(Route.Settings(it)) }, onBack = back)
             }
 
             is Route.Profile -> {
-                ProfileRoute(graph, route.threadId, onBack = back, onDeleted = {
+                ProfileRoute(graph, route.threadId, onBack = back, onSearch = { stack.push(Route.Search(route.threadId)) }, onDeleted = {
                     stack.popToRoot()
                 })
             }

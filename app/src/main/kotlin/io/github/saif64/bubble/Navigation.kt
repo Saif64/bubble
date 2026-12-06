@@ -27,6 +27,13 @@ sealed interface Route {
         override val key = "settings/$page"
     }
 
+    /** Search everything, or one chat ([threadId] ≥ 0) from its profile. */
+    data class Search(
+        val threadId: Long = -1,
+    ) : Route {
+        override val key = "search/$threadId"
+    }
+
     data class Profile(
         val threadId: Long,
     ) : Route {
@@ -54,6 +61,10 @@ sealed interface Route {
 
                 key.startsWith("settings/") -> {
                     Settings(key.removePrefix("settings/"))
+                }
+
+                key.startsWith("search/") -> {
+                    key.removePrefix("search/").toLongOrNull()?.let(::Search)
                 }
 
                 key.startsWith("profile/") -> {

@@ -24,6 +24,7 @@ fun ProfileRoute(
     graph: AppGraph,
     threadId: Long,
     onBack: () -> Unit,
+    onSearch: () -> Unit,
     onDeleted: () -> Unit,
 ) {
     val vm =
@@ -91,8 +92,12 @@ fun ProfileRoute(
                 vm.dismissSheet()
             }
 
-            // shortcut: search in this chat (slice 7), bubble colour (screen 24, slice 11) and photos & links (screen 21, slice 12b).
-            ProfileEvent.Search, ProfileEvent.BubbleColour, ProfileEvent.PhotosAndLinks -> {}
+            ProfileEvent.Search -> {
+                onSearch()
+            }
+
+            // shortcut: bubble colour (screen 24, slice 11) and photos & links (screen 21, slice 12b).
+            ProfileEvent.BubbleColour, ProfileEvent.PhotosAndLinks -> {}
         }
     })
 }
