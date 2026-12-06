@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -32,6 +35,19 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+
+/**
+ * The colour of your own bubbles here: the theme's by default, or a person's own colour inside their chat
+ * (spec §6: per-person colours override through a CompositionLocal).
+ */
+val LocalOwnBubble = staticCompositionLocalOf { BubbleColors.Accent }
+
+/**
+ * Text on your own bubble: white on the approved green (spec §17), otherwise white only while it stays readable
+ * (4.5:1), else black.
+ */
+fun textOnBubble(fill: Color): Color =
+    if (fill == BubbleColors.Accent || 1.05f / (fill.luminance() + 0.05f) >= 4.5f) BubbleColors.TextPrimary else Color.Black
 
 /** How a bubble is drawn: sent or received, waiting to send (dimmed, like a failed one), or scheduled (dashed). */
 enum class BubbleLook { Normal, Dimmed, Scheduled }
@@ -53,7 +69,7 @@ fun MessageBubble(
     look: BubbleLook = BubbleLook.Normal,
 ) {
     val shape = BubbleShape(outgoing, tail)
-    val fill = if (outgoing) BubbleColors.Accent else BubbleColors.IncomingBubble
+    val fill = if (outgoing) LocalOwnBubble.current else BubbleColors.IncomingBubble
     Box(modifier.padding(top = if (reaction != null) 14.dp else 0.dp)) {
         Box(
             Modifier
@@ -62,10 +78,11 @@ fun MessageBubble(
                 .widenBy(TailReach)
                 .graphicsLayer { alpha = if (look == BubbleLook.Dimmed) 0.75f else 1f }
                 .padding(horizontal = TailReach)
-                .then(if (look == BubbleLook.Scheduled) Modifier.dashedOutline(shape) else Modifier.background(fill, shape))
+                .then(if (look == BubbleLook.Scheduled) Modifier.dashedOutline(shape, fill) else Modifier.background(fill, shape))
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-            Text(text, style = BubbleText, color = if (look == BubbleLook.Scheduled) BubbleColors.TextSoft else BubbleColors.TextPrimary)
+            val ink = if (outgoing) textOnBubble(fill) else BubbleColors.TextPrimary
+            Text(text, style = BubbleText, color = if (look == BubbleLook.Scheduled) BubbleColors.TextSoft else ink)
         }
         if (reaction != null) ReactionBadge(reaction, Modifier.align(if (outgoing) Alignment.TopStart else Alignment.TopEnd))
     }
@@ -113,14 +130,17 @@ private fun Modifier.fitContent(): Modifier =
     }
 
 /** The scheduled bubble: a 1.5dp dashed accent border drawn inside the bounds, like a CSS border. */
-private fun Modifier.dashedOutline(shape: Shape): Modifier =
+private fun Modifier.dashedOutline(
+    shape: Shape,
+    color: Color,
+): Modifier =
     padding(1.5.dp).drawBehind {
         val stroke = 1.5.dp.toPx()
         val inner = Size(size.width + stroke, size.height + stroke)
         translate(-stroke / 2, -stroke / 2) {
             drawOutline(
                 shape.createOutline(inner, layoutDirection, this),
-                BubbleColors.Accent,
+                color,
                 style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(stroke * 2, stroke * 2))),
             )
         }
