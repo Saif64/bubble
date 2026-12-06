@@ -1,0 +1,3 @@
+# SDE · index
+
+- [bubble-sms-app](bubble-sms-app.md): what each slice built, deviations from its plan, tech debt.
