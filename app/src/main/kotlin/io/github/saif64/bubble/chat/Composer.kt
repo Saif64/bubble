@@ -1,0 +1,224 @@
+package io.github.saif64.bubble.chat
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.saif64.bubble.R
+import io.github.saif64.bubble.design.BubbleColors
+import io.github.saif64.bubble.design.BubbleIcons
+import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.FloatingCircleButton
+import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.sms.Sim
+import io.github.saif64.bubble.sms.SmsParts
+
+private val PillText = BubbleType.Default.copy(fontSize = 12.sp)
+private val FieldText = BubbleType.Default.copy(color = BubbleColors.TextPrimary)
+
+/** Returns a tap handler that dictates into [draft] with the system speech recogniser, at the cursor. */
+@Composable
+fun rememberVoiceInput(draft: TextFieldState): () -> Unit {
+    val speech =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val words =
+                result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    ?: return@rememberLauncherForActivityResult
+            draft.edit {
+                val at = selection.min
+                val text = if (at > 0 && !originalText[at - 1].isWhitespace()) " $words" else words
+                replace(at, selection.max, text)
+                selection = TextRange(at + text.length)
+            }
+        }
+    return {
+        try {
+            speech.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
+            )
+        } catch (e: ActivityNotFoundException) {
+            // No speech recogniser on this phone: the mic does nothing.
+        }
+    }
+}
+
+/**
+ * The floating composer from the mockups: + button and text field, with the SIM pill and part counter above it
+ * when they apply. Shared by a chat and the New message sheet. [fade] is the colour the content fades into.
+ */
+@Composable
+fun Composer(
+    draft: TextFieldState,
+    placeholder: String,
+    sim: Sim?,
+    parts: SmsParts?,
+    canSend: Boolean,
+    onAttach: () -> Unit,
+    onVoice: () -> Unit,
+    onSend: () -> Unit,
+    onSwitchSim: () -> Unit,
+    modifier: Modifier = Modifier,
+    fade: Color = BubbleColors.Background,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to fade))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            // 18dp from the bottom to the field, as in the mockup, less the + button's 5dp touch-target margin.
+            .padding(top = 16.dp, bottom = 13.dp),
+    ) {
+        if (sim != null || parts != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (sim != null) {
+                    SmallPill(stringResource(R.string.chat_from_sim, sim.label), icon = BubbleIcons.Sim, onClick = onSwitchSim)
+                } else {
+                    Spacer(Modifier)
+                }
+                parts?.let { SmallPill(stringResource(R.string.chat_parts, it.used, it.capacity, it.parts)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 7.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FloatingCircleButton(
+                BubbleIcons.Plus,
+                stringResource(R.string.chat_attach),
+                onAttach,
+                tint = BubbleColors.IconSoft,
+            )
+            Spacer(Modifier.width(3.dp))
+            Field(draft, placeholder, canSend, onVoice, onSend, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    draft: TextFieldState,
+    placeholder: String,
+    canSend: Boolean,
+    onVoice: () -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier,
+) {
+    val typing = draft.text.isNotEmpty()
+    Row(
+        modifier
+            .heightIn(min = 38.dp)
+            .floatingSurface(RoundedCornerShape(19.dp))
+            .padding(start = 14.dp, end = if (typing) 4.dp else 12.dp),
+        // A long draft grows the field upwards; send and mic stay on its last line.
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        BasicTextField(
+            state = draft,
+            modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 9.dp),
+            textStyle = FieldText,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+            cursorBrush = SolidColor(BubbleColors.Accent),
+            decorator = { field ->
+                Box {
+                    if (!typing) {
+                        Text(
+                            placeholder,
+                            style = FieldText,
+                            color = BubbleColors.TextTertiary,
+                            maxLines = 1,
+                        )
+                    }
+                    field()
+                }
+            },
+        )
+        if (typing) {
+            Box(
+                Modifier
+                    .padding(bottom = 5.dp)
+                    .size(28.dp)
+                    .background(BubbleColors.Accent, CircleShape)
+                    .clickable(
+                        enabled = canSend,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.chat_send),
+                    ) { onSend() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(BubbleIcons.Send),
+                    stringResource(R.string.chat_send),
+                    tint = BubbleColors.TextPrimary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            Icon(
+                painterResource(BubbleIcons.Mic),
+                stringResource(R.string.chat_voice),
+                tint = BubbleColors.TextSecondary,
+                modifier = Modifier.padding(bottom = 11.dp).size(16.dp).clickable(role = Role.Button) { onVoice() },
+            )
+        }
+    }
+}
+
+/** The mockup's `.simp`: a 12sp label on a floating surface, used for the SIM and the part counter. */
+@Composable
+private fun SmallPill(
+    text: String,
+    icon: Int? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .floatingSurface(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, tint = BubbleColors.TextSoft, modifier = Modifier.size(14.dp))
+        Text(text, style = PillText, color = BubbleColors.TextSoft, modifier = Modifier.widthIn(max = 220.dp), maxLines = 1)
+    }
+}

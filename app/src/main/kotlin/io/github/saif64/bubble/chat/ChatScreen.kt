@@ -122,8 +122,6 @@ private val CardText = threadText(14)
 
 // Outside the thread the mockup uses CSS's "normal" line height.
 private val NameText = BubbleType.Default.copy(fontSize = 11.sp)
-private val PillText = BubbleType.Default.copy(fontSize = 12.sp)
-private val FieldText = BubbleType.Default.copy(color = BubbleColors.TextPrimary)
 private val BadgeText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.Black)
 
 /** The approved "Chat" screen and screen 4's states in `design/screens.html`. */
@@ -157,10 +155,16 @@ fun ChatScreen(
             Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
         )
         Composer(
-            state,
-            draft,
-            onEvent,
-            Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } },
+            draft = draft,
+            placeholder = stringResource(R.string.chat_field_sms),
+            sim = state.sim,
+            parts = state.parts,
+            canSend = state.canSend,
+            onAttach = { onEvent(ChatEvent.Attach) },
+            onVoice = { onEvent(ChatEvent.Voice) },
+            onSend = { onEvent(ChatEvent.Send) },
+            onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } },
         )
     }
 }
@@ -385,135 +389,5 @@ private fun Header(
         } else {
             Spacer(Modifier.size(48.dp))
         }
-    }
-}
-
-@Composable
-private fun Composer(
-    state: ChatUiState,
-    draft: TextFieldState,
-    onEvent: (ChatEvent) -> Unit,
-    modifier: Modifier,
-) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to BubbleColors.Background))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            // 18dp from the bottom to the field, as in the mockup, less the + button's 5dp touch-target margin.
-            .padding(top = 16.dp, bottom = 13.dp),
-    ) {
-        if (state.sim != null || state.parts != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val sim = state.sim
-                if (sim != null) {
-                    SmallPill(stringResource(R.string.chat_from_sim, sim.label), icon = BubbleIcons.Sim) { onEvent(ChatEvent.SwitchSim) }
-                } else {
-                    Spacer(Modifier)
-                }
-                state.parts?.let { SmallPill(stringResource(R.string.chat_parts, it.used, it.capacity, it.parts)) }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 7.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FloatingCircleButton(
-                BubbleIcons.Plus,
-                stringResource(R.string.chat_attach),
-                { onEvent(ChatEvent.Attach) },
-                tint = BubbleColors.IconSoft,
-            )
-            Spacer(Modifier.width(3.dp))
-            Field(state.canSend, draft, onEvent, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Field(
-    canSend: Boolean,
-    draft: TextFieldState,
-    onEvent: (ChatEvent) -> Unit,
-    modifier: Modifier,
-) {
-    val typing = draft.text.isNotEmpty()
-    Row(
-        modifier
-            .heightIn(min = 38.dp)
-            .floatingSurface(RoundedCornerShape(19.dp))
-            .padding(start = 14.dp, end = if (typing) 4.dp else 12.dp),
-        // A long draft grows the field upwards; send and mic stay on its last line.
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        BasicTextField(
-            state = draft,
-            modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 9.dp),
-            textStyle = FieldText,
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-            cursorBrush = SolidColor(BubbleColors.Accent),
-            decorator = { field ->
-                Box {
-                    if (!typing) {
-                        Text(
-                            stringResource(R.string.chat_field_sms),
-                            style = FieldText,
-                            color = BubbleColors.TextTertiary,
-                            maxLines = 1,
-                        )
-                    }
-                    field()
-                }
-            },
-        )
-        if (typing) {
-            Box(
-                Modifier
-                    .padding(bottom = 5.dp)
-                    .size(28.dp)
-                    .background(BubbleColors.Accent, CircleShape)
-                    .clickable(
-                        enabled = canSend,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.chat_send),
-                    ) { onEvent(ChatEvent.Send) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(BubbleIcons.Send),
-                    stringResource(R.string.chat_send),
-                    tint = BubbleColors.TextPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        } else {
-            Icon(
-                painterResource(BubbleIcons.Mic),
-                stringResource(R.string.chat_voice),
-                tint = BubbleColors.TextSecondary,
-                modifier = Modifier.padding(bottom = 11.dp).size(16.dp).clickable(role = Role.Button) { onEvent(ChatEvent.Voice) },
-            )
-        }
-    }
-}
-
-/** The mockup's `.simp`: a 12sp label on a floating surface, used for the SIM and the part counter. */
-@Composable
-private fun SmallPill(
-    text: String,
-    icon: Int? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    Row(
-        Modifier
-            .floatingSurface(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(painterResource(icon), null, tint = BubbleColors.TextSoft, modifier = Modifier.size(14.dp))
-        Text(text, style = PillText, color = BubbleColors.TextSoft, modifier = Modifier.widthIn(max = 220.dp), maxLines = 1)
     }
 }
