@@ -1,12 +1,8 @@
 package io.github.saif64.bubble.notify
 
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.PersistableBundle
 import androidx.core.app.RemoteInput
 import io.github.saif64.bubble.BubbleApp
 import io.github.saif64.bubble.R
@@ -23,9 +19,19 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val threadId = intent.getLongExtra(EXTRA_THREAD_ID, -1)
         if (threadId < 0) return
         when (intent.action) {
-            ACTION_COPY -> intent.getStringExtra(EXTRA_CODE)?.let { copy(context, it) }
-            ACTION_REPLY, ACTION_MARK_READ -> Unit
-            else -> return
+            ACTION_COPY -> {
+                intent.getStringExtra(EXTRA_CODE)?.let {
+                    copyText(context, context.getString(R.string.notify_code_label), it, sensitive = true)
+                }
+            }
+
+            ACTION_REPLY, ACTION_MARK_READ -> {
+                // Handled below with the other actions.
+            }
+
+            else -> {
+                return
+            }
         }
         val reply =
             RemoteInput
@@ -50,16 +56,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
-    }
-
-    /** Copies the code as ASCII digits, marked sensitive so Android hides it in the clipboard preview (spec §8). */
-    private fun copy(
-        context: Context,
-        code: String,
-    ) {
-        val clip = ClipData.newPlainText(context.getString(R.string.notify_code_label), code)
-        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
     }
 
     companion object {
