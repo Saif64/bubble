@@ -1,0 +1,74 @@
+package io.github.saif64.bubble.smart
+
+import kotlin.math.max
+
+/**
+ * Reads the main amount and its direction from a money SMS (spec §9, §10). Input must already be
+ * digit-normalised. Amounts are exact poisha; fees and balances are skipped.
+ */
+internal object MoneyParser {
+    data class Money(
+        val amountMinor: Long?,
+        val direction: MoneyDirection?,
+    )
+
+    // Lakh (1,00,000.00) and international (100,000.00) groupings both reduce to "digits and commas".
+    // No repeated group: Java's regex engine recurses per group repetition and overflows on long input.
+    private const val NUMBER = """[0-9](?:[0-9,]*[0-9])?(?:\.[0-9]+)?"""
+
+    private val prefixed = Regex("""(?:(?<![A-Za-z])(?:tk|bdt|taka)\.?|৳)[\s:]*($NUMBER)""", RegexOption.IGNORE_CASE)
+    private val suffixed = Regex("""($NUMBER)\s*(?:/-|(?:tk|bdt|taka)(?![A-Za-z])|টাকা)""", RegexOption.IGNORE_CASE)
+
+    /** An amount right after one of these is a fee, a charge or a balance, not the money that moved. */
+    private val secondaryLabel =
+        Regex(
+            """(?:(?<![a-z])(?:fee|fees|charge|charges|vat|balance|bal|avl|available|limit)|ফি|চার্জ|ভ্যাট|ব্যালেন্স|ব্যালান্স)[\s:.-]*(?:is\s*)?$""",
+        )
+
+    // At the same position the first alternative wins, so "payment received" beats "payment".
+    private const val IN =
+        """payment received|received payment|money received|received|credited|cash[ -]?in|deposit(?:ed)?|add(?:ed)? money|refund(?:ed)?"""
+    private const val OUT =
+        """send money|sent|cash[ -]?out|payment|paid|debited|purchase|recharge|withdrawn|withdrawal|transferred|bill"""
+    private const val IN_BN = """পেয়েছেন|ক্যাশ ইন|জমা|ক্রেডিট|রিফান্ড|অ্যাড মানি"""
+    private const val OUT_BN = """সেন্ড মানি|ক্যাশ আউট|পেমেন্ট|ডেবিট|পাঠিয়েছেন|রিচার্জ|উত্তোলন|বিল"""
+    private val direction =
+        Regex(
+            """(?<![a-z])(?:($IN)|($OUT))(?![a-z])|($IN_BN)|($OUT_BN)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val transactionMarker =
+        Regex(
+            """(?<![a-z])(?:trx ?id|txn ?id|transaction|balance|successful)(?![a-z])|ব্যালেন্স|ট্রানজেকশন|সফল""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    fun parse(text: String): Money = Money(amountMinor(text), direction(text))
+
+    /** True when the SMS reports a completed transaction (as opposed to an offer from the same sender). */
+    fun isTransaction(text: String): Boolean = transactionMarker.containsMatchIn(text)
+
+    private fun amountMinor(text: String): Long? =
+        (prefixed.findAll(text) + suffixed.findAll(text))
+            .sortedBy { it.range.first }
+            .firstOrNull { m ->
+                val before = text.substring(max(0, m.range.first - 16), m.range.first).lowercase()
+                !secondaryLabel.containsMatchIn(before)
+            }?.let { toMinor(it.groupValues[1]) }
+
+    private fun direction(text: String): MoneyDirection? {
+        val m = direction.find(text) ?: return null
+        return if (m.groups[1] != null || m.groups[3] != null) MoneyDirection.In else MoneyDirection.Out
+    }
+
+    /** "1,00,000.5" → 10000050. Null when it can't be held exactly in poisha or a [Long]. */
+    internal fun toMinor(number: String): Long? {
+        val whole = number.substringBefore('.').replace(",", "")
+        val fraction = number.substringAfter('.', "")
+        if (fraction.length > 2 && fraction.drop(2).any { it != '0' }) return null
+        val units = whole.trimStart('0').ifEmpty { "0" }
+        if (units.length > 16) return null
+        return units.toLong() * 100 + fraction.take(2).padEnd(2, '0').toLong()
+    }
+}
