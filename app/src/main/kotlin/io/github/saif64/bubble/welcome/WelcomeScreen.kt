@@ -3,7 +3,6 @@ package io.github.saif64.bubble.welcome
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,20 +25,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.PrimaryButton
 
 /** Screen 11 in `design/screens.html`: first launch, before Bubble is the default SMS app. */
 @Composable
@@ -84,7 +80,7 @@ fun WelcomeScreen(
                 modifier = Modifier.padding(top = 24.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SetDefaultButton(onSetDefault)
+                PrimaryButton(stringResource(R.string.welcome_set_default), onSetDefault)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.welcome_footnote),
@@ -121,28 +117,5 @@ private fun Promise(
         Icon(painterResource(icon), contentDescription = null, tint = BubbleColors.Accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(stringResource(text), style = BubbleType.Body, color = BubbleColors.TextPrimary)
-    }
-}
-
-@Composable
-private fun SetDefaultButton(onClick: () -> Unit) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(BubbleColors.Accent)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(R.string.welcome_set_default),
-            color = BubbleColors.OnAccent,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-        )
     }
 }
