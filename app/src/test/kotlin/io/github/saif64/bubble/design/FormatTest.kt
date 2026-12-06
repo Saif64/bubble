@@ -39,4 +39,12 @@ class FormatTest {
         assertEquals("#", initialOf("+8801711000000"))
         assertEquals("#", initialOf("   "))
     }
+
+    private fun stamp(millis: Long) = chatStamp(millis, now.toInstant().toEpochMilli(), zone, Locale.UK)
+
+    @Test fun stamp_today() = assertEquals("Today 20:47", stamp(at(6, 20, 47)))
+
+    @Test fun stamp_yesterday() = assertEquals("Yesterday 18:10", stamp(at(5, 18, 10)))
+
+    @Test fun stamp_thisWeek() = assertEquals("Wed 09:30", stamp(at(2, 9, 30)))
 }
