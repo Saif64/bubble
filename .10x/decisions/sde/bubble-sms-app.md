@@ -199,3 +199,13 @@
 
 **Not verified (no device):** the long-press gesture and haptics, swiping inside the scrolling list, focus and keyboard after Reply, iPhones showing Bubble's reaction texts as tapbacks.
 
+## Slice 7 (2026-12-06, UI track): search, on `main`
+
+**Built**
+- `message_fts` (Room `@Fts4`, `unicode61` with `remove_diacritics=0`, `kind`/`provider_id` not indexed) in `bubble.db` v3 (`AutoMigration(2, 3)`, schema `3.json`). Text is stored with Bangla digits made ASCII (`normalizeDigits` from the Logic track); queries are normalised the same way.
+- `SearchIndex.sync()`: adds SMS with an id above the highest indexed one and drops rows whose messages are gone. `AppGraph.keepSearchIndexed()` runs it at start and 500 ms after each change under `content://mms-sms/`.
+- `matchOf()`: every word quoted and matched as a prefix, FTS syntax stripped. Tests on Robolectric's SQLite: "টিকেট" finds "টিকেটের", "জ্ঞান" finds "জ্ঞানের" (conjuncts and vowel signs stay inside the word), "৪৮২৯১৩" and "482913" find each other.
+- `search/` (screen 10): field and Cancel at the top (keyboard opens with it), "CHATS · n" (name or number matches) and "MESSAGES · n" sections, newest first, the matching word bold white with the text before it shortened so it stays visible, and screen 28's layout for no results. Opened from the inbox's search pill, or from a profile's Search for that chat only.
+
+**Not verified (no device):** indexing speed on a large real store (the first sync reads every SMS once), Android's own SQLite tokenising Bangla the same way as Robolectric's.
+
