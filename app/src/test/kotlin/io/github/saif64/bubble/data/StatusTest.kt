@@ -19,7 +19,11 @@ class StatusTest {
         assertEquals(MessageStatus.Sent, statusOf(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_PENDING))
     }
 
-    @Test fun sentWithCompleteReport_isDelivered() = assertEquals(MessageStatus.Delivered, statusOf(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_COMPLETE))
+    @Test fun sentWithCompleteReport_isDelivered() =
+        assertEquals(
+            MessageStatus.Delivered,
+            statusOf(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_COMPLETE),
+        )
 
     @Test fun sentWithFailedReport_isFailed() = assertEquals(MessageStatus.Failed, statusOf(Sms.MESSAGE_TYPE_SENT, Sms.STATUS_FAILED))
 }
