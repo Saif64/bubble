@@ -76,3 +76,32 @@
 - `read` can hand over records before it finds damage later in the file. Insert only records whose dedupe key isn't already in the provider, so a retry is safe.
 - Filter out photo parts before calling `write` when "Include photos" is off.
 - Not verified: PBKDF2 time on the owner's phone (about 0.5 s per derive on this Mac's JVM). Run it off the main thread.
+
+## Slice 2 (2026-12-06, UI track): chat, on `main`
+
+**Built**
+- `design/MessageBubble.kt`: 18dp bubble sized like CSS fit-content (up to 76% of the thread plus padding). The tail is the mockup's CSS as a path (bubble + 20×18 nub − 26×20 cut), so it stays transparent over wallpapers. Reaction badge (32dp incl. 2dp ring) hangs 16dp out and 14dp up and adds 14dp of room above. Looks: normal, dimmed (failed or pending, 0.75 like CSS opacity), scheduled (1.5dp dashed).
+- `chat/ChatRows.kt`: `chatRows()` turns a thread into stamps, bubbles, Delivered/failed lines and the info card; `simFor()` picks the SIM. 11 unit tests, including one that rebuilds the Chat mockup's rows.
+- `chat/ChatScreen.kt` + 5 goldens (412×915, 360×800 at 1.3, Bangla, screen 4 states, composing with SIM pill and counter). `chat/ChatViewModel.kt`, `chat/ChatRoute.kt`. `Navigation.kt`: `BackStack` saved as route keys plus a `SaveableStateHolder` (no navigation library).
+- `SmsParts` (`SmsMessage.calculateLength`), `Sim.slot`, `Message.dateSent`. `SentStatusReceiver` writes `date_sent` when delivery is confirmed (QKSMS does the same), which is what the info card's Delivered time reads.
+- Tokens `Surface3`, `TextBright`, `TextSoft`, `IconSoft`.
+
+**Checked against the mockup** (rendered at 300×640, 3x, same as a `w300dp-h640dp` Robolectric render): every element's top and bottom edge within 0.6dp; wrapped bubbles exact (12.0–245.3dp); tails, badge and dashed border match when zoomed. The remaining width differences come from the font (SF in the mockup, Roboto in the app), which the Inter switch addresses next.
+
+**Decisions where the mockup is silent or quirky** (owner: say if any should change)
+- "Not delivered · Tap to try again" and "Sends … · Edit" are **grey**, because the approved render shows them grey (`.meta` comes after `.red`/`.grn` in the CSS, so it wins). The class names suggest red and green were intended; flipping is a one-line change.
+- In the mockup, the failed bubble wraps "now" onto a second line and its "!" has a dark band. Both are CSS artefacts (a percentage max-width inside a shrink-wrapped row, and the tail's black cover box). The app keeps the 76% rule and draws no band.
+- Run spacing as rendered: 2dp within a run, 8dp + 2dp between runs, 10dp before a failed message. A new date stamp after more than an hour. Only the first stamp says "SMS · ".
+- Runs also end where a status line or the info card sits under a message, and a failed message is a run of its own (as in screen 4).
+- Received messages put the reaction badge top-right (a mirror of the mockup's sent case).
+- Pending (outbox) messages are dimmed like failed ones, with no label.
+- The part counter ("96/134 · 2 SMS") is a pill above the field on the right, opposite the SIM pill. No mockup shows it.
+- SIM pill: the last SIM is read from the thread's newest outgoing message, so `thread_prefs.last_sub_id` isn't needed. A tap switches to the next SIM rather than opening a menu.
+- Swiping a message left by 48dp toggles its info card. Screen readers get it as a custom action. For received messages the card shows Received, To (SIM) and Parts.
+- The field's mic launches the system speech recogniser. Profile (slice 5) and + (slice 12b) taps do nothing yet (`shortcut:`).
+
+**Tech debt**
+- Chat ViewModels live in the activity's store, keyed by thread, until the activity finishes (`shortcut:` in `ChatRoute`).
+
+**Not verified (no device):** keyboard insets and keeping the newest message in view, the swipe gesture, dialer and speech intents, real send/delivery on both SIMs, and Bangla shaping on the phone.
+

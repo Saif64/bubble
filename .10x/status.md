@@ -17,7 +17,7 @@
 |---|---|
 | 0 Skeleton | ✅ On main (PRs #1, #2 closed after landing) |
 | 1 Default SMS + inbox | ✅ On main: role request, required components, write-first receiver, live inbox, screen 29, launcher icon |
-| 2 Chat + send | In progress. Done: `MessageRepository`, `SmsSender`, `SentStatusReceiver`, `Sims`, call-screen replies. Left: `MessageBubble` (iOS tails), `ChatScreen` + goldens, `ChatViewModel` (runs, stamps, Delivered/failed meta, part counter, SIM pill), inbox → chat navigation, mark read |
+| 2 Chat + send | ✅ On main: `MessageBubble` (iOS tails as a real path, reaction badge), `ChatScreen` (Chat mockup + screen 4 failed/scheduled/info) with 5 goldens, `ChatViewModel` (runs, stamps, Delivered/failed lines, part counter, SIM pill remembered from the thread), saveable back stack inbox → chat, mark read, call via `ACTION_DIAL`. Compared with the mockup at 300×640: positions within 0.6dp; deviations in `decisions/sde/` |
 | 3–13 | Not started (except the Logic track rows below) |
 | 6a Smart classifier (Logic) | ✅ On main: `smart/` with `SmartClassifier.classify(sender, body, isKnownContact, hasOutgoing)`, Bangla digit normalisation, code extraction, money in poisha with direction, sender lists, 51 unit tests incl. a 46-SMS English/Bangla corpus. UI wiring is slice 6b |
 | 12a MMS PDU codec (Logic) | ✅ On main: ADR-006 (own minimal Kotlin codec; AOSP as reference; Fossify `mmslib` and klinker rejected). `MmsPduParser.parse(bytes)` → `NotificationInd` / `RetrieveConf` / `null`; `SendReqComposer.compose(transactionId, to, parts, subject)` with generated SMIL. 24 tests on hand-built PDUs. Wiring is slice 12b |
