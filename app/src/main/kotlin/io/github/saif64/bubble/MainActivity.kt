@@ -1,21 +1,80 @@
 package io.github.saif64.bubble
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.inbox.InboxScreen
+import io.github.saif64.bubble.inbox.InboxViewModel
+import io.github.saif64.bubble.sms.SmsRole
+import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val graph = (application as BubbleApp).graph
         setContent {
-            BubbleTheme {
-                // shortcut: the button does nothing until slice 1 adds the SMS role request.
-                WelcomeScreen(onSetDefault = {})
-            }
+            BubbleTheme { BubbleRoot(graph) }
         }
     }
 }
+
+private val RuntimePermissions =
+    arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_PHONE_STATE)
+
+/** Shows the welcome or "no longer default" screen until Bubble holds the SMS role, then the app. */
+@Composable
+private fun BubbleRoot(graph: AppGraph) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("bubble", 0) }
+    var isDefault by remember { mutableStateOf(SmsRole.isHeld(context)) }
+    LifecycleResumeEffect(Unit) {
+        isDefault = SmsRole.isHeld(context)
+        if (isDefault) prefs.edit { putBoolean(KEY_WAS_DEFAULT, true) }
+        graph.contacts.clear()
+        onPauseOrDispose { }
+    }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }
+    val askRole =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            isDefault = SmsRole.isHeld(context)
+            if (isDefault) askPermissions.launch(RuntimePermissions)
+        }
+    val requestRole = { askRole.launch(SmsRole.requestIntent(context)) }
+
+    when {
+        !isDefault && prefs.getBoolean(KEY_WAS_DEFAULT, false) -> {
+            NotDefaultScreen(onMakeDefault = requestRole)
+        }
+
+        !isDefault -> {
+            WelcomeScreen(onSetDefault = requestRole)
+        }
+
+        else -> {
+            val yesterday = stringResource(R.string.time_yesterday)
+            val inbox = viewModel { InboxViewModel(graph.conversations, yesterday) }
+            val state by inbox.state.collectAsStateWithLifecycle()
+            InboxScreen(state, onEvent = { })
+        }
+    }
+}
+
+private const val KEY_WAS_DEFAULT = "was_default"
