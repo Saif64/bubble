@@ -1,18 +1,23 @@
 # Bubble · status
 
-**Phase:** 4 · Implementation, slice 0 in progress
+**Phase:** slice 0 built and verified, waiting for the owner's review and merge. Slice 1 is next.
 **Updated:** 2026-12-06
 
 | Phase | State |
 |---|---|
-| 0 Brainstorming | ✅ Complete. Spec approved by the owner on 2026-12-06: `.10x/specs/2026-12-06-bubble-sms-app-design.md`. Visual spec: `design/screens.html` (34 screens and states). |
-| 1 Strategy | ✅ Complete. Build, not buy (Textra rejected). v1 = slices 0–14. Success = 2 weeks of daily use with zero missed OTPs. See `decisions/cto/`, `decisions/product-manager/`. |
-| 2 Design (ADRs) | ✅ Complete. ADR-001 to ADR-005 accepted; the MMS parser ADR follows the slice 12 spike. See `adrs/`, `decisions/architect/`, `decisions/staff-engineer/`. |
-| 3 Planning | ✅ Complete. Slice table and sequencing in `decisions/engineering-manager/`; slice 0 plan in `plans/2026-12-06-slice-0-skeleton.md`; later slices are planned just before they start. |
-| 4 Implementation | Slice 0: PR 0a (Gradle + CI), PR 0b (welcome + design system). |
-| 5 Verification | Not started |
-| 6 Delivery | Not started |
+| 0 Brainstorming | ✅ Spec approved: `.10x/specs/2026-12-06-bubble-sms-app-design.md`; visual spec `design/screens.html` (34 screens) |
+| 1 Strategy | ✅ Build, not buy; v1 = slices 0–14; success = 2 weeks of daily use with zero missed OTPs |
+| 2 Design | ✅ ADR-001 to ADR-005 |
+| 3 Planning | ✅ Slice table in `decisions/engineering-manager/`; slice 0 plan in `plans/` |
+| 4 Implementation | Slice 0 done: [PR #1](https://github.com/Saif64/bubble/pull/1) (Gradle + CI + gate), [PR #2](https://github.com/Saif64/bubble/pull/2) (tokens + icons + welcome, stacked on #1). Slices 1–14 not started. |
+| 5 Verification | Slice 0: QA and security reviewed (`reviews/2026-12-06-*`). One medium finding fixed. Open: device check of insets. |
+| 6 Delivery | Not started. Release pipeline is slice 14, after the daily-driver milestone (slices 0–3). |
 
-**Blockers:** none.
+| Slice | State |
+|---|---|
+| 0 Skeleton | ✅ Built, in review (#1, #2) |
+| 1–14 | Not started |
 
-**Version control:** public repo `Saif64/bubble`, GPL-3.0. Docs (spec, ADRs, plans, `.10x/` state) are committed straight to `main`. App code always lands through PRs (10 files or fewer, one vertical slice, many small commits), merged by the owner. Conventional Commit subjects with no attribution lines.
+**Blockers:** the owner reviews and merges #1, then #2 (retarget #2 to `main` after #1 merges).
+
+**Version control:** public repo `Saif64/bubble`, GPL-3.0. Docs go straight to `main`; code via PRs (≤10 source files; generated files listed separately), many small commits, owner merges. Conventional Commit subjects, no attribution.
