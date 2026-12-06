@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ fun Avatar(
     photoUri: String?,
     size: Dp,
     modifier: Modifier = Modifier,
+    initialSize: TextUnit = (size.value * 0.45f).sp,
 ) {
     val context = LocalContext.current
     val photo by produceState<ImageBitmap?>(null, photoUri) {
@@ -58,7 +60,7 @@ fun Avatar(
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
-            Text(initialOf(title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.45f).sp)
+            Text(initialOf(title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = initialSize)
         }
     }
 }
