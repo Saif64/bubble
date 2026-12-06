@@ -32,4 +32,18 @@ class BackStackTest {
         assertEquals(Route.Chat(3), BackStack.Saver.restore(listOf("inbox", "nope", "chat/3"))!!.top)
         assertEquals(Route.Inbox, BackStack.Saver.restore(listOf("chat/x"))!!.top)
     }
+
+    @Test fun newMessageKey_survivesCommasSlashesAndBangla() {
+        val route = Route.NewMessage(listOf("01711000000", "+8801811000000"), "আজ রাতে/কাল, 10% off?")
+        assertEquals(route, Route.fromKey(route.key))
+        assertEquals(Route.NewMessage(), Route.fromKey(Route.NewMessage().key))
+    }
+
+    @Test fun replaceTop_swapsTheScreenSoBackSkipsIt() {
+        val stack = BackStack(listOf(Route.Inbox, Route.NewMessage()))
+        stack.replaceTop(Route.Chat(9))
+        assertEquals(Route.Chat(9), stack.top)
+        stack.pop()
+        assertEquals(Route.Inbox, stack.top)
+    }
 }

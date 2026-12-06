@@ -3,6 +3,7 @@ package io.github.saif64.bubble
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,34 +30,59 @@ import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
+import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
-    /** A chat to open, from a notification or a conversation shortcut. */
-    private var openThread by mutableStateOf<Long?>(null)
+    /** A screen asked for from outside: a chat (notification, shortcut) or a prefilled new message (another app). */
+    private var pending by mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as BubbleApp).graph
-        // After a restore the back stack already holds the chat; don't open it again.
-        if (savedInstanceState == null) openThread = threadOf(intent)
+        // After a restore the back stack already holds that screen; don't open it again.
+        if (savedInstanceState == null) pending = routeOf(intent)
         setContent {
-            BubbleTheme { BubbleRoot(graph, openThread, onOpened = { openThread = null }) }
+            BubbleTheme { BubbleRoot(graph, pending, onOpened = { pending = null }) }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openThread = threadOf(intent)
+        pending = routeOf(intent)
     }
-
-    private fun threadOf(intent: Intent?) = intent?.getLongExtra(EXTRA_THREAD_ID, -1L)?.takeIf { it >= 0 }
 
     companion object {
         private const val EXTRA_THREAD_ID = "thread_id"
+
+        /** The screen [intent] asks for: Bubble's own chat links, or `SENDTO` / `SEND` / `VIEW` from other apps. */
+        fun routeOf(intent: Intent?): Route? {
+            if (intent == null) return null
+            val thread = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+            if (thread >= 0) return Route.Chat(thread)
+            if (intent.action !in setOf(Intent.ACTION_SENDTO, Intent.ACTION_SEND, Intent.ACTION_VIEW)) return null
+            val data = intent.data
+            if (data == null && intent.action != Intent.ACTION_SEND) return null
+            // sms:/smsto: links are opaque: "smsto:017…,018…?body=Hi".
+            val part = data?.schemeSpecificPart.orEmpty()
+            val to =
+                part
+                    .substringBefore('?')
+                    .split(',', ';')
+                    .map { it.trim() }
+                    .filter(String::isNotEmpty)
+            val linkBody =
+                part
+                    .substringAfter('?', "")
+                    .split('&')
+                    .firstOrNull { it.startsWith("body=") }
+                    ?.removePrefix("body=")
+            val body = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: linkBody?.let(Uri::decode)
+            return Route.NewMessage(to, body.orEmpty())
+        }
 
         /** Opens Bubble on one chat. Explicit, so only Bubble handles it. */
         fun openThread(
@@ -73,7 +99,7 @@ private val RuntimePermissions =
 @Composable
 private fun BubbleRoot(
     graph: AppGraph,
-    openThread: Long?,
+    pending: Route?,
     onOpened: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -103,7 +129,7 @@ private fun BubbleRoot(
         }
 
         else -> {
-            AppScreens(graph, openThread, onOpened)
+            AppScreens(graph, pending, onOpened)
         }
     }
 }
@@ -112,13 +138,13 @@ private fun BubbleRoot(
 @Composable
 private fun AppScreens(
     graph: AppGraph,
-    openThread: Long?,
+    pending: Route?,
     onOpened: () -> Unit,
 ) {
     val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOf(Route.Inbox)) }
-    LaunchedEffect(openThread) {
-        if (openThread == null) return@LaunchedEffect
-        if (stack.top != Route.Chat(openThread)) stack.push(Route.Chat(openThread))
+    LaunchedEffect(pending) {
+        if (pending == null) return@LaunchedEffect
+        if (stack.top != pending) stack.push(pending)
         onOpened()
     }
     val saved = rememberSaveableStateHolder()
@@ -134,11 +160,27 @@ private fun AppScreens(
                 val yesterday = stringResource(R.string.time_yesterday)
                 val inbox = viewModel { InboxViewModel(graph.conversations, yesterday) }
                 val state by inbox.state.collectAsStateWithLifecycle()
-                InboxScreen(state, onEvent = { if (it is InboxEvent.Open) stack.push(Route.Chat(it.threadId)) })
+                InboxScreen(state, onEvent = { event ->
+                    when (event) {
+                        is InboxEvent.Open -> stack.push(Route.Chat(event.threadId))
+
+                        InboxEvent.NewMessage -> stack.push(Route.NewMessage())
+
+                        // shortcut: search (slice 7), filter (6b) and Edit (8) open their screens in later slices.
+                        else -> Unit
+                    }
+                })
             }
 
             is Route.Chat -> {
                 ChatRoute(graph, route.threadId, onBack = back)
+            }
+
+            is Route.NewMessage -> {
+                NewMessageRoute(graph, route.key, route.to, route.body, onClose = back, onSent = { threadId ->
+                    saved.removeState(route.key)
+                    stack.replaceTop(Route.Chat(threadId))
+                })
             }
         }
     }

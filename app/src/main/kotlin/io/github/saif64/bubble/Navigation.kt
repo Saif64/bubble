@@ -2,6 +2,9 @@ package io.github.saif64.bubble
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.listSaver
+import java.net.URLDecoder
+import java.net.URLEncoder
+import kotlin.text.Charsets.UTF_8
 
 /** Bubble's screens. Each has a string [key], so the back stack can be saved without Parcelize. */
 sealed interface Route {
@@ -17,12 +20,33 @@ sealed interface Route {
         override val key = "chat/$threadId"
     }
 
+    /** The New message sheet, optionally prefilled by another app (`SENDTO`, `SEND`). */
+    data class NewMessage(
+        val to: List<String> = emptyList(),
+        val body: String = "",
+    ) : Route {
+        override val key = "new/" + listOf(to.joinToString(","), body).joinToString("/") { URLEncoder.encode(it, UTF_8) }
+    }
+
     companion object {
         fun fromKey(key: String): Route? =
             when {
-                key == Inbox.key -> Inbox
-                key.startsWith("chat/") -> key.removePrefix("chat/").toLongOrNull()?.let(::Chat)
-                else -> null
+                key == Inbox.key -> {
+                    Inbox
+                }
+
+                key.startsWith("chat/") -> {
+                    key.removePrefix("chat/").toLongOrNull()?.let(::Chat)
+                }
+
+                key.startsWith("new/") -> {
+                    val parts = key.removePrefix("new/").split("/", limit = 2).map { URLDecoder.decode(it, UTF_8) }
+                    NewMessage(parts[0].split(",").filter(String::isNotBlank), parts.getOrElse(1) { "" })
+                }
+
+                else -> {
+                    null
+                }
             }
     }
 }
@@ -42,6 +66,11 @@ class BackStack(
 
     fun pop() {
         if (canPop) routes.removeAt(routes.lastIndex)
+    }
+
+    /** Swaps the screen on top, so Back skips it (New message → the chat it sent to). */
+    fun replaceTop(route: Route) {
+        routes[routes.lastIndex] = route
     }
 
     companion object {
