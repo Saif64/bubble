@@ -19,20 +19,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
-/** The raised surface every floating control sits on: fill, 0.5dp light edge, soft shadow (spec §6). */
+/** The raised surface every floating control sits on (spec §6): fill, 0.5dp light edge, CSS shadow, inner top highlight. */
 fun Modifier.floatingSurface(shape: Shape): Modifier =
     this
-        .shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+        .dropShadow(shape, Shadow(radius = 18.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.75f))
         .background(BubbleColors.Surface, shape)
-        .border(BorderStroke(0.5.dp, BubbleColors.Border), shape)
+        .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, 1.dp), alpha = 0.06f))
+        // A CSS 0.5px border draws as one device pixel.
+        .border(BorderStroke(Dp.Hairline, BubbleColors.Border), shape)
         .clip(shape)
 
 @Composable
@@ -63,6 +68,7 @@ fun FloatingPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 38.dp,
+    contentPadding: Dp = 14.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(height / 2)
@@ -73,7 +79,7 @@ fun FloatingPill(
                 .height(height)
                 .floatingSurface(shape)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = contentPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
