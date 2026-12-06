@@ -56,3 +56,23 @@
 **Not handled (see ADR-006):** Content-Transfer-Encoding parts, nested multiparts (one opaque part), charsets other than UTF-8, US-ASCII, ISO-8859-1 and UTF-16. Not tested against real carrier PDUs: no phone connected.
 
 **For the UI track (12b):** pass `transactionId` from an injected random source ("T" plus hex). Use `RetrieveConf.from + to + cc` minus the phone's own number for group membership. Write `contentType` to `ct_t` and each part to `content://mms/part`.
+
+## Slice 13a (2026-12-06, Logic track): backup format, on `main`
+
+**Built** (`app/src/main/kotlin/io/github/saif64/bubble/backup/`, never logs content)
+- `Backup.write(out, password, createdAt, sms: Sequence<BackupSms>, mms: Sequence<BackupMms>): BackupInfo` and `Backup.read(input, password, onSms, onMms): BackupInfo`. Both stream, and both close the stream they're given. Records mirror the provider: `BackupSms(address, body, date ms, dateSent, type, read, subId)`, `BackupMms(from, to, subject, date s, box, read, subId, parts)`, `BackupPart(contentType, name, charset, data)`.
+- Plaintext is a zip: `manifest.json` (`format`, `version` 1, `createdAt`), `sms.jsonl`, `mms.jsonl` (part bytes base64). Unknown entries are skipped, so later versions can add `extras.jsonl` (pins, schedules, block rules) without breaking v1 readers.
+- Container: `BUBBLEBK`, version, iterations, 16-byte salt, 7-byte nonce prefix, then 64 KiB segments sealed with AES-256-GCM under nonce = prefix ‖ index ‖ last flag, with the header as AAD (the STREAM construction, as in Tink's streaming AEAD). The key is PBKDF2-HMAC-SHA256 at 600,000 iterations. The reader rejects iteration counts outside 600,000–10,000,000 before deriving a key.
+- Errors: `BackupPasswordException` (wrong password or changed file; GCM can't tell them apart), `BackupFormatException` (not a backup, newer version, cut short, damaged JSON).
+- `dedupeKey(address, date, body)` and `mmsDedupeKey(addresses, date, text)`: 128-bit SHA-256 hex. `+8801…` and `01…` match; sender IDs ignore case.
+
+**Decisions**
+- **Segmented GCM instead of one GCM pass:** Android's GCM buffers the whole message until the tag, so a backup with photos would need hundreds of MB of heap. Segments keep memory at 64 KiB and still catch reordered, dropped or cut-off data (tests cover each).
+- **A failed write is never sealed:** `EncryptingOutputStream.abort()` skips the final segment, so a half-written file can't restore as if it were complete.
+- **`org.json` (platform) for JSONL:** no new dependency. `BackupTest` runs on Robolectric for it; the crypto and dedupe tests are plain JVM.
+
+**For the UI track (13b)**
+- Write through the system file picker's `OutputStream`. On any exception, delete the file. Clear the password `CharArray` afterwards.
+- `read` can hand over records before it finds damage later in the file. Insert only records whose dedupe key isn't already in the provider, so a retry is safe.
+- Filter out photo parts before calling `write` when "Include photos" is off.
+- Not verified: PBKDF2 time on the owner's phone (about 0.5 s per derive on this Mac's JVM). Run it off the main thread.

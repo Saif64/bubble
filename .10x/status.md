@@ -21,6 +21,7 @@
 | 3–13 | Not started (except the Logic track rows below) |
 | 6a Smart classifier (Logic) | ✅ On main: `smart/` with `SmartClassifier.classify(sender, body, isKnownContact, hasOutgoing)`, Bangla digit normalisation, code extraction, money in poisha with direction, sender lists, 51 unit tests incl. a 46-SMS English/Bangla corpus. UI wiring is slice 6b |
 | 12a MMS PDU codec (Logic) | ✅ On main: ADR-006 (own minimal Kotlin codec; AOSP as reference; Fossify `mmslib` and klinker rejected). `MmsPduParser.parse(bytes)` → `NotificationInd` / `RetrieveConf` / `null`; `SendReqComposer.compose(transactionId, to, parts, subject)` with generated SMIL. 24 tests on hand-built PDUs. Wiring is slice 12b |
+| 13a Backup format (Logic) | ✅ On main: `Backup.write(out, password, createdAt, sms, mms)` / `Backup.read(input, password, onSms, onMms)`: zip of `manifest.json` + `sms.jsonl` + `mms.jsonl` inside a streamed AES-256-GCM container (PBKDF2-HMAC-SHA256, 600,000 iterations, random salt and nonce prefix, 64 KiB segments). `dedupeKey` / `mmsDedupeKey` for restore. 29 tests incl. wrong password, tampering, truncation, reordering. UI is slice 13b |
 | 14 Release pipeline | ✅ Built, on `main`: `release.yml` (tag `v*` → signed APK → GitHub Release), optional signing block, all Actions pinned to commit SHAs, `RELEASING.md`, README Install. Not run live: waits on the owner (create keystore, add 4 secrets, bump version, tag `v1.0.0`; see `RELEASING.md`). Details: `decisions/devops/bubble-sms-app.md` |
 
 **Blockers:** none.
