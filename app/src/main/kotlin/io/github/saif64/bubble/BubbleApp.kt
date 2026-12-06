@@ -10,7 +10,9 @@ import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
+import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
@@ -19,7 +21,10 @@ import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 
 class BubbleApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -27,12 +32,13 @@ class BubbleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph.notifier.createChannels()
+        graph.keepSearchIndexed()
     }
 }
 
 /** Hand-wired dependencies (ADR-001). Created once per process. */
 class AppGraph(
-    app: Application,
+    private val app: Application,
 ) {
     val io = Dispatchers.IO
     val contacts = ContactLookup(app)
@@ -46,11 +52,26 @@ class AppGraph(
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
     val settings = SettingsRepository(app)
+    val search = SearchIndex(db.messageFts(), messages)
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)
 
     private val context: Application = app
+
+    /** Brings the search index up to date now and after every change to the message store (spec §8). */
+    @OptIn(FlowPreview::class)
+    fun keepSearchIndexed() {
+        scope.launch {
+            app.contentResolver.changes(ConversationRepository.MMS_SMS).debounce(INDEX_DELAY_MS).collect {
+                try {
+                    search.sync()
+                } catch (e: SecurityException) {
+                    // Not the default SMS app yet: nothing to read. The next change, or the next start, tries again.
+                }
+            }
+        }
+    }
 
     /**
      * Called by the receiver after the SMS is saved (or failed to save), off the main thread. Blocked texts and muted
@@ -70,3 +91,5 @@ class AppGraph(
         notifier.onReceived(sms, threadId, saved, smart)
     }
 }
+
+private const val INDEX_DELAY_MS = 500L
