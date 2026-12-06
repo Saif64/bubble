@@ -18,6 +18,32 @@
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>
 
+    <string name="chat_back">Back</string>
+    <string name="chat_call">Call</string>
+    <string name="chat_name">%1$s ›</string>
+    <string name="chat_open_profile">Open profile</string>
+    <string name="chat_stamp_first">SMS · %1$s</string>
+    <string name="chat_delivered">Delivered</string>
+    <string name="chat_delivered_sim">Delivered · SIM %1$d</string>
+    <string name="chat_failed">Not delivered · Tap to try again</string>
+    <string name="chat_failed_badge">Not delivered</string>
+    <string name="chat_retry">Try again</string>
+    <string name="chat_scheduled">Sends %1$s · Edit</string>
+    <string name="chat_info">Message info</string>
+    <string name="chat_info_sent">Sent</string>
+    <string name="chat_info_received">Received</string>
+    <string name="chat_info_delivered">Delivered</string>
+    <string name="chat_info_from">From</string>
+    <string name="chat_info_to">To</string>
+    <string name="chat_info_parts">Parts</string>
+    <string name="chat_info_parts_value">%1$s SMS</string>
+    <string name="chat_field_sms">Text Message · SMS</string>
+    <string name="chat_attach">Attach</string>
+    <string name="chat_voice">Voice input</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_from_sim">From %1$s ▾</string>
+    <string name="chat_parts">%1$d/%2$d · %3$d SMS</string>
+
     <string name="not_default_title">Bubble isn\'t your SMS app right now</string>
     <string name="not_default_body">Your messages are safe. Make Bubble the default again to read and send them here.</string>
     <string name="not_default_action">Make Bubble the default</string>
