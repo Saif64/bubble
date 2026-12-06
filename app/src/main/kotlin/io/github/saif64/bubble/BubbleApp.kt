@@ -6,11 +6,15 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.Message
+import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.changes
+import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.SmartCategory
@@ -52,12 +56,40 @@ class AppGraph(
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
     val settings = SettingsRepository(app)
-    val search = SearchIndex(db.messageFts(), messages)
+    val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), ::classify)
+    val smart = SmartRepository(db.messageMeta(), messages, settings, io)
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)
 
     private val context: Application = app
+
+    /**
+     * Files received texts for the smart inbox (spec §10): blocked ones under Spam & blocked, the rest by the
+     * classifier. A classifier failure files the text under People.
+     */
+    private suspend fun classify(batch: List<Message>): List<MessageMeta> {
+        val received = batch.filter { !it.outgoing }
+        if (received.isEmpty()) return emptyList()
+        val rules = blocks.all()
+        val talkedTo = messages.threadsWithOutgoing()
+        return received.map { m ->
+            if (isBlocked(rules, m.address, m.body)) {
+                MessageMeta("sms", m.id, category = SmartRepository.BLOCKED, counterparty = m.address)
+            } else {
+                val r =
+                    runCatching {
+                        SmartClassifier.classify(
+                            m.address,
+                            m.body,
+                            contacts.find(m.address).name != null,
+                            m.threadId in talkedTo,
+                        )
+                    }.getOrDefault(SmartResult(SmartCategory.People))
+                MessageMeta("sms", m.id, r.category.name, r.code, r.amountMinor, r.direction?.name, m.address)
+            }
+        }
+    }
 
     /** Brings the search index up to date now and after every change to the message store (spec §8). */
     @OptIn(FlowPreview::class)

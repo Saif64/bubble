@@ -26,6 +26,8 @@ class BlockRepository(
 ) {
     fun rules(): Flow<List<BlockRule>> = dao.observe()
 
+    suspend fun all() = dao.all()
+
     suspend fun isBlocked(
         address: String,
         body: String,

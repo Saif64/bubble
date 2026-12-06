@@ -58,6 +58,31 @@ class MessageRepository(
     fun unreadIncoming(threadId: Long): List<Message> =
         query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString()))
 
+    /** Threads the user has sent something in (the smart inbox's "Unknown" rule), in one query. */
+    fun threadsWithOutgoing(): Set<Long> {
+        val ids = HashSet<Long>()
+        resolver.query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), "${Sms.TYPE} != ${Sms.MESSAGE_TYPE_INBOX}", null, null)?.use { c ->
+            while (c.moveToNext()) ids += c.getLong(0)
+        }
+        return ids
+    }
+
+    /** Received SMS ids with their thread, newest first: how the smart inbox files whole chats. */
+    fun incomingThreads(): List<Pair<Long, Long>> {
+        val rows = mutableListOf<Pair<Long, Long>>()
+        resolver
+            .query(
+                Sms.CONTENT_URI,
+                arrayOf(Sms._ID, Sms.THREAD_ID),
+                "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX}",
+                null,
+                "${Sms._ID} DESC",
+            )?.use { c ->
+                while (c.moveToNext()) rows += c.getLong(0) to c.getLong(1)
+            }
+        return rows
+    }
+
     /** Every SMS id, for the search index's clean-up. */
     fun allIds(): Set<Long> {
         val ids = HashSet<Long>()

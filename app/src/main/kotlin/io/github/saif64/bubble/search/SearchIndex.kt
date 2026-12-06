@@ -1,24 +1,33 @@
 package io.github.saif64.bubble.search
 
+import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageFts
 import io.github.saif64.bubble.data.MessageFtsDao
+import io.github.saif64.bubble.data.MessageMeta
+import io.github.saif64.bubble.data.MessageMetaDao
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.smart.normalizeDigits
 
 /**
- * Keeps the FTS index in step with Android's message store (spec §8): new rows are added by id, and rows whose
- * messages are gone are removed. Text is stored with Bangla digits made ASCII; nothing else leaves the provider.
+ * Keeps the FTS index and the smart inbox in step with Android's message store (spec §8): new rows are added by
+ * id, and rows whose messages are gone are removed. [classify] files each new batch (received texts only).
  */
 class SearchIndex(
     private val fts: MessageFtsDao,
     private val messages: MessageRepository,
+    private val meta: MessageMetaDao,
+    private val classify: suspend (List<Message>) -> List<MessageMeta>,
 ) {
     suspend fun sync() {
         val indexed = fts.ids(SMS).toSet()
         val current = messages.allIds()
-        (indexed - current).chunked(CHUNK).forEach { fts.delete(SMS, it) }
+        (indexed - current).chunked(CHUNK).forEach {
+            fts.delete(SMS, it)
+            meta.delete(it)
+        }
         val last = fts.lastId(SMS) ?: 0
         messages.since(last).chunked(CHUNK).forEach { batch ->
+            meta.upsertAll(classify(batch))
             fts.insert(batch.map { MessageFts(SMS, it.id, it.address, normalizeDigits(it.body)) })
         }
     }

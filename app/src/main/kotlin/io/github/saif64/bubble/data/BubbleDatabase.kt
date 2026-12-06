@@ -97,6 +97,19 @@ interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
     fun reactions(): Flow<List<MessageMeta>>
 
+    /** Every classified SMS, for the smart inbox. */
+    @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category IS NOT NULL")
+    fun classified(): Flow<List<MessageMeta>>
+
+    @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category = :category")
+    suspend fun inCategory(category: String): List<MessageMeta>
+
+    @Query("DELETE FROM message_meta WHERE kind = 'sms' AND provider_id IN (:ids)")
+    suspend fun delete(ids: List<Long>)
+
+    @Upsert
+    suspend fun upsertAll(rows: List<MessageMeta>)
+
     @Query("SELECT * FROM message_meta WHERE kind = :kind AND provider_id = :id")
     suspend fun get(
         kind: String,
