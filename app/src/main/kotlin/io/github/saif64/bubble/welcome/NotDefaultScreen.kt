@@ -49,7 +49,7 @@ fun NotDefaultScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(90.dp))
+                Spacer(Modifier.height(120.dp))
                 Box(
                     Modifier.size(96.dp).background(BubbleColors.Surface, RoundedCornerShape(30.dp)),
                     contentAlignment = Alignment.Center,
@@ -69,7 +69,7 @@ fun NotDefaultScreen(
                 Text(
                     stringResource(R.string.not_default_body),
                     color = BubbleColors.TextSecondary,
-                    style = BubbleType.Body,
+                    style = BubbleType.Body.copy(lineHeight = 19.6.sp),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 10.dp),
                 )

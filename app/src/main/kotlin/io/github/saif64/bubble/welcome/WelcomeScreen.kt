@@ -25,12 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
@@ -63,7 +67,11 @@ fun WelcomeScreen(
                 Spacer(Modifier.height(70.dp))
                 AppMark()
                 Spacer(Modifier.height(18.dp))
-                Text(stringResource(R.string.app_name), style = BubbleType.LargeTitle, color = BubbleColors.TextPrimary)
+                Text(
+                    stringResource(R.string.app_name),
+                    style = BubbleType.Default.copy(fontSize = 32.sp, fontWeight = FontWeight.ExtraBold),
+                    color = BubbleColors.TextPrimary,
+                )
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.welcome_tagline), style = BubbleType.Body, color = BubbleColors.TextSecondary)
                 Spacer(Modifier.height(34.dp))
@@ -100,7 +108,7 @@ private fun AppMark() {
         modifier =
             Modifier
                 .size(96.dp)
-                .shadow(24.dp, shape, ambientColor = BubbleColors.Accent, spotColor = BubbleColors.Accent)
+                .dropShadow(shape, Shadow(radius = 40.dp, color = BubbleColors.Accent, offset = DpOffset(0.dp, 12.dp), alpha = 0.35f))
                 .background(BubbleColors.Accent, shape),
         contentAlignment = Alignment.Center,
     ) {
