@@ -17,6 +17,7 @@
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>
+    <string name="time_today">Today</string>
 
     <string name="chat_back">Back</string>
     <string name="chat_call">Call</string>

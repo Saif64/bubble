@@ -3,6 +3,7 @@ package io.github.saif64.bubble
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -18,7 +21,9 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.sms.SmsRole
@@ -69,10 +74,34 @@ private fun BubbleRoot(graph: AppGraph) {
         }
 
         else -> {
-            val yesterday = stringResource(R.string.time_yesterday)
-            val inbox = viewModel { InboxViewModel(graph.conversations, yesterday) }
-            val state by inbox.state.collectAsStateWithLifecycle()
-            InboxScreen(state, onEvent = { })
+            AppScreens(graph)
+        }
+    }
+}
+
+/** The app once Bubble is the default SMS app: a back stack of screens, each keeping its scroll and saved state. */
+@Composable
+private fun AppScreens(graph: AppGraph) {
+    val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOf(Route.Inbox)) }
+    val saved = rememberSaveableStateHolder()
+    val back = {
+        saved.removeState(stack.top.key)
+        stack.pop()
+    }
+    BackHandler(enabled = stack.canPop, onBack = back)
+    val route = stack.top
+    saved.SaveableStateProvider(route.key) {
+        when (route) {
+            Route.Inbox -> {
+                val yesterday = stringResource(R.string.time_yesterday)
+                val inbox = viewModel { InboxViewModel(graph.conversations, yesterday) }
+                val state by inbox.state.collectAsStateWithLifecycle()
+                InboxScreen(state, onEvent = { if (it is InboxEvent.Open) stack.push(Route.Chat(it.threadId)) })
+            }
+
+            is Route.Chat -> {
+                ChatRoute(graph, route.threadId, onBack = back)
+            }
         }
     }
 }
