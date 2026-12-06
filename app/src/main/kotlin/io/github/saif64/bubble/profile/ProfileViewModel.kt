@@ -1,0 +1,130 @@
+package io.github.saif64.bubble.profile
+
+import android.net.Uri
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.data.BlockRepository
+import io.github.saif64.bubble.data.BlockType
+import io.github.saif64.bubble.data.ContactInfo
+import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.Conversation
+import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.ThreadPrefsRepository
+import io.github.saif64.bubble.data.isBlocked
+import io.github.saif64.bubble.design.maskedNumber
+import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.sms.carrierOf
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class ProfileViewModel(
+    private val threadId: Long,
+    private val conversations: ConversationRepository,
+    private val contacts: ContactLookup,
+    private val prefs: ThreadPrefsRepository,
+    private val blocks: BlockRepository,
+    private val notifier: Notifier,
+    private val io: CoroutineDispatcher,
+) : ViewModel() {
+    /** What the Block sheet will block; prefilled with this person's number. */
+    val blockValue = TextFieldState()
+
+    private val conversation = MutableStateFlow<Conversation?>(null)
+    private val contact = MutableStateFlow(ContactInfo(null, null))
+    private val sound = MutableStateFlow<String?>(null)
+    private val sheet = MutableStateFlow<ProfileSheet?>(null)
+
+    /** The contact for Android's editor, or null when this number isn't saved yet. */
+    val contactUri: Uri? get() = contact.value.contactUri
+    val address: String? get() = conversation.value?.addresses?.singleOrNull()
+    val title: String get() = conversation.value?.title.orEmpty()
+
+    /** Reloads what can change outside Bubble: the contact (after editing it) and the sound (after Android's settings). */
+    fun refresh() {
+        viewModelScope.launch {
+            withContext(io) {
+                conversation.value = conversations.conversation(threadId)
+                contacts.clear()
+                address?.let { contact.value = contacts.find(it) }
+                sound.value = notifier.soundName(threadId)
+            }
+        }
+    }
+
+    private val header = combine(conversation, contact, sound) { c, info, s -> Triple(c, info, s) }
+
+    val state: StateFlow<ProfileUiState> =
+        combine(header, prefs.observe(threadId), blocks.rules(), sheet) { (c, info, s), p, rules, open ->
+            val address = c?.addresses?.singleOrNull()
+            ProfileUiState(
+                title = c?.title.orEmpty(),
+                photoUri = c?.photoUri,
+                detail =
+                    if (address == null) {
+                        c?.addresses?.joinToString(", ").orEmpty()
+                    } else {
+                        listOfNotNull(info.label, carrierOf(address), maskedNumber(address)).joinToString(" · ")
+                    },
+                callNumber = address?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) },
+                address = address,
+                pinned = p.pinnedAt != null,
+                muted = p.mutedUntil != null,
+                blocked = address != null && isBlocked(rules.filter { it.type == BlockType.Number }, address, ""),
+                bubbleColor = p.bubbleColor?.let(::Color),
+                sound = s,
+                sheet = open,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+
+    fun toggleMute() = launch { prefs.setMuted(threadId, !state.value.muted) }
+
+    fun togglePin() = launch { prefs.setPinned(threadId, !state.value.pinned) }
+
+    /** Opens the Block sheet with the number filled in, or unblocks straight away when already blocked. */
+    fun block() {
+        val address = address ?: return
+        if (state.value.blocked) {
+            launch { blocks.unblockNumber(address) }
+        } else {
+            blockValue.setTextAndPlaceCursorAtEnd(address)
+            sheet.value = ProfileSheet.Block
+        }
+    }
+
+    fun confirmBlock(
+        type: BlockType,
+        value: String,
+    ) {
+        sheet.value = null
+        launch { blocks.block(type, value) }
+    }
+
+    fun askDelete() {
+        sheet.value = ProfileSheet.Delete
+    }
+
+    fun confirmDelete(onDeleted: () -> Unit) {
+        sheet.value = null
+        viewModelScope.launch {
+            conversations.delete(listOf(threadId))
+            onDeleted()
+        }
+    }
+
+    fun dismissSheet() {
+        sheet.value = null
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+}
