@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -39,6 +40,37 @@ data class BlockRule(
     val value: String,
 )
 
+/**
+ * What Bubble knows about one message beyond the provider (spec §8). [kind] is "sms" or "mms"; [providerId] the
+ * provider's row id. Slice 8 stores reactions kept on this phone; the smart inbox fills the rest.
+ */
+@Entity(tableName = "message_meta", primaryKeys = ["kind", "provider_id"])
+data class MessageMeta(
+    val kind: String,
+    @ColumnInfo(name = "provider_id") val providerId: Long,
+    val category: String? = null,
+    val code: String? = null,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long? = null,
+    val direction: String? = null,
+    val counterparty: String? = null,
+    val reaction: String? = null,
+)
+
+@Dao
+interface MessageMetaDao {
+    @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
+    fun reactions(): Flow<List<MessageMeta>>
+
+    @Query("SELECT * FROM message_meta WHERE kind = :kind AND provider_id = :id")
+    suspend fun get(
+        kind: String,
+        id: Long,
+    ): MessageMeta?
+
+    @Upsert
+    suspend fun upsert(meta: MessageMeta)
+}
+
 @Dao
 interface ThreadPrefsDao {
     @Query("SELECT * FROM thread_prefs WHERE thread_id = :threadId")
@@ -49,6 +81,9 @@ interface ThreadPrefsDao {
 
     @Query("SELECT thread_id FROM thread_prefs WHERE pinned_at IS NOT NULL ORDER BY pinned_at")
     fun pinned(): Flow<List<Long>>
+
+    @Query("SELECT thread_id FROM thread_prefs WHERE muted_until IS NOT NULL")
+    fun muted(): Flow<List<Long>>
 
     @Upsert
     suspend fun upsert(prefs: ThreadPrefs)
@@ -70,11 +105,17 @@ interface BlockRuleDao {
 }
 
 /** Bubble's own database, "bubble.db": extras only, never a copy of the messages (ADR-002). */
-@Database(entities = [ThreadPrefs::class, BlockRule::class], version = 1)
+@Database(
+    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class BubbleDatabase : RoomDatabase() {
     abstract fun threadPrefs(): ThreadPrefsDao
 
     abstract fun blockRules(): BlockRuleDao
+
+    abstract fun messageMeta(): MessageMetaDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

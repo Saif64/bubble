@@ -13,6 +13,9 @@ class ThreadPrefsRepository(
     /** Pinned thread ids, in the order they were pinned. */
     fun pinned(): Flow<List<Long>> = dao.pinned()
 
+    /** Muted thread ids. */
+    fun muted(): Flow<List<Long>> = dao.muted()
+
     suspend fun isMuted(threadId: Long): Boolean = dao.get(threadId)?.mutedUntil?.let { it > clock() } ?: false
 
     suspend fun setPinned(

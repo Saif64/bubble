@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.data
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.Telephony.Sms
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,6 +57,9 @@ class MessageRepository(
     /** Received messages in a thread not read yet, oldest first: what a notification shows. */
     fun unreadIncoming(threadId: Long): List<Message> =
         query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString()))
+
+    /** Deletes one SMS from Android's message store. */
+    suspend fun delete(id: Long) = withContext(io) { resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null) }
 
     /** One message by id, or null if it's gone. */
     fun find(id: Long): Message? = query("${Sms._ID} = ?", arrayOf(id.toString())).firstOrNull()
