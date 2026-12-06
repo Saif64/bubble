@@ -39,7 +39,8 @@ class ChatRowsTest {
         messages: List<Message>,
         sims: List<Sim> = emptyList(),
         infoFor: Long? = null,
-    ) = chatRows(messages, sims, infoFor, now, "Today", "Yesterday", zone, Locale.US)
+        local: Map<Long, String> = emptyMap(),
+    ) = chatRows(messages, sims, infoFor, now, "Today", "Yesterday", zone, Locale.US, local)
 
     @Test fun mockupThread_matchesTheApprovedChatScreen() {
         val thread =
@@ -141,4 +142,36 @@ class ChatRowsTest {
         assertEquals(robi, simFor(listOf(gp, robi), listOf(msg(1, true, at(9, 0), subId = 9)), null, 2))
         assertEquals(gp, simFor(listOf(gp, robi), emptyList(), null, -1))
     }
+
+    @Test fun reactionTexts_becomeBadgesOnTheMessageTheyQuote() {
+        val thread =
+            listOf(
+                msg(1, true, at(20, 47), body = "Bringing Nusrat too"),
+                msg(2, false, at(20, 48), body = "Loved “Bringing Nusrat too”"),
+                msg(3, false, at(20, 49), body = "Perfect"),
+                msg(4, true, at(20, 50), body = "Reacted 🔥 to “Perfect”"),
+            )
+        val bubbles = rows(thread).filterIsInstance<ChatRow.Bubble>()
+        assertEquals(listOf(1L, 3L), bubbles.map { it.id })
+        assertEquals(listOf("❤️", "🔥"), bubbles.map { it.reaction })
+    }
+
+    @Test fun reactionToAnUnknownMessage_staysAnOrdinaryText() =
+        assertEquals(
+            "Liked “something old”",
+            rows(listOf(msg(1, false, at(9, 0), body = "Liked “something old”"))).filterIsInstance<ChatRow.Bubble>().single().text,
+        )
+
+    @Test fun reactionText_usesIosWording_andShortenedQuotesMatch() {
+        assertEquals("Laughed at “Hi”", reactionText("😂", "Hi"))
+        assertEquals("Reacted 🎉 to “Hi”", reactionText("🎉", "Hi"))
+        assertEquals(Reaction("‼️", "Hi"), reactionOf("Emphasized \"Hi\""))
+        assertEquals(true, quotes("Can you send the bKash…", "Can you send the bKash for the tickets?"))
+    }
+
+    @Test fun localReactions_showToo() =
+        assertEquals(
+            "👍",
+            rows(listOf(msg(1, false, at(9, 0))), local = mapOf(1L to "👍")).filterIsInstance<ChatRow.Bubble>().single().reaction,
+        )
 }

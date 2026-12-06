@@ -79,9 +79,11 @@ private const val STAMP_GAP_MS = 60 * 60 * 1000L
 /**
  * Turns a thread (oldest first) into rows. A run is consecutive messages in one direction; it also ends where a
  * status line or the info card sits under a message, and a failed message is always a run of its own.
+ * Reaction texts ("Loved “…”", either way) become badges on the message they quote; [local] adds reactions kept
+ * on this phone, by message id.
  */
 fun chatRows(
-    messages: List<Message>,
+    thread: List<Message>,
     sims: List<Sim>,
     infoFor: Long?,
     now: Long,
@@ -89,7 +91,15 @@ fun chatRows(
     yesterday: String,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
+    local: Map<Long, String> = emptyMap(),
 ): List<ChatRow> {
+    val reactions = HashMap(local)
+    val messages = mutableListOf<Message>()
+    thread.forEach { m ->
+        val reaction = reactionOf(m.body)
+        val target = reaction?.let { r -> messages.lastOrNull { quotes(r.quoted, it.body) } }
+        if (reaction != null && target != null) reactions[target.id] = reaction.emoji else messages += m
+    }
     val latestDelivered = messages.lastOrNull { it.outgoing && it.status == MessageStatus.Delivered }?.id
 
     fun hasLineUnder(m: Message) = m.status == MessageStatus.Failed || m.id == latestDelivered || m.id == infoFor
@@ -106,7 +116,16 @@ fun chatRows(
         val endsRun =
             next == null || next.date - m.date > STAMP_GAP_MS || next.outgoing != m.outgoing || hasLineUnder(m) ||
                 next.status == MessageStatus.Failed
-        rows += ChatRow.Bubble(m.id, m.body, m.outgoing, tail = endsRun, gap = startsRun && !newStamp, status = m.status)
+        rows +=
+            ChatRow.Bubble(
+                m.id,
+                m.body,
+                m.outgoing,
+                tail = endsRun,
+                gap = startsRun && !newStamp,
+                status = m.status,
+                reaction = reactions[m.id],
+            )
         when {
             m.status == MessageStatus.Failed -> rows += ChatRow.Failed(m.id)
             m.id == latestDelivered -> rows += ChatRow.Delivered(m.id, sims.takeIf { it.size > 1 }?.find { it.subId == m.subId }?.slot)
