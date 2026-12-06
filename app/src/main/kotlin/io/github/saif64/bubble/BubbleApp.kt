@@ -2,9 +2,12 @@ package io.github.saif64.bubble
 
 import android.app.Application
 import android.provider.Telephony
+import io.github.saif64.bubble.data.BlockRepository
+import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -36,6 +39,9 @@ class AppGraph(
     val sender = SmsSender(app)
     val sims = Sims(app)
     val notifier = Notifier(app, contacts, messages)
+    private val db = BubbleDatabase.open(app)
+    val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
+    val blocks = BlockRepository(db.blockRules())
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)
@@ -43,14 +49,16 @@ class AppGraph(
     private val context: Application = app
 
     /**
-     * Called by the receiver after the SMS is saved (or failed to save). Classifies it, then notifies. A classifier
-     * failure files it under People rather than ever stopping the notification (spec §8).
+     * Called by the receiver after the SMS is saved (or failed to save), off the main thread. Blocked texts and muted
+     * threads stay quiet; everything else is classified and announced. A failure in any of these checks errs
+     * towards notifying, so an OTP is never lost to a bug (spec §8).
      */
-    fun onSmsReceived(
+    suspend fun onSmsReceived(
         sms: IncomingSms,
         saved: Boolean,
     ) {
         val threadId = runCatching { Telephony.Threads.getOrCreateThreadId(context, sms.address) }.getOrDefault(-1L)
+        if (runCatching { blocks.isBlocked(sms.address, sms.body) || threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
         val smart =
             runCatching {
                 SmartClassifier.classify(sms.address, sms.body, contacts.find(sms.address).name != null, messages.hasOutgoing(threadId))
