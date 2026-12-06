@@ -18,7 +18,8 @@
 | 0 Skeleton | ✅ On main (PRs #1, #2 closed after landing) |
 | 1 Default SMS + inbox | ✅ On main: role request, required components, write-first receiver, live inbox, screen 29, launcher icon |
 | 2 Chat + send | In progress. Done: `MessageRepository`, `SmsSender`, `SentStatusReceiver`, `Sims`, call-screen replies. Left: `MessageBubble` (iOS tails), `ChatScreen` + goldens, `ChatViewModel` (runs, stamps, Delivered/failed meta, part counter, SIM pill), inbox → chat navigation, mark read |
-| 3–14 | Not started |
+| 3–13 | Not started |
+| 14 Release pipeline | ✅ Built, on `main`: `release.yml` (tag `v*` → signed APK → GitHub Release), optional signing block, all Actions pinned to commit SHAs, `RELEASING.md`, README Install. Not run live: waits on the owner (create keystore, add 4 secrets, bump version, tag `v1.0.0`; see `RELEASING.md`). Details: `decisions/devops/bubble-sms-app.md` |
 
 **Blockers:** none.
 
