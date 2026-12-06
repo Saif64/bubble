@@ -41,7 +41,11 @@ html = GALLERY.read_text()
 with tempfile.TemporaryDirectory() as tmp:
     for name, title in SHOTS.items():
         page = Path(tmp) / f"{name}.html"
-        page.write_text(html.replace("</body>", ISOLATE.replace("TITLE", json.dumps(title)) + "</body>"))
+        # <base> makes url(fonts/…) resolve to design/fonts/ although the page is rendered from a temp copy.
+        page.write_text(
+            html.replace("<head>", f'<head><base href="{HERE.as_uri()}/">', 1)
+            .replace("</body>", ISOLATE.replace("TITLE", json.dumps(title)) + "</body>")
+        )
         target = OUT / f"{name}.png"
         subprocess.run(
             [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
