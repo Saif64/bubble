@@ -31,6 +31,7 @@ import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
+import io.github.saif64.bubble.profile.ProfileRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
@@ -158,7 +159,7 @@ private fun AppScreens(
         when (route) {
             Route.Inbox -> {
                 val yesterday = stringResource(R.string.time_yesterday)
-                val inbox = viewModel { InboxViewModel(graph.conversations, yesterday) }
+                val inbox = viewModel { InboxViewModel(graph.conversations, graph.threadPrefs, yesterday) }
                 val state by inbox.state.collectAsStateWithLifecycle()
                 InboxScreen(state, onEvent = { event ->
                     when (event) {
@@ -173,7 +174,13 @@ private fun AppScreens(
             }
 
             is Route.Chat -> {
-                ChatRoute(graph, route.threadId, onBack = back)
+                ChatRoute(graph, route.threadId, onBack = back, onProfile = { stack.push(Route.Profile(route.threadId)) })
+            }
+
+            is Route.Profile -> {
+                ProfileRoute(graph, route.threadId, onBack = back, onDeleted = {
+                    stack.popToRoot()
+                })
             }
 
             is Route.NewMessage -> {

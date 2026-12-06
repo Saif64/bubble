@@ -93,7 +93,7 @@ class ChatViewModel(
 
             is ChatEvent.ToggleInfo -> infoFor.update { if (it == event.id) null else event.id }
 
-            // shortcut: Profile opens in slice 5 and the + sheet (Attach) in slice 12b; until then these taps do nothing.
+            // shortcut: the + sheet (Attach) opens in slice 12b; until then the tap does nothing.
             else -> Unit
         }
     }

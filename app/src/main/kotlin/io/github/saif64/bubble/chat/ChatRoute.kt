@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -14,6 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.ThreadPrefs
+import io.github.saif64.bubble.design.BubbleColors
+import io.github.saif64.bubble.design.LocalOwnBubble
 
 /** Connects [ChatScreen] to its ViewModel, the system dialer and speech input. */
 @Composable
@@ -21,6 +26,7 @@ fun ChatRoute(
     graph: AppGraph,
     threadId: Long,
     onBack: () -> Unit,
+    onProfile: () -> Unit,
 ) {
     val today = stringResource(R.string.time_today)
     val yesterday = stringResource(R.string.time_yesterday)
@@ -42,14 +48,18 @@ fun ChatRoute(
         onPauseOrDispose { graph.notifier.visibleThread = null }
     }
 
-    ChatScreen(state, chat.draft, onEvent = { event ->
-        when (event) {
-            ChatEvent.Back -> onBack()
-            ChatEvent.Call -> state.callNumber?.let { dial(context, it) }
-            ChatEvent.Voice -> voice()
-            else -> chat.onEvent(event)
-        }
-    })
+    val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
+    CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
+        ChatScreen(state, chat.draft, onEvent = { event ->
+            when (event) {
+                ChatEvent.Back -> onBack()
+                ChatEvent.Call -> state.callNumber?.let { dial(context, it) }
+                ChatEvent.Voice -> voice()
+                ChatEvent.Profile -> onProfile()
+                else -> chat.onEvent(event)
+            }
+        })
+    }
 }
 
 /** ACTION_DIAL opens the dialer with the number filled in, so Bubble needs no call permission. */

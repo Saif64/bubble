@@ -20,6 +20,12 @@ sealed interface Route {
         override val key = "chat/$threadId"
     }
 
+    data class Profile(
+        val threadId: Long,
+    ) : Route {
+        override val key = "profile/$threadId"
+    }
+
     /** The New message sheet, optionally prefilled by another app (`SENDTO`, `SEND`). */
     data class NewMessage(
         val to: List<String> = emptyList(),
@@ -37,6 +43,10 @@ sealed interface Route {
 
                 key.startsWith("chat/") -> {
                     key.removePrefix("chat/").toLongOrNull()?.let(::Chat)
+                }
+
+                key.startsWith("profile/") -> {
+                    key.removePrefix("profile/").toLongOrNull()?.let(::Profile)
                 }
 
                 key.startsWith("new/") -> {
@@ -66,6 +76,11 @@ class BackStack(
 
     fun pop() {
         if (canPop) routes.removeAt(routes.lastIndex)
+    }
+
+    /** Goes back to the inbox, as after deleting the conversation being viewed. */
+    fun popToRoot() {
+        while (canPop) pop()
     }
 
     /** Swaps the screen on top, so Back skips it (New message → the chat it sent to). */
