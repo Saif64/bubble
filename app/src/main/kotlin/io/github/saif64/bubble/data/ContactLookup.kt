@@ -5,11 +5,21 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
+import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 
 data class ContactInfo(
     val name: String?,
+    val photoUri: String?,
+)
+
+/** One phone number of a contact, for picking recipients. [label] is the number's type, like "Mobile". */
+data class ContactHit(
+    val name: String,
+    val number: String,
+    val label: String,
     val photoUri: String?,
 )
 
@@ -26,6 +36,36 @@ class ContactLookup(
     }
 
     fun clear() = cache.clear()
+
+    /**
+     * Contacts whose name or number matches [query] (all of them for a blank query), one row per number,
+     * sorted by name for the device's language (spec §9). Empty without contacts permission.
+     */
+    fun search(query: String): List<ContactHit> {
+        if (!hasPermission()) return emptyList()
+        val uri = if (query.isBlank()) Phone.CONTENT_URI else Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(query.trim()))
+        return hits(uri).distinctBy { it.name to it.number.filter(Char::isDigit) }.sortedWith(compareBy(Collator.getInstance()) { it.name })
+    }
+
+    /** The number the user chose in the system contact picker (Bubble gets read access to that one row). */
+    fun picked(uri: Uri): ContactHit? = hits(uri).firstOrNull()
+
+    private fun hits(uri: Uri): List<ContactHit> {
+        val result = mutableListOf<ContactHit>()
+        val projection = arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.PHOTO_THUMBNAIL_URI)
+        try {
+            resolver.query(uri, projection, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val number = c.getString(1) ?: continue
+                    val label = Phone.getTypeLabel(context.resources, c.getInt(2), c.getString(3)).toString()
+                    result += ContactHit(c.getString(0) ?: number, number, label, c.getString(4))
+                }
+            }
+        } catch (e: SecurityException) {
+            // Permission was revoked, or the picker's grant has expired: no contacts rather than a crash.
+        }
+        return result
+    }
 
     private fun hasPermission() = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
