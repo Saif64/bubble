@@ -59,4 +59,4 @@ Each release's notes list the APK's SHA-256 and the signing certificate's SHA-25
 
 ## License
 
-[GPL-3.0](LICENSE). Icons: [Lucide](https://lucide.dev) ([ISC](design/icons/LICENSE-lucide)).
+[GPL-3.0](LICENSE). Icons: [Lucide](https://lucide.dev) ([ISC](design/icons/LICENSE-lucide)). Font: [Inter](https://rsms.me/inter/) ([OFL-1.1](design/fonts/LICENSE-inter)).
