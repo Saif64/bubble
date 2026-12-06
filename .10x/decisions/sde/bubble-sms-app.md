@@ -105,3 +105,24 @@
 
 **Not verified (no device):** keyboard insets and keeping the newest message in view, the swipe gesture, dialer and speech intents, real send/delivery on both SIMs, and Bangla shaping on the phone.
 
+## Inter font (2026-12-06, UI track): owner request, on `main`
+
+**Why:** the mockups rendered in SF Pro (`-apple-system` on the owner's Mac) and the app in Roboto, so they could never match. SF Pro can't ship in an Android app, so both now use Inter (OFL-1.1), the closest open match.
+
+**Built**
+- Inter 4.1 static TTFs (400, 500, 600, 700, 800) in `app/src/main/res/font/` and, under their original names, in `design/fonts/`. The OFL text is in `design/fonts/LICENSE-inter` and, because `res/font` accepts only font and XML files, in `app/src/main/assets/licenses/LICENSE-inter.txt`, so it ships in the APK.
+- **Checksum:** GitHub publishes no digest for `Inter-4.1.zip` (`digest: null`; the asset predates GitHub's asset digests). The zip was verified against Homebrew's `font-inter` cask SHA-256 for the same URL (`9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`), which the coordinator accepted.
+- `Inter` font family; `BubbleType.Default` (Inter 14, CSS "normal" line height) provided as `LocalTextStyle`; Material's typography in Inter. Bangla falls back to the system font (Bangla goldens checked).
+- Mockups: `@font-face` for the same files, `font-family: Inter` on the phone frame. `capture_screenshots.py` injects `<base href>` so `fonts/` resolves from its temp copy (captures checked: bubble widths match the Inter render, not SF).
+
+**Fidelity pass on every screen built so far** (each compared at 300×640 with the re-rendered mockup; edges now within 0.7dp)
+- Metrics from the font file: line height "normal" = 1.2100 em (hhea = typo = win, so Chrome and Android agree), x-height 0.5459 em.
+- Type tokens follow the CSS: large title 30sp/800/−0.5, preview 13sp at 1.3, others at "normal" line height. Welcome title 32sp/800 without letter spacing; No-longer-default body at 1.4.
+- Floating surfaces: CSS shadow (`dropShadow` 18dp blur, 6dp down, 75% black), the inner top highlight (`innerShadow`, 6% white), and a one-pixel edge (CSS 0.5px snaps to one device pixel). Separators are hairlines for the same reason.
+- Inbox: top bar and title positions, 8dp row bottom padding with the avatar centred, 17dp unread dot (13dp + 2dp ring), dot on the name's x-height middle, 11sp pinned names, bottom bar 14dp from the edges, 10dp gap and 18dp from the bottom.
+- Welcome: logo glow as the CSS `0 12px 40px` shadow. No longer default: 120dp top spacing.
+
+**Decision for the owner:** inbox previews are now **one line**, as the approved mockup renders them (`white-space: nowrap`). Spec §7 says "2-line preview"; flipping back is `maxLines = 2`.
+
+**Known differences:** emoji (Apple in the mockup, Noto in the app); CSS sizes floating controls 1px larger than declared (content-box border); avatar colours and initials depend on the contact, not on the mockup's sample photos.
+
