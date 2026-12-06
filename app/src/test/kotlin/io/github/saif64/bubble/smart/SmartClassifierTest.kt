@@ -1,0 +1,172 @@
+package io.github.saif64.bubble.smart
+
+import io.github.saif64.bubble.smart.MoneyDirection.In
+import io.github.saif64.bubble.smart.MoneyDirection.Out
+import io.github.saif64.bubble.smart.SmartCategory.People
+import io.github.saif64.bubble.smart.SmartCategory.Promos
+import io.github.saif64.bubble.smart.SmartCategory.Unknown
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Anonymised, real-format SMS (spec §10). Numbers, names and IDs are made up; layouts follow what
+ * bKash, Nagad, Rocket, banks, OTP services and operators send in English and Bangla.
+ */
+class SmartClassifierTest {
+    private class Sample(
+        val sender: String,
+        val body: String,
+        val expected: SmartResult,
+        val known: Boolean = false,
+        val outgoing: Boolean = false,
+    )
+
+    private fun code(c: String) = SmartResult(SmartCategory.Codes, code = c)
+
+    private fun money(
+        minor: Long?,
+        direction: MoneyDirection?,
+    ) = SmartResult(SmartCategory.Money, amountMinor = minor, direction = direction)
+
+    private val corpus =
+        listOf(
+            // Codes
+            Sample("Google", "G-482913 is your Google verification code.", code("482913")),
+            Sample("FACEBOOK", "735102 is your Facebook confirmation code", code("735102")),
+            Sample(
+                "bKash",
+                "Your bKash verification code is 551820. It will expire in 2 minutes. Never share your code or PIN with anyone.",
+                code("551820"),
+            ),
+            Sample("NAGAD", "Your Nagad OTP is 4417. Do not share this OTP with anyone.", code("4417")),
+            Sample("bKash", "আপনার বিকাশ ভেরিফিকেশন কোড ৭৩৯২০১। এই কোড কাউকে দেবেন না।", code("739201")),
+            Sample("NAGAD", "নগদ ওটিপি: ৮৮২১, মেয়াদ ৫ মিনিট।", code("8821")),
+            Sample("DBBL", "Your OTP for NexusPay transaction of BDT 1,500.00 is 902714. Valid for 3 minutes.", code("902714")),
+            Sample(
+                "Telegram",
+                "Telegram code 51034. Do not give this code to anyone, even if they say they are from Telegram!",
+                code("51034"),
+            ),
+            Sample("Daraz", "Your Daraz verification code is 6604. Please don't share it with anyone.", code("6604")),
+            Sample("Pathao", "Your Pathao delivery code is 2281. Share it with the rider only after you get your parcel.", code("2281")),
+            Sample("Microsoft", "Use 418 207 as Microsoft account security code", code("418207")),
+            Sample("+8809600000001", "Your login PIN is 7294. Valid for 5 minutes.", code("7294")),
+            Sample("01700000009", "Your OTP is ৪৫৬৭৮৯", code("456789")),
+            Sample("Uber", "Uber: 3157. Do not share this with anyone. Valid for 10 minutes.", code("3157")),
+            // Money: bKash, Nagad, Rocket, banks, English and Bangla
+            Sample(
+                "bKash",
+                "Cash In Tk 1,000.00 from 01XXXXXXXXX successful. Fee Tk 0.00. Balance Tk 1,250.50. TrxID BFK7Q2XW1P at 06/12/2026 10:15",
+                money(100000, In),
+            ),
+            Sample(
+                "bKash",
+                "Send Money Tk 500.00 to 01XXXXXXXXX successful. Ref Rent. Fee Tk 5.00. Balance Tk 745.50. TrxID BFL2M9RT4Q at 06/12/2026 18:42",
+                money(50000, Out),
+            ),
+            Sample(
+                "bKash",
+                "You have received Tk 2,500.00 from 01XXXXXXXXX. Ref Eid. Fee Tk 0.00. Balance Tk 3,245.50. TrxID BFM8N3PZ7K at 07/12/2026 09:03",
+                money(250000, In),
+            ),
+            Sample(
+                "bKash",
+                "Payment Tk 1,250.00 to Shwapno successful. Fee Tk 0.00. Balance Tk 1,995.50. TrxID BFN4C6VD2H at 07/12/2026 13:20",
+                money(125000, Out),
+            ),
+            Sample(
+                "bKash",
+                "Cash Out Tk 1,00,000.00 to 01XXXXXXXXX successful. Fee Tk 1,850.00. Balance Tk 12,40,500.75. TrxID BFP1Z8KQ5S at 08/12/2026 11:00",
+                money(10000000, Out),
+            ),
+            Sample(
+                "NAGAD",
+                "Money Received.\nAmount: Tk 500.00\nSender: 01XXXXXXXXX\nRef: N/A\nTxnID: 73KD9QX2\nBalance: Tk 820.50\n06/12/2026 21:10",
+                money(50000, In),
+            ),
+            Sample(
+                "NAGAD",
+                "Cash Out Successful.\nAmount: Tk 2,000.00\nFee: Tk 25.00\nBalance: Tk 1,300.00\nTxnID: 74LM2PW8\n07/12/2026 16:45",
+                money(200000, Out),
+            ),
+            Sample(
+                "16216",
+                "Tk 1,500.00 Cash-In from A/C: 017XXXXXXXX successful. Fee: Tk 0.00. A/C Balance: Tk 2,100.00. TxnId: 2459187634. Date: 06-DEC-26 10:30 am.",
+                money(150000, In),
+            ),
+            Sample(
+                "City Bank",
+                "Dear Customer, your A/C XXXX7781 has been credited with BDT 45,000.00 on 06-12-2026 (Salary). Available Balance BDT 52,310.40.",
+                money(4500000, In),
+            ),
+            Sample(
+                "BRAC BANK",
+                "Purchase of BDT 3,450.00 at DARAZ BD on card ending 1234 on 07-DEC-26. Avl Bal BDT 21,200.00.",
+                money(345000, Out),
+            ),
+            Sample(
+                "EBL",
+                "BDT 12,000.00 debited from A/C **3456 by ATM withdrawal on 08/12/2026. Bal BDT 8,000.00",
+                money(1200000, Out),
+            ),
+            Sample(
+                "bKash",
+                "আপনি ০১৭XXXXXXXX নম্বর থেকে ৳১,০০০.০০ পেয়েছেন। ফি ৳০.০০। ব্যালেন্স ৳১,২৫০.০০। TrxID BFQ3D5LM8N সময় ০৬/১২/২০২৬ ১০:১৫",
+                money(100000, In),
+            ),
+            Sample(
+                "NAGAD",
+                "সেন্ড মানি সফল। পরিমাণ: ৫০০ টাকা। ফি: ০ টাকা। ব্যালেন্স: ১,২০০.৫০ টাকা। TxnID: 75QW3ER9",
+                money(50000, Out),
+            ),
+            Sample("Rocket", "ক্যাশ আউট ২,০০০.০০ টাকা সফল হয়েছে। ফি ৩৭.০০ টাকা। ব্যালেন্স ৫০০.০০ টাকা।", money(200000, Out)),
+            Sample(
+                "bKash",
+                "Your bKash PIN has been changed successfully. If you did not do this, call 16247.",
+                money(null, null),
+            ),
+            Sample("Upay", "Your Upay account has been verified. Thank you for staying with Upay.", money(null, null)),
+            // Promos, including offers from money senders
+            Sample(
+                "bKash",
+                "Add Money from any bank card and get 10% cashback up to Tk 50! Offer valid till 31 Dec. Dial *247#",
+                SmartResult(Promos),
+            ),
+            Sample("NAGAD", "নগদ-এ রিচার্জ করুন আর পান ১০% বোনাস! অফার চলবে ৩১ ডিসেম্বর পর্যন্ত।", SmartResult(Promos)),
+            Sample("GP", "Get 25GB internet at Tk 299 for 30 days! Dial *121*3011# to buy now.", SmartResult(Promos)),
+            Sample("Robi", "মাত্র ৯৯ টাকায় ১০ জিবি ইন্টারনেট! ডায়াল করুন *১২৩*৯৯#", SmartResult(Promos)),
+            Sample("Daraz", "11.12 Sale is LIVE! Use promo code 1212 to get Tk 150 off.", SmartResult(Promos)),
+            Sample("Shwapno", "Shop above Tk 1000 and win a gift voucher! Offer till 15 Dec.", SmartResult(Promos)),
+            Sample("26969", "Congratulations! You have won a free 1GB pack. Reply STOP to unsubscribe.", SmartResult(Promos)),
+            // Unknown and People
+            Sample("01700000001", "Bhai, ami station e achi. Tumi koi?", SmartResult(Unknown)),
+            Sample("2777", "Your complaint has been registered. Thank you.", SmartResult(Unknown)),
+            Sample("01700000002", "Ami 10 minute e ashchi", SmartResult(People), known = true),
+            Sample("01700000004", "ok thanks", SmartResult(People), outgoing = true),
+            Sample("+8801700000003", "Tk 500 pathiye dilam, check koro", SmartResult(People), known = true),
+            Sample("01700000005", "কাল সকাল ১০টায় দেখা হবে", SmartResult(People), known = true),
+            // Codes win over People, per the spec's order.
+            Sample("01700000006", "Gate code 4821", code("4821"), known = true),
+            // Not codes: times, dates, hotlines and promo codes near a keyword.
+            Sample("01700000007", "Your PIN expires at 10:30", SmartResult(Unknown)),
+            Sample("01700000008", "Promo code valid until 2026-12-31", SmartResult(Unknown)),
+            Sample("01700000010", "Lost your PIN? Call 16247 or visit an agent.", SmartResult(Unknown)),
+        )
+
+    @Test fun corpus() {
+        val wrong =
+            corpus.mapNotNull { s ->
+                val actual = SmartClassifier.classify(s.sender, s.body, s.known, s.outgoing)
+                "${s.body}\n  expected ${s.expected}\n  actual   $actual".takeIf { actual != s.expected }
+            }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test fun hugeBody_isFast() {
+        val body = "code " + "1,2".repeat(20_000) + " Tk " + " ".repeat(20_000)
+        val start = System.nanoTime()
+        SmartClassifier.classify("bKash", body, isKnownContact = false, hasOutgoing = false)
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
+    }
+}
