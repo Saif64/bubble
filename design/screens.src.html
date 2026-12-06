@@ -1,4 +1,10 @@
 <style>
+  /* Inter (OFL-1.1, fonts/LICENSE-inter): the same files the app ships, so mockups and goldens match. */
+  @font-face { font-family: Inter; font-weight: 400; src: url(fonts/Inter-Regular.ttf); }
+  @font-face { font-family: Inter; font-weight: 500; src: url(fonts/Inter-Medium.ttf); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.ttf); }
+  @font-face { font-family: Inter; font-weight: 700; src: url(fonts/Inter-Bold.ttf); }
+  @font-face { font-family: Inter; font-weight: 800; src: url(fonts/Inter-ExtraBold.ttf); }
   .bb-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
   @media (max-width: 440px) { .bb-wrap .ph { zoom: 0.82; } }
   .bb-wrap .mockup { padding: 14px; }
@@ -12,7 +18,7 @@
   h2.sect { margin-top: 1.5rem; }
   svg.ico { display: block; flex: none; }
   .ph { width: 300px; height: 640px; margin: 0 auto; background: #000; border-radius: 46px; border: 8px solid #2b2b2e;
-        position: relative; overflow: hidden; color: #fff; font-family: -apple-system, system-ui, Roboto, sans-serif; font-size: 14px; }
+        position: relative; overflow: hidden; color: #fff; font-family: Inter, sans-serif; font-size: 14px; }
   .sb { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 13px; font-weight: 600; position: relative; z-index: 6; }
   .isl { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 86px; height: 24px; background: #111; border-radius: 14px; z-index: 7; }
   .sf { background: #1c1c1e; border: 0.5px solid rgba(255,255,255,.10); box-shadow: 0 6px 18px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); }
