@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
@@ -48,6 +49,12 @@ fun ChatRoute(
     // The state only updates while the chat is on screen, so this reads what the user actually sees.
     val newestIncoming = state.rows.lastOrNull { it is ChatRow.Bubble && !it.outgoing }?.key
     LaunchedEffect(newestIncoming) { chat.markRead() }
+    // While this chat is on screen its texts aren't announced, and opening it clears its notification.
+    LifecycleResumeEffect(threadId) {
+        graph.notifier.visibleThread = threadId
+        graph.notifier.cancel(threadId)
+        onPauseOrDispose { graph.notifier.visibleThread = null }
+    }
 
     ChatScreen(state, chat.draft, onEvent = { event ->
         try {
