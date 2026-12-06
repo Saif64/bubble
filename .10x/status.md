@@ -1,12 +1,12 @@
 # Bubble · status
 
-**Phase:** 1 · Strategy, next
+**Phase:** 2 · Design (ADRs), next
 **Updated:** 2026-12-06
 
 | Phase | State |
 |---|---|
 | 0 Brainstorming | ✅ Complete. Spec approved by the owner on 2026-12-06: `.10x/specs/2026-12-06-bubble-sms-app-design.md`. Visual spec: `design/screens.html` (34 screens and states). |
-| 1 Strategy | Not started |
+| 1 Strategy | ✅ Complete. Build, not buy (Textra rejected). v1 = slices 0–14. Success = 2 weeks of daily use with zero missed OTPs. See `decisions/cto/`, `decisions/product-manager/`. |
 | 2 Design (ADRs) | Not started |
 | 3 Planning | Not started |
 | 4 Implementation | Not started |

@@ -1,6 +1,8 @@
 # Handoff
 
-**From:** Brainstorming (all roles) · **To:** CTO + Product Manager (Phase 1), once the owner approves the spec
+**From:** CTO + Product Manager (Phase 1, complete) · **To:** Principal Architect + Staff Engineer (Phase 2)
+
+Phase 1 outcome: build (Textra and forks rejected, see `decisions/cto/bubble-sms-app.md`). v1 scope, 14 user stories and measurable success criteria are in `decisions/product-manager/bubble-sms-app.md`.
 
 **Read first**
 - `.10x/specs/2026-12-06-bubble-sms-app-design.md`: the whole design. §16 lists who decided what; §17 has the two open owner questions.
