@@ -88,4 +88,31 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_deleteSheet() = compose.snap { InboxScreen(selecting.copy(deleting = setOf(10, 11)), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_filterMenu() =
+        compose.snap {
+            InboxScreen(
+                mockup.copy(
+                    pinned = emptyList(),
+                    filterOpen = true,
+                    filters =
+                        listOf(
+                            FilterEntry(Filters.ALL, 48),
+                            FilterEntry("People", 21),
+                            FilterEntry("Codes", 6),
+                            FilterEntry("Money", 9),
+                            FilterEntry("Promos", 12),
+                            FilterEntry("Unknown", 4),
+                            FilterEntry("Blocked", 3),
+                        ),
+                ),
+                {},
+            )
+        }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_cleanup() = compose.snap { InboxScreen(mockup.copy(cleanup = Cleanup("Codes", 6, "24 h")), {}) }
 }

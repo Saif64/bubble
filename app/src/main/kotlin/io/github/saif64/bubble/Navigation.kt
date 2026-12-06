@@ -34,6 +34,16 @@ sealed interface Route {
         override val key = "search/$threadId"
     }
 
+    /** Screen 7. */
+    data object Codes : Route {
+        override val key = "codes"
+    }
+
+    /** Screen 8. */
+    data object Money : Route {
+        override val key = "money"
+    }
+
     data class Profile(
         val threadId: Long,
     ) : Route {
@@ -53,6 +63,14 @@ sealed interface Route {
             when {
                 key == Inbox.key -> {
                     Inbox
+                }
+
+                key == Codes.key -> {
+                    Codes
+                }
+
+                key == Money.key -> {
+                    Money
                 }
 
                 key.startsWith("chat/") -> {

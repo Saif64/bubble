@@ -63,6 +63,7 @@ import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
 import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
 data class ConversationItem(
@@ -85,6 +86,19 @@ data class InboxUiState(
     val swipeLeft: SwipeAction = SwipeAction.Delete,
     /** Chats waiting for the delete confirmation (screen 27). */
     val deleting: Set<Long> = emptySet(),
+    /** The smart inbox filter (screen 6): [Filters.ALL] or a category. */
+    val filter: String = Filters.ALL,
+    val filterOpen: Boolean = false,
+    val filters: List<FilterEntry> = emptyList(),
+    /** Auto-deletion waiting for the one-time yes (spec §12). */
+    val cleanup: Cleanup? = null,
+)
+
+/** "Delete 6 codes older than 24 h?": [kind] is Codes or Promos, [window] the deletion window as text. */
+data class Cleanup(
+    val kind: String,
+    val count: Int,
+    val window: String,
 )
 
 sealed interface InboxEvent {
@@ -131,6 +145,14 @@ sealed interface InboxEvent {
 
     /** A long press on the title opens Settings (the owner's choice: the mockups have no Settings button). */
     data object Settings : InboxEvent
+
+    data class PickFilter(
+        val key: String,
+    ) : InboxEvent
+
+    data object CloseFilter : InboxEvent
+
+    data object ConfirmCleanup : InboxEvent
 }
 
 /** The approved "Inbox" screen in `design/screens.html`. */
@@ -151,7 +173,7 @@ fun InboxScreen(
                 ),
         ) {
             item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
-            item(key = "title") { Title(state.selecting, onEvent) }
+            item(key = "title") { Title(state.selecting, state.filter, onEvent) }
             if (state.pinned.isNotEmpty() && !state.selecting) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
             items(state.conversations, key = { it.threadId }) { ConversationRow(it, state, onEvent) }
             if (!state.loading && state.conversations.isEmpty() && state.pinned.isEmpty()) {
@@ -165,6 +187,25 @@ fun InboxScreen(
             )
         } else {
             BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
+        }
+        if (state.filterOpen) {
+            FilterMenu(
+                state.filters,
+                state.filter,
+                { onEvent(InboxEvent.PickFilter(it)) },
+                { onEvent(InboxEvent.CloseFilter) },
+            )
+        }
+        val cleanup = state.cleanup
+        if (cleanup != null) {
+            val plurals = if (cleanup.kind == SmartCategory.Codes.name) R.plurals.cleanup_codes else R.plurals.cleanup_promos
+            val actions = if (cleanup.kind == SmartCategory.Codes.name) R.plurals.cleanup_codes_action else R.plurals.cleanup_promos_action
+            ConfirmSheet(
+                message = pluralStringResource(plurals, cleanup.count, cleanup.count, cleanup.window),
+                action = pluralStringResource(actions, cleanup.count, cleanup.count),
+                onConfirm = { onEvent(InboxEvent.ConfirmCleanup) },
+                onDismiss = { onEvent(InboxEvent.Dismiss) },
+            )
         }
         if (state.deleting.isNotEmpty()) {
             ConfirmSheet(
@@ -180,11 +221,13 @@ fun InboxScreen(
 @Composable
 private fun Title(
     selecting: Boolean,
+    filter: String,
     onEvent: (InboxEvent) -> Unit,
 ) {
     val settings = stringResource(R.string.settings_title)
     Text(
-        stringResource(R.string.inbox_title),
+        // A filtered inbox is titled by its filter ("People").
+        stringResource(if (filter == Filters.ALL) R.string.inbox_title else Filters.label(filter)),
         // Select mode shrinks the title to 24dp (screen 9).
         style = if (selecting) BubbleType.LargeTitle.copy(fontSize = 24.sp) else BubbleType.LargeTitle,
         color = BubbleColors.TextPrimary,

@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -34,9 +35,15 @@ import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.profile.ProfileRoute
 import io.github.saif64.bubble.search.SearchRoute
 import io.github.saif64.bubble.settings.SettingsRoute
+import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smartinbox.CodesRoute
+import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     /** A screen asked for from outside: a chat (notification, shortcut) or a prefilled new message (another app). */
@@ -160,8 +167,7 @@ private fun AppScreens(
     saved.SaveableStateProvider(route.key) {
         when (route) {
             Route.Inbox -> {
-                val yesterday = stringResource(R.string.time_yesterday)
-                val inbox = viewModel { InboxViewModel(graph.conversations, graph.threadPrefs, graph.messages, graph.settings, yesterday) }
+                val inbox = inboxViewModel(graph)
                 val state by inbox.state.collectAsStateWithLifecycle()
                 InboxScreen(state, onEvent = { event ->
                     when (event) {
@@ -175,6 +181,14 @@ private fun AppScreens(
 
                         InboxEvent.Settings -> {
                             stack.push(Route.Settings())
+                        }
+
+                        is InboxEvent.PickFilter -> {
+                            when (event.key) {
+                                SmartCategory.Codes.name -> stack.push(Route.Codes).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                SmartCategory.Money.name -> stack.push(Route.Money).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                else -> inbox.onEvent(event)
+                            }
                         }
 
                         InboxEvent.Search -> {
@@ -199,6 +213,17 @@ private fun AppScreens(
                     onProfile = { stack.push(Route.Profile(route.threadId)) },
                     onForward = { stack.push(Route.NewMessage(body = it)) },
                 )
+            }
+
+            Route.Codes, Route.Money -> {
+                val inbox = inboxViewModel(graph)
+                // The filter button goes back to the inbox with its menu open.
+                val filter = {
+                    back()
+                    inbox.onEvent(InboxEvent.Filter)
+                }
+                val open = { id: Long -> stack.push(Route.Chat(id)) }
+                if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
             }
 
             is Route.Search -> {
@@ -226,3 +251,37 @@ private fun AppScreens(
 }
 
 private const val KEY_WAS_DEFAULT = "was_default"
+
+/** The inbox's ViewModel, shared by the inbox and the Codes and Money screens (their filter button reopens its menu). */
+@Composable
+private fun inboxViewModel(graph: AppGraph): InboxViewModel {
+    val yesterday = stringResource(R.string.time_yesterday)
+    val res = LocalResources.current
+    val today = { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(LocalDate.now()) }
+    return viewModel {
+        InboxViewModel(
+            graph.conversations,
+            graph.threadPrefs,
+            graph.messages,
+            graph.settings,
+            graph.smart,
+            yesterday,
+            hours = { res.getQuantityString(R.plurals.window_hours, it, it) },
+            days = { res.getQuantityString(R.plurals.window_days, it, it) },
+            logLine = { kind, n ->
+                res.getQuantityString(
+                    if (kind ==
+                        SmartCategory.Codes
+                    ) {
+                        R.plurals.log_codes
+                    } else {
+                        R.plurals.log_promos
+                    },
+                    n,
+                    today(),
+                    n,
+                )
+            },
+        )
+    }
+}
