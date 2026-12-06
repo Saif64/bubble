@@ -209,3 +209,21 @@
 
 **Not verified (no device):** indexing speed on a large real store (the first sync reads every SMS once), Android's own SQLite tokenising Bangla the same way as Robolectric's.
 
+## Slice 6b (2026-12-06, UI track): smart inbox screens, on `main`
+
+**Built**
+- The indexer (`SearchIndex.sync`) also files every new received SMS in `message_meta` (category, code, amount in poisha, direction, sender): blocked number or word → `Blocked`, otherwise `SmartClassifier.classify` with "known contact" from contacts and "has outgoing" from one provider query per batch; any classifier failure files it under People. Texts from before Bubble get filed the same way on the first sync.
+- `SmartRepository`: a chat's category is its newest received text's (switched-off categories count as People); codes and money lists; texts past their deletion window.
+- Inbox filter menu (screen 6): All messages, People, Codes, Money, Promos, Unknown senders, Spam & blocked with counts. "All" leaves out Spam & blocked, and Promos while "Keep out of main inbox" is on; other filters retitle the inbox. Codes and Money open their screens; their filter button returns to the inbox with the menu open.
+- Codes (screen 7): "482 913"-style digits, Copy (sensitive clip), "16216 · Login code · 8:30 AM" (`codeKind`), faded past the window. Money (screen 8): this calendar month's in/out with the in-share bar, rows "Cash In +৳2,500 · bKash · Today 9:12" (`moneyKind`).
+- Smart inbox settings (screen 17), backed by new DataStore fields; `SettingsRepository.update()` changes several at once.
+- Auto-deletion (spec §12): on opening the inbox, expired codes/promos are deleted, except the first time per kind, which asks with screen 27 ("Delete 6 codes older than 24 h?") and stays paused until yes. Each deletion is logged in Smart inbox settings.
+
+**Decisions and gaps**
+- The Scheduled filter line waits for slice 9.
+- Auto-deletion runs when the inbox opens, not in a WorkManager job; a phone that never opens Bubble keeps old codes until it does.
+- **Not built yet: "Move to People"** (the `category_override` from spec §8/§10). Screen 17's note mentions it; it's first on the remaining list.
+- Money's month card is about 2.5dp shorter than the mockup: the ৳ sign comes from a fallback font whose line metrics differ between macOS and Android.
+
+**Not verified (no device):** first-sync time with thousands of texts, classification quality on the owner's real SMS.
+
