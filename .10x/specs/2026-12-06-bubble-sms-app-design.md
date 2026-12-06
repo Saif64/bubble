@@ -90,7 +90,7 @@ A wins because "never lose a message" outranks raw list speed, and the provider 
 | Destructive | `#FF453A` |
 | Radii | bubble 18dp · floating circle 38–48dp · pill = height/2 · grouped list 14dp · card 18dp · sheet top 22–24dp |
 | Type | large title 30–32sp ExtraBold · row name 15sp Bold · preview 13sp · bubble 14–15sp · meta 11–12sp |
-| Font | System default (keeps Bangla shaping via the system Bengali fallback font). No bundled Latin font that would break fallback. |
+| Font | Inter (OFL), with system fallback for Bangla. The app and `design/screens.html` load the same Inter 4.1 files (400–800), so goldens and mockups match; 1 CSS px = 1dp/sp |
 
 **Signature components**
 - `FloatingCircleButton`, `FloatingPill`: surface plus border plus shadow, used for every top-bar and bottom-bar control.
