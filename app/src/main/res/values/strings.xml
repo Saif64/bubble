@@ -64,6 +64,10 @@
     <string name="new_remove">Remove %1$s</string>
 
     <string name="action_cancel">Cancel</string>
+    <string name="search_chats">Chats · %1$d</string>
+    <string name="search_messages">Messages · %1$d</string>
+    <string name="search_empty_title">No results</string>
+    <string name="search_empty_body">Nothing matches “%1$s”.</string>
 
     <string name="select_title">Select</string>
     <string name="select_done">Done</string>

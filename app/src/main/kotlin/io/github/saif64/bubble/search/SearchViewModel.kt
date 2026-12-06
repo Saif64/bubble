@@ -1,0 +1,104 @@
+package io.github.saif64.bubble.search
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.design.listTime
+import io.github.saif64.bubble.smart.normalizeDigits
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+
+/** Search everything, or one chat when [threadId] is set (the profile's Search). Runs entirely on the phone. */
+class SearchViewModel(
+    private val index: SearchIndex,
+    private val messages: MessageRepository,
+    private val conversations: ConversationRepository,
+    private val threadId: Long?,
+    private val yesterday: String,
+    io: CoroutineDispatcher,
+) : ViewModel() {
+    val query = TextFieldState()
+
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    val state: StateFlow<SearchUiState> =
+        snapshotFlow { query.text.toString().trim() }
+            .debounce(DELAY_MS)
+            .mapLatest(::search)
+            .flowOn(io)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+    private suspend fun search(q: String): SearchUiState {
+        if (q.isEmpty()) return SearchUiState()
+        val threads = conversations.loadConversations().associateBy { it.threadId }
+        val chats =
+            if (threadId != null) {
+                emptyList()
+            } else {
+                threads.values
+                    .filter { c -> c.title.contains(q, ignoreCase = true) || c.addresses.any { it.contains(q) } }
+                    .map {
+                        SearchHit(
+                            it.threadId,
+                            "c${it.threadId}",
+                            it.title,
+                            listTime(it.date, yesterday = yesterday),
+                            it.snippet,
+                            photoUri = it.photoUri,
+                        )
+                    }
+            }
+        val found =
+            messages
+                .byIds(index.search(q))
+                .filter { threadId == null || it.threadId == threadId }
+                .sortedByDescending { it.date }
+                .map { m ->
+                    val thread = threads[m.threadId]
+                    val (text, match) = snippet(m.body, q)
+                    SearchHit(
+                        m.threadId,
+                        "m${m.id}",
+                        thread?.title ?: m.address,
+                        listTime(m.date, yesterday = yesterday),
+                        text,
+                        match,
+                        thread?.photoUri,
+                    )
+                }
+        return SearchUiState(chats, found, q)
+    }
+
+    private companion object {
+        const val DELAY_MS = 80L
+    }
+}
+
+/**
+ * The part of [body] to show for a match of [query]: the first word of the query found (Bangla digits compared as
+ * ASCII), with the text before it shortened so the match stays visible on one line.
+ */
+fun snippet(
+    body: String,
+    query: String,
+): Pair<String, IntRange?> {
+    val flat = body.replace('\n', ' ')
+    val word = query.split(Regex("""\s+""")).first()
+    val at = normalizeDigits(flat).indexOf(normalizeDigits(word), ignoreCase = true)
+    if (at < 0) return flat to null
+    val cut = if (at > LEAD) at - LEAD + 1 else 0
+    val text = if (cut > 0) "…" + flat.substring(cut) else flat
+    val start = at - cut + if (cut > 0) 1 else 0
+    return text to (start until start + word.length)
+}
+
+private const val LEAD = 24
