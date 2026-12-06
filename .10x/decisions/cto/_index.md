@@ -6,4 +6,4 @@
 - Native Android, smallest dependency set that does the job, everything GPL-3.0-compatible.
 
 **Features**
-- [bubble-sms-app](bubble-sms-app.md): the app as a whole (v1 = spec slices 0–14).
+- [bubble-sms-app](bubble-sms-app.md): the app as a whole (v1 = spec slices 0–14). Status: building in 3 parallel tracks.

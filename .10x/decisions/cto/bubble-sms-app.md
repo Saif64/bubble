@@ -17,3 +17,12 @@
 - **Biggest platform risk:** MMS, because there's no public PDU parser. It's de-risked by a spike at slice 12, and v1 is useful before MMS lands (slices 0–3).
 - **Biggest product risk:** a missed OTP. The receive path is designed write-first (spec §8, §12) and gets device tests.
 - This is a personal project, so the budget is the owner's time. Vertical slices keep every merge usable.
+
+## v1 delivery (2026-12-06)
+- **Decision:** finish v1 with three parallel Sonnet sessions, each in its own git worktree, split by file ownership. **UI** (every screen plus the shared files, in spec §15 order), **Logic** (pure `smart`, `sms/mms`, `backup` packages), **Release** (signed-APK workflow, Action pinning, install docs). Briefs are in `.10x/handoff.md`.
+- **Why:** about 2× faster than one session, without many writers fighting over `MainActivity`, `AppGraph`, the manifest, strings and the theme.
+- **Alternatives:** A, one session at a time (slowest, lowest cost); C, one session per slice (fastest on paper, but constant conflicts and design drift, highest cost).
+- **Trade-offs accepted:** about 3 × 90K tokens of session start-up; logic pieces wait for UI integration; worktrees for Bubble (the owner's no-worktree rule is for the bKash repo).
+- **Guards:** goldens compared side by side with `design/screens.html`; full CI command and ktlint before every push; rebase onto `origin/main`, fast-forward push, never force.
+- **Owner-only steps:** create the release keystore and add the four signing secrets; tag `v1.0.0` after device QA.
+- **Review point:** when the UI track finishes slice 3 (the daily-driver milestone). Check merge health there and re-plan if conflicts are frequent.

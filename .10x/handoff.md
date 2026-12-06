@@ -1,21 +1,75 @@
 # Handoff
 
-**From:** SDE + QA + Security (slice 0 built and verified) · **To:** SDE + Senior Engineer (slice 1)
+**From:** CTO (v1 delivery decision, 2026-12-06) · **To:** three parallel build tracks (UI, Logic, Release), each a fresh Sonnet session in its own git worktree.
 
-Slice 0 is in review: PR #1 (`feat/slice-0a-gradle-skeleton`) and PR #2 (`feat/slice-0b-welcome`, stacked). What was built and how it deviated from the plan: `decisions/sde/bubble-sms-app.md`. Reviews: `reviews/2026-12-06-qa-report.md`, `reviews/2026-12-06-security-review.md`.
+Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".
 
-**Next:** once #1 and #2 are merged, write `.10x/plans/<date>-slice-1-default-sms-inbox.md` (role request, manifest components with permission guards, screen 29, thread list from the provider, pinned grid, and the floating components moved from slice 0). Then build it as PRs 1a and 1b.
+## Rules for every track (owner's, non-negotiable)
 
-**Toolchain facts learned in slice 0:** compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) for Compose 1.13; Robolectric renders on SDK 35 (it needs Java 21 for 36+); `androidx.compose.ui.test.junit4.v2.createComposeRule`; Lucide drawables are `com.composables.icons.lucide.R.drawable.lucide_ic_<name>`; CI command in `.github/workflows/ci.yml`.
+**Read first:**
+- `.10x/specs/2026-12-06-bubble-sms-app-design.md` (§6 tokens, §7 screens, §8 architecture, §9 Bangla, §10 smart rules, §11 security, §15 slices)
+- `.10x/adrs/001`–`005`
+- `.10x/decisions/{architect,staff-engineer,senior-engineer,sde}/bubble-sms-app.md`
+- `.10x/status.md`
+- `design/screens.html` (the approved UI)
 
-**Read first**
-- `.10x/specs/2026-12-06-bubble-sms-app-design.md`: the approved design. §15 is the slice order; §16 is who decided what; §17 has the owner's answers (contrast switch; auto-delete on with first-run confirmation).
-- `.10x/adrs/001`–`005`: native single module · provider as message store · no internet + GitHub Releases · Roborazzi UI lock · Lucide via compose-icons.
-- `.10x/decisions/architect/bubble-sms-app.md`: components, failure modes, performance budgets.
-- `.10x/decisions/staff-engineer/bubble-sms-app.md`: patterns every slice follows.
-- `design/screens.html`: the approved UI. Edit `design/screens.src.html`, then run `python3 design/build_gallery.py`.
+**Workflow and commits:**
+- No PRs for v1. Land on `main` like this: `git fetch origin && git rebase origin/main`, run the full CI command (`.github/workflows/ci.yml`) and ktlint 1.8.0, then `git push origin HEAD:main`. If the push is rejected, fetch, rebase and re-run. Never force-push `main`; never push tags.
+- Small logical commits. Each one compiles. Conventional Commit subject only, e.g. `feat(chat): …`. **No `Co-Authored-By` or any attribution line.**
+- No `@Suppress`, no lint baseline, no new compiler warnings, no skipped or deleted tests. Verify every library version against its official release page before adding it.
+- `design/` is read-only.
 
-**Settled (do not reopen):** native Kotlin + Compose; Android 13+; English UI with full Bangla SMS support; GPL-3.0; public repo `Saif64/bubble`; Lucide; the iOS-faithful look with floating buttons; all 34 screens and states; no RCS; sideloaded and never commercial; docs straight to `main`, code through PRs; no attribution lines in commits or PRs.
+**UI fidelity:** every screen must match its mockup in `design/screens.html`:
+- Layout, spacing, sizes, colours, fonts and copy, using the tokens in `design/BubbleTheme.kt` (spec §6).
+- For each screen, render the mockup phone (copy the isolate trick in `design/capture_screenshots.py`, select by `<h3>` title, write to your scratchpad).
+- Record Roborazzi goldens with `testing/Snap.kt` (`PHONE` / `PHONE_SMALL`, font 1.3, Bangla variants where text is shown), compare side by side, and fix until they match.
 
+**Toolchain facts:**
+- compileSdk 37.1; tests render on Robolectric SDK 35 (`app/src/test/resources/robolectric.properties`); JDK 17.
+- `androidx.compose.ui.test.junit4.v2.createComposeRule`.
+- Icons only through `design/BubbleIcons.kt` (Lucide, all mapped).
+- Built-in Kotlin (AGP 9): no `kotlin-android` plugin, no kapt. KSP for Room.
 
-**Owner's working rules:** PRs of 10 or fewer source files, one vertical slice each, many small logical commits; the owner merges. Ask instead of guessing. No claims without fresh evidence: end each task with Verified / Not verified.
+**Wrap-up of every slice:**
+- Update the slice row in `.10x/status.md` and append to `.10x/decisions/sde/bubble-sms-app.md` (what was built, deviations), in a `docs(10x): …` commit.
+- Report Verified (commands and results) / Not verified.
+- No phone is connected; device QA happens after v1.
+
+**Context:** when your context nears ~150K tokens, stop at a clean pushed commit, update your track's section below with exactly what's left, and say so in your report. The coordinator starts a fresh session.
+
+## Track UI · owns every screen and the shared files
+Owns: `MainActivity.kt` (navigation), `BubbleApp.kt` (`AppGraph`), `AndroidManifest.xml`, `res/values/strings.xml`, `design/*`, all screen packages. Builds in spec §15 order. Each slice includes its mockup screens, its goldens, and its settings page:
+1. **Finish slice 2:**
+   - `MessageBubble` with iOS tails on the last bubble of a run, 2dp within a run and 8dp between runs, reaction badge with room above.
+   - `ChatScreen` ("Chat" mockup plus screen 4 states).
+   - `ChatViewModel`: runs, `chatStamp`, Delivered and "Not delivered · Tap to try again" meta, part counter via `SmsMessage.calculateLength` once there's more than one part, SIM pill on dual SIM with the last SIM remembered per thread.
+   - Inbox → chat navigation (a saveable back stack, no new dependency), mark read on open, call through `ACTION_DIAL`.
+2. **Slice 3:** notification channels (spec §8), MessagingStyle, inline reply, mark read, public version when previews are hidden. Wire `AppGraph.onSmsReceived`. Notify even when saving failed (architect failure-mode table).
+3. **Slice 4:** new-message sheet, plus `SENDTO` / `SEND` intents opening it prefilled.
+4. **Slice 5:** profile (screen 1), Room via KSP (`thread_prefs`, `block_rule`; export schemas), pins in the inbox grid, mute, block sheet (screen 23), per-person colour and sound.
+5. **Slice 8:** long-press (screen 2) with reactions sent as iOS text (`Loved "…"`), swipe actions (screen 16), select mode (screen 9), delete sheet (screen 27).
+6. **Slice 7:** search (screen 10). FTS4 `unicode61 "remove_diacritics=0"`, Bangla digits normalised.
+7. **Slice 6b:** filter menu (screen 6), Codes (7), Money (8), smart-inbox settings (17), copy-code everywhere. Uses Logic track's `smart` package; if it isn't on `main` yet, do slice 9 first.
+8. **Slices 9, 10, 11:** scheduling (screen 14 and long-press send, exact alarms, boot re-arm), privacy (screens 12 and 18), appearance (Appearance plus screens 24, 25, 26, high-contrast switch).
+9. **Slices 12b, 13b:** MMS receive and send, group chat (screen 5), + sheet (screen 3), photos and links (21), members (22); backup UI (screen 19). Both use Logic track's code.
+10. **Remaining:** settings screens 15 and 20, and empty states (28), wherever not yet done.
+
+## Track Logic · pure Kotlin, no shared files
+Owns only `app/src/main/kotlin/io/github/saif64/bubble/{smart,backup}/`, `.../sms/mms/` and their tests. **Must not edit** `MainActivity`, `AppGraph`, the manifest, `strings.xml` or any screen; Track UI wires your code in.
+1. **Slice 6a, `smart/`:** spec §9 and §10. Bangla digit normalisation, code extraction (copy as ASCII), money parsing (Tk / BDT / ৳, lakh and international commas, poisha as `Long`, in/out direction), promo and unknown rules, precedence order. API: `SmartClassifier.classify(sender: String, body: String, isKnownContact: Boolean, hasOutgoing: Boolean): SmartResult` (category, `code`, `amountMinor`, direction). Test it against an anonymised corpus of realistic English and Bangla bKash, Nagad, Rocket, bank, OTP and promo SMS.
+2. **Slice 12a, `sms/mms/`:**
+   - Spike: compare porting the minimal AOSP `com.google.android.mms.pdu` classes (Apache-2.0) against any maintained library. Record the choice in `.10x/adrs/006-mms-pdu.md`.
+   - Implement parsing of `m-notification-ind` and `m-retrieve-conf`, and composing `m-send-req` (text plus image parts, group recipients), with unit tests on hand-built PDUs.
+3. **Slice 13a, `backup/`:** versioned zip of JSONL; AES-256-GCM with a key from PBKDF2-HMAC-SHA256 (≥600,000 iterations, random salt and nonce); dedupe key (address, date, body). Round-trip and wrong-password tests.
+
+## Track Release · CI and delivery only
+Owns `.github/`, the signing block in `app/build.gradle.kts`, `README.md` (Install section) and a new `RELEASING.md`.
+1. **`release.yml` on tags `v*`:** build a signed release APK from secrets `BUBBLE_KEYSTORE_BASE64`, `BUBBLE_KEYSTORE_PASSWORD`, `BUBBLE_KEY_ALIAS` and `BUBBLE_KEY_PASSWORD`, run the no-INTERNET gate on it, attach it to a GitHub Release with notes.
+2. **Signing config:** read from environment or `keystore.properties` (gitignored); unsigned when absent, so debug builds and CI stay unaffected.
+3. **Pin every Action** in `ci.yml` and `release.yml` to a full commit SHA, with the version in a comment (security watch item).
+4. **`RELEASING.md`:** version scheme (`versionName` 1.0.0 / `versionCode`); the keystore steps the owner runs themselves (`keytool …`, base64, adding secrets); never commit keys.
+5. **README:** "Install" section for friends (APK from Releases, Obtainium for updates).
+6. Must not create keystores, secrets, tags or releases.
+
+## After all tracks
+Device QA on the owner's phone (they'll connect it). Then the owner adds the signing secrets, a `v1.0.0` tag triggers the release, and the GitHub Release is checked.

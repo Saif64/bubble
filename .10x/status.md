@@ -1,6 +1,6 @@
 # Bubble · status
 
-**Phase:** v1 build in progress, straight to `main` (owner: no PRs or reviews for v1; device QA when the whole app is done). Next: slice 2 chat screen.
+**Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
 **Updated:** 2026-12-06
 
 | Phase | State |
@@ -22,4 +22,4 @@
 
 **Blockers:** none.
 
-**Version control:** public repo `Saif64/bubble`, GPL-3.0. Docs go straight to `main`; code via PRs (≤10 source files; generated files listed separately), many small commits, owner merges. Conventional Commit subjects, no attribution.
+**Version control:** public repo `Saif64/bubble`, GPL-3.0. For v1 everything lands straight on `main` (owner decision): rebase onto `origin/main`, full CI command green, fast-forward push. Conventional Commit subjects, no attribution.
