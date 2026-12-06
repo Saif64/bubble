@@ -45,7 +45,17 @@ To change a mockup, edit `design/screens.src.html` and run `python3 design/build
 
 ## Install
 
-Not yet. Once the first slices land, signed APKs will be attached to [GitHub Releases](https://github.com/Saif64/bubble/releases). [Obtainium](https://github.com/ImranR98/Obtainium) can keep Bubble updated; Bubble itself never goes online.
+> v1.0.0 is not out yet. It is released after testing on a real phone.
+
+Needs Android 13 or newer.
+
+1. On your phone, open the [latest release](https://github.com/Saif64/bubble/releases/latest) and download `bubble-vX.Y.Z.apk`.
+2. Open the file. Android asks you to allow installs from your browser or Files app: allow it, then install.
+3. Open Bubble and set it as your default SMS app.
+
+Each release's notes list the APK's SHA-256 and the signing certificate's SHA-256, so you can check what you downloaded.
+
+**Updates:** add `https://github.com/Saif64/bubble` in [Obtainium](https://github.com/ImranR98/Obtainium) and it installs each new release for you. Updates install over the old version and keep your data. Bubble itself never goes online, so it never checks for updates on its own.
 
 ## License
 
