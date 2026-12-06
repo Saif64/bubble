@@ -9,11 +9,25 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -23,13 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.saif64.bubble.R
 
 private val SectionText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp)
 private val ValueText = BubbleType.Default.copy(fontSize = 13.sp)
@@ -154,3 +172,85 @@ fun Segmented(
         }
     }
 }
+
+/** `.tg`: a 42×26 switch, green with the knob on the right when on. */
+@Composable
+fun Toggle(
+    on: Boolean,
+    onChange: (Boolean) -> Unit,
+    label: String,
+) {
+    Box(
+        Modifier
+            .size(42.dp, 26.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (on) BubbleColors.Accent else BubbleColors.ToggleOff)
+            .toggleable(on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = label }
+            .padding(2.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(Modifier.size(22.dp).background(Color.White, CircleShape))
+    }
+}
+
+/**
+ * A settings page (`.bar` with a centred `.t` title): back button, title, then the page. [large] gives the
+ * main Settings page its large title instead.
+ */
+@Composable
+fun SettingsPage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(BubbleColors.Background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // The mockup's bar: 10dp down, 39dp tall; the back button's 48dp touch target overflows it.
+        Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 14.dp, top = 10.dp).height(39.dp)) {
+            FloatingCircleButton(
+                BubbleIcons.Back,
+                stringResource(R.string.chat_back),
+                onBack,
+                modifier = Modifier.align(Alignment.CenterStart),
+                iconSize = 20.dp,
+            )
+            if (!large) {
+                Text(title, style = PageTitle, color = BubbleColors.TextPrimary, modifier = Modifier.align(Alignment.Center), maxLines = 1)
+            }
+        }
+        if (large) {
+            Text(
+                title,
+                style = BubbleType.LargeTitle,
+                color = BubbleColors.TextPrimary,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
+            )
+        }
+        content()
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars).height(24.dp))
+    }
+}
+
+/** `.note`: small grey help text under a group. */
+@Composable
+fun Note(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        style = BubbleType.Default.copy(fontSize = 12.sp, lineHeight = 16.8.sp),
+        color = BubbleColors.TextSecondary,
+        modifier = modifier.padding(start = 26.dp, end = 26.dp, bottom = 12.dp),
+    )
+}
+
+private val PageTitle = BubbleType.Default.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold)

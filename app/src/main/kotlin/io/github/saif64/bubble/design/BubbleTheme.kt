@@ -38,6 +38,13 @@ object BubbleColors {
     val OnAccent = Color(0xFF00210C)
     val IncomingBubble = Color(0xFF262628)
     val Destructive = Color(0xFFFF453A)
+    val Blue = Color(0xFF0A84FF)
+    val Indigo = Color(0xFF5E5CE6)
+    val Orange = Color(0xFFFF9F0A)
+    val Pink = Color(0xFFFF375F)
+    val Teal = Color(0xFF64D2FF)
+    val Purple = Color(0xFFBF5AF2)
+    val ToggleOff = Color(0xFF39393D)
 }
 
 object BubbleShapes {
