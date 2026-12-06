@@ -161,3 +161,23 @@
 
 **Not verified (no device):** keyboard behaviour in the To field, the contact picker, sharing text from another app, `smsto:` links from a browser.
 
+## Slice 5 (2026-12-06, UI track): profile, pins, mute, block, on `main`
+
+**Built**
+- Room 2.8.5 with KSP 2.3.15 and the Room Gradle plugin (versions checked on Google Maven and Maven Central the same day). `bubble.db` version 1 holds `thread_prefs` (every column from spec §8, so later slices don't need a migration for it) and `block_rule`; the schema is exported to `app/schemas/`. KSP 2.3.15 works with AGP 9's built-in Kotlin.
+- `ThreadPrefsRepository` (pin order, mute, bubble colour) and `BlockRepository` with `isBlocked()`: numbers match on their last ten digits (01…, 8801…, +880 1…), sender IDs ignoring case, words anywhere in the text ignoring case (Bangla included).
+- Receive path: the receiver saves first, then hands over with `goAsync()` to `AppGraph.scope`, because block rules and mute read Room. Blocked texts and muted threads aren't announced; a failing check errs towards notifying.
+- `profile/` (screen 1): header with "Mobile · GP · +880 1••• ••• 456" (`maskedNumber`), Call / Search / Mute / Pin, "Just for …" (bubble colour, notification sound), Photos & links, Block or Unblock, Delete conversation. Edit opens Android's contact editor (or a new contact with the number). The sound row opens Android's settings for this conversation, which also hold "always ring"; the row shows the chosen sound.
+- `design/Sheets.kt` (bottom sheet, screen 27's confirm sheet), `design/Grouped.kt` (section header, group, row, row icon, segmented control), `privacy/BlockSheet` (screen 23).
+- Chats draw your bubbles in the person's colour through `LocalOwnBubble`; text stays white on the approved green and otherwise flips to black below 4.5:1.
+- Pinned threads fill the inbox grid in the order they were pinned (they stay in the list too, as in the mockup).
+- Compared at 300×640: profile, block sheet and delete sheet within 1dp.
+
+**Decisions**
+- A bar that holds 48dp touch targets is pinned to the CSS height (39dp: a 38dp button plus its border); the targets overflow it, so the visible layout matches the mockup.
+- CSS collapses adjacent vertical margins; spacing was taken from the rendered result, not by adding margins.
+- Mute is a toggle (muted until unmuted). Deleting a conversation goes back to the inbox.
+- Not wired yet (`shortcut:` in `ProfileRoute`): Search in chat (slice 7), the bubble colour picker (screen 24, slice 11), Photos & links and its count (screen 21, slice 12b).
+
+**Not verified (no device):** Android's conversation settings page and sound title, the contact editor round trip, deleting a thread in the real provider, blocking on a real incoming SMS.
+
