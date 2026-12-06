@@ -145,3 +145,19 @@
 
 **Not verified (no device):** heads-up, lock-screen public version, conversation section and shortcut, inline reply sending, clipboard hiding the code, timing from broadcast to notification (budget 300 ms).
 
+## Slice 4 (2026-12-06, UI track): New message, on `main`
+
+**Built**
+- `newmessage/`: `NewMessageScreen` (the "New message" mockup: sheet 24dp under the status bar, grab handle, close button, To field with chips and +, CONTACTS list, composer), `NewMessageViewModel`, `NewMessageRoute`. 3 goldens; compared at 300×640 (every edge within 1.3dp).
+- `ContactLookup.search()` (`Phone.CONTENT_FILTER_URI`, so names and numbers match; sorted with `Collator`) and `picked()` for the system picker. `carrierOf()` labels Bangladeshi numbers by prefix (GP, Robi, Airtel, Banglalink, Teletalk).
+- `chat/Composer.kt`: the composer, SIM pill, part counter and `rememberVoiceInput()` now serve both a chat and this sheet.
+- `Route.NewMessage(to, body)`, `BackStack.replaceTop()` (sending swaps the sheet for the new chat), `MainActivity.routeOf()`: `SENDTO`/`VIEW` with `sms:`/`smsto:` (recipients, `?body=`, `sms_body`) and a `text/plain` `SEND` share target.
+
+**Decisions**
+- Tapping a chip removes it. Done on the keyboard turns a typed number into a chip. The + opens Android's contact picker, which grants access to the one number chosen.
+- Two or more recipients can be chosen, but sending waits for group MMS (slice 12b; `shortcut:` in the ViewModel).
+- A new message starts on the default SMS SIM; the pill switches it. Looking up an existing thread's last SIM would create an empty thread in the provider just by asking.
+- The sheet's 52/44 heights follow CSS content-box sizing (min-height excludes padding).
+
+**Not verified (no device):** keyboard behaviour in the To field, the contact picker, sharing text from another app, `smsto:` links from a browser.
+
