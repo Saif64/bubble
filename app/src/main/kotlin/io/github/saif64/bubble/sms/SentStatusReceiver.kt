@@ -2,11 +2,13 @@ package io.github.saif64.bubble.sms
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony.Sms
 import android.telephony.SmsMessage
+import io.github.saif64.bubble.BubbleApp
 
 /** Updates a sent message's row when the radio reports sent, failed or delivered. Not exported. */
 class SentStatusReceiver : BroadcastReceiver() {
@@ -45,6 +47,11 @@ class SentStatusReceiver : BroadcastReceiver() {
             context.contentResolver.update(uri, values, null, null)
         } catch (e: RuntimeException) {
             // The row was deleted before the radio reported back; nothing to update.
+            return
+        }
+        if (values.getAsInteger(Sms.TYPE) == Sms.MESSAGE_TYPE_FAILED) {
+            val graph = (context.applicationContext as BubbleApp).graph
+            graph.messages.find(ContentUris.parseId(uri))?.let(graph.notifier::onSendFailed)
         }
     }
 

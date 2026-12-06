@@ -68,6 +68,10 @@
             android:name=".sms.SentStatusReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".notify.NotificationActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".sms.HeadlessSmsSendService"
             android:exported="true"

@@ -45,6 +45,28 @@
     <string name="chat_from_sim">From %1$s ▾</string>
     <string name="chat_parts">%1$d/%2$d · %3$d SMS</string>
 
+    <string name="channel_messages">Messages</string>
+    <string name="channel_codes">Codes</string>
+    <string name="channel_money">Money</string>
+    <string name="channel_promos">Promos</string>
+    <string name="channel_unknown">Unknown senders</string>
+    <string name="channel_other">Other</string>
+    <string name="notify_you">You</string>
+    <string name="notify_copy">Copy %1$s</string>
+    <string name="notify_code_label">Code</string>
+    <string name="notify_mark_read">Mark read</string>
+    <string name="notify_reply">Reply</string>
+    <string name="notify_reply_hint">Reply to %1$s…</string>
+    <string name="notify_money_in">Received %1$s</string>
+    <string name="notify_money_out">Sent %1$s</string>
+    <string name="notify_not_saved_title">Message couldn\'t be saved</string>
+    <string name="notify_not_saved_text">%1$s: %2$s</string>
+    <string name="notify_not_sent_title">Not delivered to %1$s · Tap to try again</string>
+    <plurals name="notify_new_messages">
+        <item quantity="one">%d new message</item>
+        <item quantity="other">%d new messages</item>
+    </plurals>
+
     <string name="not_default_title">Bubble isn\'t your SMS app right now</string>
     <string name="not_default_body">Your messages are safe. Make Bubble the default again to read and send them here.</string>
     <string name="not_default_action">Make Bubble the default</string>

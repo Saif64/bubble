@@ -1,0 +1,354 @@
+package io.github.saif64.bubble.notify
+
+import android.Manifest
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
+import io.github.saif64.bubble.MainActivity
+import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.Message
+import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.MessageStatus
+import io.github.saif64.bubble.design.BubbleColors
+import io.github.saif64.bubble.design.BubbleIcons
+import io.github.saif64.bubble.design.avatarColor
+import io.github.saif64.bubble.design.initialOf
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.sms.IncomingSms
+
+/**
+ * Posts Bubble's notifications (spec §8, screen 13): one conversation notification per thread on the channel its
+ * smart category picks, with Copy code, Reply and Mark read. Never logs or stores message content.
+ */
+class Notifier(
+    private val context: Context,
+    private val contacts: ContactLookup,
+    private val messages: MessageRepository,
+) {
+    private val manager = NotificationManagerCompat.from(context)
+
+    /** The chat on screen right now: new texts there are read in the chat, not announced. */
+    @Volatile var visibleThread: Long? = null
+
+    fun createChannels() {
+        manager.createNotificationChannelsCompat(
+            listOf(
+                channel(MESSAGES, R.string.channel_messages, NotificationManagerCompat.IMPORTANCE_HIGH),
+                channel(CODES, R.string.channel_codes, NotificationManagerCompat.IMPORTANCE_HIGH),
+                channel(MONEY, R.string.channel_money, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(PROMOS, R.string.channel_promos, NotificationManagerCompat.IMPORTANCE_LOW),
+                channel(UNKNOWN, R.string.channel_unknown, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(OTHER, R.string.channel_other, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+            ),
+        )
+    }
+
+    /** Announces a received SMS. When it couldn't be saved, the notification itself carries the full text. */
+    fun onReceived(
+        sms: IncomingSms,
+        threadId: Long,
+        saved: Boolean,
+        smart: SmartResult,
+    ) {
+        if (saved && threadId == visibleThread) return
+        val contact = contacts.find(sms.address)
+        val name = contact.name ?: sms.address
+        val channel = channelFor(smart.category)
+        if (!saved) {
+            val text = context.getString(R.string.notify_not_saved_text, name, sms.body)
+            val builder =
+                base(channel, threadId)
+                    .setContentTitle(context.getString(R.string.notify_not_saved_title))
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            smart.code?.let { builder.addAction(copyAction(threadId, it)) }
+            post(TAG_UNSAVED, sms.receivedAt.toInt(), builder.build())
+            return
+        }
+        val icon = avatarIcon(name, contact.photoUri)
+        val person =
+            Person
+                .Builder()
+                .setName(name)
+                .setKey(sms.address)
+                .setIcon(icon)
+                .build()
+        val unread = messages.unreadIncoming(threadId).ifEmpty { listOf(sms.asMessage(threadId)) }.takeLast(MAX_MESSAGES)
+        val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.notify_you)).build())
+        unread.forEachIndexed { i, m ->
+            val text = if (i == unread.lastIndex) highlight(m.body, smart) else m.body
+            style.addMessage(text, m.date, person)
+        }
+        val shortcut = pushShortcut(threadId, name, person, icon)
+        val builder =
+            base(channel, threadId)
+                .setStyle(style)
+                .setShortcutId(shortcut)
+                .setWhen(sms.receivedAt)
+                .setPublicVersion(publicVersion(channel, unread.size))
+        when (smart.category) {
+            SmartCategory.Codes -> smart.code?.let { builder.addAction(copyAction(threadId, it)) }
+            SmartCategory.People, SmartCategory.Unknown -> builder.addAction(replyAction(threadId, sms.address, name))
+            else -> Unit
+        }
+        builder.addAction(markReadAction(threadId))
+        post(TAG_THREAD, threadId.toInt(), builder.build())
+    }
+
+    /** A sent message failed: says so on the Other channel, and a tap opens the chat to try again. */
+    fun onSendFailed(message: Message) {
+        val name = contacts.find(message.address).name ?: message.address
+        post(
+            TAG_FAILED,
+            message.id.toInt(),
+            base(OTHER, message.threadId)
+                .setContentTitle(context.getString(R.string.notify_not_sent_title, name))
+                .setContentText(message.body)
+                .build(),
+        )
+    }
+
+    fun cancel(threadId: Long) = manager.cancel(TAG_THREAD, threadId.toInt())
+
+    private fun base(
+        channel: String,
+        threadId: Long,
+    ) = NotificationCompat
+        .Builder(context, channel)
+        .setSmallIcon(BubbleIcons.Chat)
+        .setColor(BubbleColors.Accent.toArgb())
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setAutoCancel(true)
+        .setContentIntent(openChat(threadId))
+
+    private fun post(
+        tag: String,
+        id: Int,
+        notification: Notification,
+    ) {
+        // Asked for on the welcome screen; without it Android drops notifications anyway.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        manager.notify(tag, id, notification)
+    }
+
+    /** What a locked phone shows when previews are hidden: "2 new messages". */
+    private fun publicVersion(
+        channel: String,
+        count: Int,
+    ) = NotificationCompat
+        .Builder(context, channel)
+        .setSmallIcon(BubbleIcons.Chat)
+        .setColor(BubbleColors.Accent.toArgb())
+        .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
+        .build()
+
+    /** The code in bold for a Codes alert; "Received ৳2,500" in front of a money alert (screen 13). */
+    private fun highlight(
+        body: String,
+        smart: SmartResult,
+    ): CharSequence {
+        val text = SpannableStringBuilder(body)
+        val code = smart.code
+        if (code != null) {
+            val at = body.indexOf(code)
+            if (at >= 0) text.setSpan(StyleSpan(Typeface.BOLD), at, at + code.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val amount = smart.amountMinor
+        if (smart.category == SmartCategory.Money && amount != null) {
+            val verb = if (smart.direction == MoneyDirection.Out) R.string.notify_money_out else R.string.notify_money_in
+            val summary = context.getString(verb, taka(amount))
+            text.insert(0, "$summary · ")
+            text.setSpan(StyleSpan(Typeface.BOLD), 0, summary.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return text
+    }
+
+    private fun copyAction(
+        threadId: Long,
+        code: String,
+    ) = NotificationCompat.Action
+        .Builder(
+            IconCompat.createWithResource(context, BubbleIcons.Copy),
+            context.getString(R.string.notify_copy, code),
+            action(NotificationActionReceiver.ACTION_COPY, threadId, 0, PendingIntent.FLAG_IMMUTABLE) {
+                putExtra(NotificationActionReceiver.EXTRA_CODE, code)
+            },
+        ).build()
+
+    private fun markReadAction(threadId: Long) =
+        NotificationCompat.Action
+            .Builder(
+                IconCompat.createWithResource(context, BubbleIcons.Check),
+                context.getString(R.string.notify_mark_read),
+                action(NotificationActionReceiver.ACTION_MARK_READ, threadId, 1, PendingIntent.FLAG_IMMUTABLE),
+            ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            .setShowsUserInterface(false)
+            .build()
+
+    private fun replyAction(
+        threadId: Long,
+        address: String,
+        name: String,
+    ): NotificationCompat.Action {
+        val input =
+            RemoteInput
+                .Builder(NotificationActionReceiver.KEY_REPLY)
+                .setLabel(context.getString(R.string.notify_reply_hint, name))
+                .build()
+        // Mutable so Android can add the typed reply; the intent is explicit, so nothing else can receive it.
+        val intent =
+            action(NotificationActionReceiver.ACTION_REPLY, threadId, 2, PendingIntent.FLAG_MUTABLE) {
+                putExtra(NotificationActionReceiver.EXTRA_ADDRESS, address)
+            }
+        return NotificationCompat.Action
+            .Builder(IconCompat.createWithResource(context, BubbleIcons.Reply), context.getString(R.string.notify_reply), intent)
+            .addRemoteInput(input)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .build()
+    }
+
+    private fun action(
+        name: String,
+        threadId: Long,
+        slot: Int,
+        mutability: Int,
+        extras: Intent.() -> Unit = {},
+    ): PendingIntent {
+        val intent =
+            Intent(context, NotificationActionReceiver::class.java)
+                .setAction(name)
+                .putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, threadId)
+                .apply(extras)
+        return PendingIntent.getBroadcast(context, (threadId * 4 + slot).toInt(), intent, mutability or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun openChat(threadId: Long): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            threadId.toInt(),
+            MainActivity.openThread(context, threadId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /** A long-lived conversation shortcut, so Android offers per-person sound and priority for this chat. */
+    private fun pushShortcut(
+        threadId: Long,
+        name: String,
+        person: Person,
+        icon: IconCompat,
+    ): String {
+        val id = "thread/$threadId"
+        val shortcut =
+            ShortcutInfoCompat
+                .Builder(context, id)
+                .setShortLabel(name)
+                .setLongLived(true)
+                .setPerson(person)
+                .setIcon(icon)
+                .setIntent(MainActivity.openThread(context, threadId))
+                .build()
+        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+        return id
+    }
+
+    /** The contact photo, or the same coloured initial the app's avatars use. */
+    private fun avatarIcon(
+        name: String,
+        photoUri: String?,
+    ): IconCompat {
+        val size = AVATAR_PX
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val photo =
+            photoUri?.let { uri ->
+                runCatching { context.contentResolver.openInputStream(uri.toUri())?.use(BitmapFactory::decodeStream) }.getOrNull()
+            }
+        if (photo != null) {
+            paint.shader = BitmapShader(photo.scale(size, size), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        } else {
+            paint.color = avatarColor(name).toArgb()
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.color = android.graphics.Color.WHITE
+            paint.textSize = size * 0.45f
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textAlign = Paint.Align.CENTER
+            val baseline = size / 2f - (paint.descent() + paint.ascent()) / 2
+            canvas.drawText(initialOf(name), size / 2f, baseline, paint)
+        }
+        return IconCompat.createWithBitmap(bitmap)
+    }
+
+    private fun channel(
+        id: String,
+        name: Int,
+        importance: Int,
+    ) = NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build()
+
+    private fun IncomingSms.asMessage(threadId: Long) =
+        Message(
+            id = -1,
+            threadId = threadId,
+            address = address,
+            body = body,
+            date = receivedAt,
+            dateSent = sentAt,
+            outgoing = false,
+            status = MessageStatus.Received,
+            subId = subId,
+        )
+
+    companion object {
+        const val MESSAGES = "messages"
+        const val CODES = "codes"
+        const val MONEY = "money"
+        const val PROMOS = "promos"
+        const val UNKNOWN = "unknown"
+        const val OTHER = "other"
+        const val TAG_THREAD = "thread"
+        private const val TAG_UNSAVED = "unsaved"
+        private const val TAG_FAILED = "failed"
+        private const val MAX_MESSAGES = 8
+        private const val AVATAR_PX = 128
+
+        fun channelFor(category: SmartCategory) =
+            when (category) {
+                SmartCategory.Codes -> CODES
+                SmartCategory.Money -> MONEY
+                SmartCategory.Promos -> PROMOS
+                SmartCategory.Unknown -> UNKNOWN
+                SmartCategory.People -> MESSAGES
+            }
+    }
+}
