@@ -35,11 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
@@ -47,6 +50,7 @@ import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
+import io.github.saif64.bubble.design.INTER_X_HEIGHT
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
 data class ConversationItem(
@@ -101,7 +105,8 @@ fun InboxScreen(
                     stringResource(R.string.inbox_title),
                     style = BubbleType.LargeTitle,
                     color = BubbleColors.TextPrimary,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
+                    // The mockup's 4dp above the title is already in the top bar's 48dp touch targets.
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
                 )
             }
             if (state.pinned.isNotEmpty()) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
@@ -117,12 +122,17 @@ fun InboxScreen(
 @Composable
 private fun TopBar(onEvent: (InboxEvent) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 2.dp),
+        // The mockup pads 10/14; the filter button's 48dp touch target adds 5dp round its 38dp circle.
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 9.dp, top = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FloatingPill(onClick = { onEvent(InboxEvent.Edit) }) {
-            Text(stringResource(R.string.inbox_edit), color = BubbleColors.Accent, style = BubbleType.RowName)
+            Text(
+                stringResource(R.string.inbox_edit),
+                color = BubbleColors.Accent,
+                style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
         FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
     }
@@ -133,7 +143,7 @@ private fun PinnedGrid(
     pinned: List<ConversationItem>,
     onEvent: (InboxEvent) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         pinned.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { item ->
@@ -148,7 +158,7 @@ private fun PinnedGrid(
                                     Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(2.dp)
-                                        .size(13.dp)
+                                        .size(17.dp)
                                         .border(2.dp, BubbleColors.Background, CircleShape)
                                         .background(BubbleColors.Accent, CircleShape),
                                 )
@@ -157,7 +167,7 @@ private fun PinnedGrid(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             item.title,
-                            style = BubbleType.Meta,
+                            style = BubbleType.Meta.copy(fontSize = 11.sp),
                             color = BubbleColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -175,16 +185,27 @@ private fun ConversationRow(
     item: ConversationItem,
     onEvent: (InboxEvent) -> Unit,
 ) {
+    // The unread dot sits on the middle of the name's x-height, like CSS `vertical-align: middle`.
+    val dotLift = with(LocalDensity.current) { (BubbleType.RowName.fontSize * INTER_X_HEIGHT / 2).roundToPx() }
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onEvent(InboxEvent.Open(item.threadId)) }.padding(start = 14.dp, top = 8.dp),
-        verticalAlignment = Alignment.Top,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onEvent(InboxEvent.Open(item.threadId)) }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(item.title, item.photoUri, 40.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row {
                 if (item.unread) {
-                    Box(Modifier.size(8.dp).background(BubbleColors.Accent, CircleShape))
+                    Box(
+                        Modifier
+                            .alignBy { it.measuredHeight / 2 + dotLift }
+                            .size(8.dp)
+                            .background(BubbleColors.Accent, CircleShape),
+                    )
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
@@ -193,19 +214,21 @@ private fun ConversationRow(
                     color = BubbleColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).alignByBaseline(),
                 )
                 Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
             }
+            // One line, as the approved mockup (`white-space: nowrap`).
             Text(
                 item.snippet,
                 style = BubbleType.Preview,
                 color = BubbleColors.TextSecondary,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 14.dp, bottom = 8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
-            HorizontalDivider(thickness = 0.5.dp, color = BubbleColors.Separator)
+            // A CSS 0.5px border draws as one device pixel.
+            HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Separator)
         }
     }
 }
@@ -220,10 +243,14 @@ private fun EmptyInbox(onEvent: (InboxEvent) -> Unit) {
         Text(
             stringResource(R.string.inbox_empty_title),
             color = BubbleColors.TextPrimary,
-            style = BubbleType.RowName.copy(fontWeight = FontWeight.Bold),
+            style = BubbleType.Default.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.inbox_empty_body), color = BubbleColors.TextSecondary, style = BubbleType.Preview)
+        Text(
+            stringResource(R.string.inbox_empty_body),
+            color = BubbleColors.TextSecondary,
+            style = BubbleType.Default.copy(fontSize = 13.sp),
+        )
         Spacer(Modifier.height(18.dp))
         Row(
             modifier =
@@ -257,13 +284,19 @@ private fun BottomBar(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    .padding(start = 14.dp, end = 9.dp, top = 40.dp, bottom = 14.dp),
+                    // 18dp off the bottom, and 44dp of fade above, so the fade is the mockup's 110dp.
+                    .padding(start = 14.dp, end = 14.dp, top = 44.dp, bottom = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FloatingPill(onClick = { onEvent(InboxEvent.Search) }, height = 48.dp, modifier = Modifier.weight(1f)) {
+            FloatingPill(onClick = { onEvent(InboxEvent.Search) }, height = 48.dp, contentPadding = 16.dp, modifier = Modifier.weight(1f)) {
                 Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.inbox_search), color = BubbleColors.TextSecondary, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.inbox_search),
+                    style = BubbleType.Default.copy(fontSize = 15.sp),
+                    color = BubbleColors.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
                 Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
             }
             FloatingCircleButton(BubbleIcons.Compose, stringResource(R.string.inbox_compose), {
