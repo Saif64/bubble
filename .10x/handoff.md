@@ -40,14 +40,18 @@ Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".
 ## Track UI · owns every screen and the shared files
 Owns: `MainActivity.kt` (navigation), `BubbleApp.kt` (`AppGraph`), `AndroidManifest.xml`, `res/values/strings.xml`, `design/*`, all screen packages. Builds in spec §15 order. Each slice includes its mockup screens, its goldens, and its settings page:
 
-**Progress (2026-12-06):** slices 2, 3, 4, 5, 8, 7 and 6b are on `main`, plus the owner's Inter font switch (app and mockups) and a fidelity pass on every earlier screen. Settings opens by long-pressing the inbox title (owner's choice). Details: `decisions/sde/bubble-sms-app.md`. Tools for comparing with the mockups: render a phone with the isolate trick at 300×640 and 3x, and a temporary Robolectric test at `w300dp-h640dp-night-xxhdpi` with a 27.73dp top spacer (the mockup's status bar).
+**Progress (2026-12-06):** slices 2, 3, 4, 5, 8, 7 and 6b (with Move to People) are on `main`, plus the owner's Inter font switch (app and mockups) and a fidelity pass on every earlier screen. Settings opens by long-pressing the inbox title (owner's choice). Details: `decisions/sde/bubble-sms-app.md`. Tools for comparing with the mockups: render a phone with the isolate trick at 300×640 and 3x, and a temporary Robolectric test at `w300dp-h640dp-night-xxhdpi` with a 27.73dp top spacer (the mockup's status bar).
+
+**Owner feedback (2026-12-07), read this first:** "the UI still doesn't look exactly like the mockup. The spacing, font size, scaling make it look like Android, not iOS." The fidelity work so far matched the mockup's CSS 1px = 1dp, checked at 300×640. But the mockup phone is 300px wide, while real phones are 360–412dp, so on the owner's phone everything is proportionally smaller and sparser than in the mockup. Likely fix to propose: scale the design by screen width (e.g. width / 300, or to iPhone's 390pt), not 1:1. **Ask the owner before changing it**, then re-check every screen on the device, not only in goldens.
+
+**Unfinished:** slice 9 scheduling is on the local branch `wip/slice-9-scheduling` in this worktree (commit `e3eff2d`, not pushed, doesn't compile). It has `scheduled_message` (`bubble.db` v5), `Scheduler` (exact alarms, boot re-arm, repeat maths with tests), `ScheduleReceiver`, manifest permissions, labels with tests, the Send later sheet, long-press send in the composer and scheduled bubbles in `ChatViewModel`. Still missing: `ChatRoute` (the sheet overlay, date/time pickers, new `ChatViewModel` parameters), the Scheduled list (screen 14) and its filter-menu entry, scheduling from New message.
 
 **Left, in order:**
-1. ~~Slice 7~~ done.
-2. ~~Slice 6b~~ done, with Move to People in the select-mode bar (owner's choice).
-3. **Slices 9, 10, 11:** scheduling (14, long-press send, dashed bubble already drawn by `ChatRow.Scheduled`), privacy (12, 18 + the Privacy entry for the block sheet), appearance (Appearance, 24 custom colour wired to the profile's Bubble colour row, 25, 26, high-contrast switch).
+1. The scaling feedback above.
+2. Finish slice 9 from the WIP branch.
+3. **Slices 10, 11:** privacy (12, 18 + the Privacy entry for the block sheet), appearance (Appearance, 24 custom colour wired to the profile's Bubble colour row, 25, 26, high-contrast switch).
 4. **Slices 12b, 13b:** MMS receive and send (group sends are blocked in New message until then), group chat (5), + sheet (3), photos and links (21, and the profile row's count), members (22), backup UI (19).
-5. **Remaining:** Notification settings (15), Quick replies (20), Send from page, empty states (28) for search, Codes and Scheduled.
+5. **Remaining:** Notification settings (15), Quick replies (20), Send from page, Appearance row value, empty states (28) for Codes and Scheduled.
 
 **Original order:**
 1. **Finish slice 2:**
