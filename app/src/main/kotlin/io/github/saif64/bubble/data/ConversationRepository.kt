@@ -66,6 +66,9 @@ class ConversationRepository(
         return result
     }
 
+    /** One thread by id, for opening a chat directly (notification, inbox tap). */
+    fun conversation(threadId: Long): Conversation? = loadConversations().firstOrNull { it.threadId == threadId }
+
     fun titleFor(recipients: List<String>): String = recipients.joinToString(", ") { contacts.find(it).name ?: it }
 
     private fun canonicalAddresses(): Map<Long, String> {

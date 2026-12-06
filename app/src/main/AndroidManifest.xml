@@ -64,6 +64,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".sms.SentStatusReceiver"
+            android:exported="false" />
+
         <service
             android:name=".sms.HeadlessSmsSendService"
             android:exported="true"
