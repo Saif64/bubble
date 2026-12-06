@@ -1,0 +1,18 @@
+# Bubble · status
+
+**Phase:** 1 · Strategy, next
+**Updated:** 2026-12-06
+
+| Phase | State |
+|---|---|
+| 0 Brainstorming | ✅ Complete. Spec approved by the owner on 2026-12-06: `.10x/specs/2026-12-06-bubble-sms-app-design.md`. Visual spec: `design/screens.html` (34 screens and states). |
+| 1 Strategy | Not started |
+| 2 Design (ADRs) | Not started |
+| 3 Planning | Not started |
+| 4 Implementation | Not started |
+| 5 Verification | Not started |
+| 6 Delivery | Not started |
+
+**Blockers:** none.
+
+**Version control:** public repo `Saif64/bubble`, GPL-3.0. Docs (spec, ADRs, plans, `.10x/` state) are committed straight to `main`. App code always lands through PRs (10 files or fewer, one vertical slice, many small commits), merged by the owner. Conventional Commit subjects with no attribution lines.
