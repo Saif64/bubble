@@ -1,0 +1,144 @@
+package io.github.saif64.bubble.newmessage
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.data.ContactHit
+import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.sms.Sim
+import io.github.saif64.bubble.sms.Sims
+import io.github.saif64.bubble.sms.SmsSender
+import io.github.saif64.bubble.sms.carrierOf
+import io.github.saif64.bubble.sms.smsParts
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A typed recipient counts as a number when it has digits and nothing but phone punctuation. */
+fun isPhoneNumber(text: String): Boolean = text.any(Char::isDigit) && text.all { it.isDigit() || it in "+-() " }
+
+class NewMessageViewModel(
+    private val contacts: ContactLookup,
+    private val messages: MessageRepository,
+    private val sender: SmsSender,
+    private val sims: Sims,
+    private val io: CoroutineDispatcher,
+    to: List<String>,
+    body: String,
+) : ViewModel() {
+    val query = TextFieldState()
+    val draft = TextFieldState(body)
+
+    private val recipients = MutableStateFlow<List<Recipient>>(emptyList())
+    private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
+    private val chosenSubId = MutableStateFlow<Int?>(null)
+    private var defaultSubId = -1
+
+    init {
+        viewModelScope.launch {
+            withContext(io) {
+                recipients.value = to.map { Recipient(contacts.find(it).name ?: it, it) }
+                activeSims.value = sims.active()
+                defaultSubId = sims.defaultSubId()
+            }
+        }
+    }
+
+    private val queryText = snapshotFlow { query.text.toString() }
+
+    @OptIn(FlowPreview::class)
+    private val results =
+        queryText
+            .debounce(SEARCH_DELAY_MS)
+            .map { q -> contacts.search(q).map(::item) }
+            .flowOn(io)
+
+    private val sim =
+        combine(activeSims, chosenSubId) { list, chosen ->
+            if (list.size <
+                2
+            ) {
+                null
+            } else {
+                list.find { it.subId == chosen } ?: list.find { it.subId == defaultSubId } ?: list.first()
+            }
+        }
+
+    val state: StateFlow<NewMessageUiState> =
+        combine(recipients, results, queryText, sim, snapshotFlow { draft.text.toString() }) { to, found, q, s, text ->
+            val all = to.map { it.address } + listOfNotNull(q.trim().takeIf(::isPhoneNumber))
+            NewMessageUiState(
+                recipients = to,
+                contacts = found,
+                query = q,
+                sim = s,
+                parts = smsParts(text).takeIf { it.parts > 1 },
+                // shortcut: two or more recipients make a group MMS, which arrives with slice 12b.
+                canSend = all.size == 1 && text.isNotBlank(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NewMessageUiState())
+
+    fun pick(contact: ContactItem) = add(Recipient(contact.name, contact.number))
+
+    fun pick(hit: ContactHit) = add(Recipient(hit.name, hit.number))
+
+    fun addTyped() {
+        val typed = query.text.toString().trim()
+        if (isPhoneNumber(typed)) add(Recipient(typed, typed))
+    }
+
+    fun remove(recipient: Recipient) = recipients.update { it - recipient }
+
+    fun switchSim() {
+        val list = activeSims.value
+        val current = state.value.sim ?: return
+        chosenSubId.value = list[(list.indexOf(current) + 1) % list.size].subId
+    }
+
+    /** Sends to the one recipient and reports the thread it went to, or null if it couldn't be stored. */
+    fun send(onSent: (threadId: Long) -> Unit) {
+        if (!state.value.canSend) return
+        val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
+        val body = draft.text.toString().trim()
+        val subId = state.value.sim?.subId ?: defaultSubId
+        viewModelScope.launch {
+            val threadId =
+                withContext(io) {
+                    sender
+                        .send(address, body, subId)
+                        ?.lastPathSegment
+                        ?.toLongOrNull()
+                        ?.let { messages.find(it)?.threadId }
+                }
+            if (threadId != null) {
+                draft.clearText()
+                onSent(threadId)
+            }
+        }
+    }
+
+    private fun add(recipient: Recipient) {
+        recipients.update { list -> if (list.any { it.address == recipient.address }) list else list + recipient }
+        query.clearText()
+    }
+
+    private fun item(hit: ContactHit) =
+        ContactItem(hit.name, hit.number, listOfNotNull(hit.label, carrierOf(hit.number)).joinToString(" · "), hit.photoUri)
+
+    private companion object {
+        const val SEARCH_DELAY_MS = 120L
+    }
+}
