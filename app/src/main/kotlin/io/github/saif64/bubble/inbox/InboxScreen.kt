@@ -153,6 +153,9 @@ sealed interface InboxEvent {
     data object CloseFilter : InboxEvent
 
     data object ConfirmCleanup : InboxEvent
+
+    /** "Move to People" for the chosen chats (in select mode while filtered). */
+    data object MoveToPeople : InboxEvent
 }
 
 /** The approved "Inbox" screen in `design/screens.html`. */
@@ -181,10 +184,9 @@ fun InboxScreen(
             }
         }
         if (state.selecting) {
-            SelectActions(
-                onEvent,
-                Modifier.align(Alignment.BottomCenter),
-            )
+            // Filtered to a smart category, a wrongly filed chat can be moved to People (the owner's choice).
+            val canMove = state.filter != Filters.ALL && state.filter != SmartCategory.People.name
+            SelectActions(canMove, onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
             BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
         }
@@ -284,6 +286,7 @@ private fun SelectBar(
 /** Screen 9's floating bar: Read, Pin, Mute, Delete. */
 @Composable
 private fun SelectActions(
+    canMove: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier,
 ) {
@@ -300,6 +303,7 @@ private fun SelectActions(
         BarAction(BubbleIcons.Delivered, R.string.select_read, BubbleColors.Accent) { onEvent(InboxEvent.Read) }
         BarAction(BubbleIcons.Pin, R.string.select_pin, BubbleColors.Accent) { onEvent(InboxEvent.Pin) }
         BarAction(BubbleIcons.Mute, R.string.select_mute, BubbleColors.Accent) { onEvent(InboxEvent.Mute) }
+        if (canMove) BarAction(BubbleIcons.Users, R.string.filter_people, BubbleColors.Accent) { onEvent(InboxEvent.MoveToPeople) }
         BarAction(BubbleIcons.Trash, R.string.select_delete, BubbleColors.Destructive) { onEvent(InboxEvent.Delete) }
     }
 }

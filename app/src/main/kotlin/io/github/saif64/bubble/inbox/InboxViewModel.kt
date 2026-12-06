@@ -159,6 +159,12 @@ class InboxViewModel(
                 confirmCleanup()
             }
 
+            InboxEvent.MoveToPeople -> {
+                finish { ids ->
+                    smart.moveToPeople(conversations.loadConversations().filter { it.threadId in ids }.flatMap { it.addresses })
+                }
+            }
+
             else -> {
                 // Opening chats, search, filter, New message and Settings are navigation, handled by the screen's host.
             }

@@ -115,4 +115,8 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_cleanup() = compose.snap { InboxScreen(mockup.copy(cleanup = Cleanup("Codes", 6, "24 h")), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_selectFiltered() = compose.snap { InboxScreen(selecting.copy(filter = "Codes"), {}) }
 }
