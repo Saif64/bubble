@@ -58,6 +58,20 @@ class MessageRepository(
     fun unreadIncoming(threadId: Long): List<Message> =
         query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString()))
 
+    /** Every SMS id, for the search index's clean-up. */
+    fun allIds(): Set<Long> {
+        val ids = HashSet<Long>()
+        resolver.query(Sms.CONTENT_URI, arrayOf(Sms._ID), null, null, null)?.use { c -> while (c.moveToNext()) ids += c.getLong(0) }
+        return ids
+    }
+
+    /** SMS newer than [id], oldest first, for the search index. */
+    fun since(id: Long): List<Message> = query("${Sms._ID} > ?", arrayOf(id.toString()))
+
+    /** Messages by id, for search results. */
+    fun byIds(ids: Collection<Long>): List<Message> =
+        if (ids.isEmpty()) emptyList() else query("${Sms._ID} IN (${ids.joinToString(",")})", emptyArray())
+
     /** Deletes one SMS from Android's message store. */
     suspend fun delete(id: Long) = withContext(io) { resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null) }
 

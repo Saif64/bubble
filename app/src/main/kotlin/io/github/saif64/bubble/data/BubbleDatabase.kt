@@ -7,6 +7,8 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
+import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -55,6 +57,40 @@ data class MessageMeta(
     val counterparty: String? = null,
     val reaction: String? = null,
 )
+
+/**
+ * The search index (spec §8): message text with Bangla digits made ASCII, so "৪৮২৯১৩" and "482913" both match.
+ * Disposable: it can be rebuilt from the provider at any time. `remove_diacritics=0` keeps Bangla vowel signs.
+ */
+@Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61, tokenizerArgs = ["remove_diacritics=0"], notIndexed = ["kind", "provider_id"])
+@Entity(tableName = "message_fts")
+data class MessageFts(
+    val kind: String,
+    @ColumnInfo(name = "provider_id") val providerId: Long,
+    val address: String,
+    val body: String,
+)
+
+@Dao
+interface MessageFtsDao {
+    @Query("SELECT provider_id FROM message_fts WHERE message_fts MATCH :match AND kind = 'sms' ORDER BY provider_id DESC LIMIT 200")
+    suspend fun search(match: String): List<Long>
+
+    @Query("SELECT MAX(provider_id) FROM message_fts WHERE kind = :kind")
+    suspend fun lastId(kind: String): Long?
+
+    @Query("SELECT provider_id FROM message_fts WHERE kind = :kind")
+    suspend fun ids(kind: String): List<Long>
+
+    @Insert
+    suspend fun insert(rows: List<MessageFts>)
+
+    @Query("DELETE FROM message_fts WHERE kind = :kind AND provider_id IN (:ids)")
+    suspend fun delete(
+        kind: String,
+        ids: List<Long>,
+    )
+}
 
 @Dao
 interface MessageMetaDao {
@@ -106,9 +142,9 @@ interface BlockRuleDao {
 
 /** Bubble's own database, "bubble.db": extras only, never a copy of the messages (ADR-002). */
 @Database(
-    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class, MessageFts::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class BubbleDatabase : RoomDatabase() {
     abstract fun threadPrefs(): ThreadPrefsDao
@@ -116,6 +152,8 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun blockRules(): BlockRuleDao
 
     abstract fun messageMeta(): MessageMetaDao
+
+    abstract fun messageFts(): MessageFtsDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()
