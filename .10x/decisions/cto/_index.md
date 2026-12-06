@@ -1,0 +1,9 @@
+# CTO · index
+
+**Principles for Bubble**
+- Build only what makes Bubble a better daily SMS app for the owner and friends. Never commercial.
+- Privacy is structural, not a setting: no `INTERNET` permission, ever.
+- Native Android, smallest dependency set that does the job, everything GPL-3.0-compatible.
+
+**Features**
+- [bubble-sms-app](bubble-sms-app.md): the app as a whole (v1 = spec slices 0–14).
