@@ -21,3 +21,22 @@
 **Tech debt**
 - `WelcomeScreen(onSetDefault = {})` is a no-op until slice 1 (marked `shortcut:` in `MainActivity`).
 - GitHub Actions are pinned by major tag, not commit SHA (low risk; see the security review).
+
+## Slice 6a (2026-12-06, Logic track): smart classifier, on `main`
+
+**Built** (`app/src/main/kotlin/io/github/saif64/bubble/smart/`, pure Kotlin, no Android imports, no logging)
+- `SmartClassifier.classify(sender, body, isKnownContact, hasOutgoing): SmartResult(category, code, amountMinor, direction)`. Order Codes → Money → Promos → Unknown → People; overrides and block rules stay with the caller.
+- `normalizeDigits(text)`: public, Bangla `০–৯` → ASCII, same length, so slice 7 search can use it on index and query.
+- `CodeExtractor`: 4–8 digits or `123 456` / `123-456` within 40 chars of `code/OTP/PIN/verification/one-time/কোড/ওটিপি/পিন/ভেরিফিকেশন`. Rejects amounts, times, dates, decimals, masked accounts, hotlines (`call 16247`), TrxIDs, USSD and "promo/voucher/zip code".
+- `MoneyParser`: `Tk`/`Tk.`/`BDT`/`Taka`/`৳` before or `টাকা`/`Tk`/`/-` after; lakh and international commas; exact poisha (`12.345` → no amount rather than a guess); skips fee/charge/VAT/balance amounts; direction from the first in/out verb (English and Bangla).
+- `Senders`: MFS, bank and OTP-service IDs compared as lowercase letters and digits; any ID containing "bank" counts as a bank.
+
+**Decisions within the spec**
+- "Known OTP sender format" = a known bank, MFS or OTP service may have the code further than 40 chars from the keyword, or use wording such as "valid for 3 minutes" instead. This keeps bank OTPs that quote an amount out of Money.
+- A money sender's SMS with offer wording and no transaction marker (TrxID, balance, "successful", সফল) is a Promo, so bKash/Nagad offers don't add to Money totals.
+- "No reply possible" = alphanumeric sender or a numeric short code of up to 6 digits.
+- Regexes avoid repeated groups: Java's engine recursed per repetition and threw `StackOverflowError` on a 60k-char body (caught by a test).
+
+**For the UI track (6b)**
+- Spec order puts Codes before People, so a saved contact texting "Gate code 4821" is a Code and would be auto-deleted after 24 h. Consider skipping auto-delete for known contacts.
+- Catch any `Throwable` from `classify` in the receiver and fall back to People (spec §8 step 3); none is expected.
