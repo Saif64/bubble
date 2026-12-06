@@ -6,9 +6,13 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -30,6 +34,8 @@ class ChatViewModel(
     private val messages: MessageRepository,
     private val sender: SmsSender,
     private val sims: Sims,
+    private val settings: SettingsRepository,
+    private val meta: MessageMetaRepository,
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
@@ -42,6 +48,9 @@ class ChatViewModel(
     private val defaultSubId = MutableStateFlow(-1)
     private val chosenSubId = MutableStateFlow<Int?>(null)
     private val infoFor = MutableStateFlow<Long?>(null)
+    private val menu = MutableStateFlow<MessageMenu?>(null)
+    private val deleting = MutableStateFlow<Long?>(null)
+    private val prefs = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     init {
         viewModelScope.launch {
@@ -53,19 +62,19 @@ class ChatViewModel(
         }
     }
 
-    private val settings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
+    private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(messages.messages(threadId), settings) { list, s ->
+        combine(messages.messages(threadId), simSettings, meta.localReactions()) { list, s, local ->
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday),
+                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local),
                 simFor(s.sims, list, s.chosen, s.default),
             )
         }.flowOn(io)
 
     val state: StateFlow<ChatUiState> =
-        combine(conversation, thread, snapshotFlow { draft.text.toString() }) { c, t, text ->
+        combine(conversation, thread, snapshotFlow { draft.text.toString() }, menu, deleting) { c, t, text, open, delete ->
             val address = c?.addresses?.singleOrNull()
             ChatUiState(
                 title = c?.title.orEmpty(),
@@ -75,6 +84,8 @@ class ChatViewModel(
                 sim = t.sim,
                 parts = smsParts(text).takeIf { it.parts > 1 },
                 canSend = address != null && text.isNotBlank(),
+                menu = open,
+                deleting = delete,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
@@ -85,28 +96,110 @@ class ChatViewModel(
 
     fun onEvent(event: ChatEvent) {
         when (event) {
-            ChatEvent.Send -> send()
+            ChatEvent.Send -> {
+                send()
+            }
 
-            ChatEvent.SwitchSim -> switchSim()
+            ChatEvent.SwitchSim -> {
+                switchSim()
+            }
 
-            is ChatEvent.Retry -> viewModelScope.launch(io) { sender.retry(event.id) }
+            is ChatEvent.Retry -> {
+                viewModelScope.launch(io) { sender.retry(event.id) }
+            }
 
-            is ChatEvent.ToggleInfo -> infoFor.update { if (it == event.id) null else event.id }
+            is ChatEvent.ToggleInfo -> {
+                infoFor.update { if (it == event.id) null else event.id }
+            }
 
-            // shortcut: the + sheet (Attach) opens in slice 12b; until then the tap does nothing.
-            else -> Unit
+            is ChatEvent.LongPress -> {
+                openMenu(event.id)
+            }
+
+            ChatEvent.MoreReactions -> {
+                menu.update { it?.copy(moreReactions = !it.moreReactions) }
+            }
+
+            is ChatEvent.React -> {
+                react(event.emoji)
+            }
+
+            ChatEvent.Info -> {
+                menu.value?.let { infoFor.value = it.id }.also { menu.value = null }
+            }
+
+            ChatEvent.AskDelete -> {
+                deleting.value = menu.value?.id.also { menu.value = null }
+            }
+
+            ChatEvent.ConfirmDelete -> {
+                deleting.value?.let { id -> viewModelScope.launch { messages.delete(id) } }.also {
+                    deleting.value =
+                        null
+                }
+            }
+
+            ChatEvent.Dismiss -> {
+                menu.value = null
+                deleting.value = null
+            }
+
+            else -> {
+                // shortcut: the + sheet (Attach) opens in slice 12b; until then the tap does nothing.
+            }
         }
     }
 
     private fun send() {
-        val address = conversation.value?.addresses?.singleOrNull() ?: return
         val body = draft.text.toString().trim()
-        if (body.isEmpty()) return
-        val subId = state.value.sim?.subId ?: defaultSubId.value
+        if (body.isEmpty() || conversation.value?.addresses?.size != 1) return
         draft.clearText()
+        // Nothing was stored, so give the text back rather than lose it.
+        send(body) { draft.setTextAndPlaceCursorAtEnd(body) }
+    }
+
+    private fun send(
+        body: String,
+        onNotStored: () -> Unit = {},
+    ) {
+        val address = conversation.value?.addresses?.singleOrNull() ?: return
+        val subId = state.value.sim?.subId ?: defaultSubId.value
         viewModelScope.launch {
-            // Nothing was stored, so give the text back rather than lose it.
-            if (withContext(io) { sender.send(address, body, subId) } == null) draft.setTextAndPlaceCursorAtEnd(body)
+            if (withContext(io) { sender.send(address, body, subId, prefs.value.deliveryReports) } == null) onNotStored()
+        }
+    }
+
+    /** Screen 2's menu, with Copy code / Copy amount when the smart parser finds one in the message. */
+    private fun openMenu(id: Long) {
+        val row =
+            state.value.rows
+                .filterIsInstance<ChatRow.Bubble>()
+                .find { it.id == id } ?: return
+        val smart =
+            runCatching {
+                SmartClassifier.classify(
+                    conversation.value
+                        ?.addresses
+                        ?.firstOrNull()
+                        .orEmpty(),
+                    row.text,
+                    false,
+                    true,
+                )
+            }.getOrNull()
+        menu.value = MessageMenu(id, row.text, row.outgoing, code = smart?.code, amount = smart?.amountMinor?.let(::plainAmount))
+    }
+
+    /** Sends the reaction as iOS-style text by default, or keeps it on this phone (Settings → Reactions). */
+    private fun react(emoji: String) {
+        val target = menu.value ?: return
+        menu.value = null
+        if (prefs.value.reactionsAsText) {
+            send(
+                reactionText(emoji, target.text),
+            )
+        } else {
+            viewModelScope.launch { meta.setReaction(target.id, emoji) }
         }
     }
 
@@ -128,3 +221,13 @@ class ChatViewModel(
         val infoFor: Long?,
     )
 }
+
+/** An amount to paste into a payment app: "2500" or "2500.50", ASCII digits, no symbol or grouping. */
+fun plainAmount(minor: Long): String =
+    if (minor % 100 ==
+        0L
+    ) {
+        (minor / 100).toString()
+    } else {
+        "${minor / 100}.${(minor % 100).toString().padStart(2, '0')}"
+    }

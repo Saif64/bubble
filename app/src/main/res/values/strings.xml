@@ -44,6 +44,17 @@
     <string name="chat_send">Send</string>
     <string name="chat_from_sim">From %1$s ▾</string>
     <string name="chat_parts">%1$d/%2$d · %3$d SMS</string>
+    <string name="chat_more_actions">React, copy and more</string>
+    <string name="chat_delete_message">Delete this message? It\'ll be removed from this phone and can\'t be recovered.</string>
+    <string name="chat_delete_action">Delete message</string>
+    <string name="react_more">More reactions</string>
+    <string name="menu_reply">Reply</string>
+    <string name="menu_copy">Copy</string>
+    <string name="menu_copy_code">Copy code</string>
+    <string name="menu_copy_amount">Copy amount</string>
+    <string name="menu_forward">Forward</string>
+    <string name="menu_info">Info</string>
+    <string name="menu_delete">Delete</string>
 
     <string name="new_title">New Message</string>
     <string name="new_close">Close</string>
@@ -53,6 +64,41 @@
     <string name="new_remove">Remove %1$s</string>
 
     <string name="action_cancel">Cancel</string>
+
+    <string name="select_title">Select</string>
+    <string name="select_done">Done</string>
+    <string name="select_all">All</string>
+    <plurals name="select_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="select_read">Read</string>
+    <string name="select_pin">Pin</string>
+    <string name="select_mute">Mute</string>
+    <string name="select_delete">Delete</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_value">Black · Green</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_chats">Chats</string>
+    <string name="settings_swipe">Swipe actions</string>
+    <string name="settings_reactions">Reactions</string>
+    <string name="settings_send_from">Send from</string>
+    <string name="settings_send_from_ask">Ask</string>
+    <string name="settings_delivery_reports">Delivery reports</string>
+    <string name="settings_smart_inbox">Smart inbox</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="swipe_off">Off</string>
+    <string name="swipe_right">Swipe right</string>
+    <string name="swipe_left">Swipe left</string>
+    <string name="swipe_preview_name">Rafi</string>
+    <string name="swipe_preview_text">Are we still on…</string>
+    <string name="swipe_note">Delete always asks first. Inside a chat, swiping a message shows its time and info.</string>
+    <string name="reactions_as_text">Send as text</string>
+    <string name="reactions_local">Keep on this phone</string>
+    <string name="reactions_local_short">On this phone</string>
+    <string name="reactions_note">Sent as text, a reaction reads like Loved “See you at 8”. iPhones show it as a tapback, and Bubble shows reactions sent to you the same way.</string>
 
     <string name="profile_edit">Edit</string>
     <string name="profile_call">Call</string>

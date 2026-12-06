@@ -33,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -98,6 +100,7 @@ fun Composer(
     onSwitchSim: () -> Unit,
     modifier: Modifier = Modifier,
     fade: Color = BubbleColors.Background,
+    focus: FocusRequester? = null,
 ) {
     Column(
         modifier
@@ -129,7 +132,7 @@ fun Composer(
                 tint = BubbleColors.IconSoft,
             )
             Spacer(Modifier.width(3.dp))
-            Field(draft, placeholder, canSend, onVoice, onSend, Modifier.weight(1f))
+            Field(draft, placeholder, canSend, onVoice, onSend, Modifier.weight(1f), focus)
         }
     }
 }
@@ -142,6 +145,7 @@ private fun Field(
     onVoice: () -> Unit,
     onSend: () -> Unit,
     modifier: Modifier,
+    focus: FocusRequester?,
 ) {
     val typing = draft.text.isNotEmpty()
     Row(
@@ -154,7 +158,12 @@ private fun Field(
     ) {
         BasicTextField(
             state = draft,
-            modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 9.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .align(Alignment.CenterVertically)
+                    .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .padding(vertical = 9.dp),
             textStyle = FieldText,
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             cursorBrush = SolidColor(BubbleColors.Accent),

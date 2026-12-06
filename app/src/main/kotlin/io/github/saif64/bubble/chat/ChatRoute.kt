@@ -19,6 +19,7 @@ import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.ThreadPrefs
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.LocalOwnBubble
+import io.github.saif64.bubble.notify.copyText
 
 /** Connects [ChatScreen] to its ViewModel, the system dialer and speech input. */
 @Composable
@@ -27,13 +28,25 @@ fun ChatRoute(
     threadId: Long,
     onBack: () -> Unit,
     onProfile: () -> Unit,
+    onForward: (String) -> Unit,
 ) {
     val today = stringResource(R.string.time_today)
     val yesterday = stringResource(R.string.time_yesterday)
     // shortcut: chat ViewModels stay in the activity's store until it finishes; scope them per back-stack entry if that grows.
     val chat =
         viewModel(key = "chat/$threadId") {
-            ChatViewModel(threadId, graph.conversations, graph.messages, graph.sender, graph.sims, graph.io, today, yesterday)
+            ChatViewModel(
+                threadId,
+                graph.conversations,
+                graph.messages,
+                graph.sender,
+                graph.sims,
+                graph.settings,
+                graph.meta,
+                graph.io,
+                today,
+                yesterday,
+            )
         }
     val state by chat.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -48,15 +61,42 @@ fun ChatRoute(
         onPauseOrDispose { graph.notifier.visibleThread = null }
     }
 
+    val label = stringResource(R.string.app_name)
     val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
     CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
         ChatScreen(state, chat.draft, onEvent = { event ->
             when (event) {
-                ChatEvent.Back -> onBack()
-                ChatEvent.Call -> state.callNumber?.let { dial(context, it) }
-                ChatEvent.Voice -> voice()
-                ChatEvent.Profile -> onProfile()
-                else -> chat.onEvent(event)
+                ChatEvent.Back -> {
+                    onBack()
+                }
+
+                ChatEvent.Call -> {
+                    state.callNumber?.let { dial(context, it) }
+                }
+
+                ChatEvent.Voice -> {
+                    voice()
+                }
+
+                ChatEvent.Profile -> {
+                    onProfile()
+                }
+
+                ChatEvent.Copy, ChatEvent.CopyCode, ChatEvent.CopyAmount, ChatEvent.Forward -> {
+                    state.menu?.let { m ->
+                        when (event) {
+                            ChatEvent.Copy -> copyText(context, label, m.text)
+                            ChatEvent.CopyCode -> m.code?.let { copyText(context, label, it, sensitive = true) }
+                            ChatEvent.CopyAmount -> m.amount?.let { copyText(context, label, it) }
+                            else -> onForward(m.text)
+                        }
+                    }
+                    chat.onEvent(ChatEvent.Dismiss)
+                }
+
+                else -> {
+                    chat.onEvent(event)
+                }
             }
         })
     }

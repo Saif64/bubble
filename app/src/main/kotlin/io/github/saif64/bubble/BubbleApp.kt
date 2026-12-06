@@ -6,7 +6,9 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.smart.SmartCategory
@@ -42,6 +44,8 @@ class AppGraph(
     private val db = BubbleDatabase.open(app)
     val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
     val blocks = BlockRepository(db.blockRules())
+    val meta = MessageMetaRepository(db.messageMeta())
+    val settings = SettingsRepository(app)
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)

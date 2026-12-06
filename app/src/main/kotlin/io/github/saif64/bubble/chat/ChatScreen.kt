@@ -2,6 +2,7 @@ package io.github.saif64.bubble.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,18 +37,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +80,7 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleLook
 import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.floatingSurface
@@ -88,6 +98,10 @@ data class ChatUiState(
     /** Set once the draft needs more than one SMS. */
     val parts: SmsParts? = null,
     val canSend: Boolean = false,
+    /** The long-press menu (screen 2), open on one message. */
+    val menu: MessageMenu? = null,
+    /** A message waiting for the delete confirmation (screen 27). */
+    val deleting: Long? = null,
 )
 
 sealed interface ChatEvent {
@@ -112,6 +126,33 @@ sealed interface ChatEvent {
     data class ToggleInfo(
         val id: Long,
     ) : ChatEvent
+
+    data class LongPress(
+        val id: Long,
+    ) : ChatEvent
+
+    data class React(
+        val emoji: String,
+    ) : ChatEvent
+
+    data object MoreReactions : ChatEvent
+
+    data object Copy : ChatEvent
+
+    data object CopyCode : ChatEvent
+
+    data object CopyAmount : ChatEvent
+
+    data object Forward : ChatEvent
+
+    data object Info : ChatEvent
+
+    data object AskDelete : ChatEvent
+
+    data object ConfirmDelete : ChatEvent
+
+    /** Closes the menu or the delete sheet. */
+    data object Dismiss : ChatEvent
 }
 
 /** Text inside the thread uses the mockup's 1.3 line height. */
@@ -136,23 +177,30 @@ fun ChatScreen(
     var headerHeight by remember { mutableStateOf(0.dp) }
     var composerHeight by remember { mutableStateOf(0.dp) }
     val list = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    // Where each bubble is, so the long-press menu can lift it in place.
+    val bounds = remember { mutableStateMapOf<Long, Rect>() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val menu = state.menu
     // Follow new messages and the keyboard opening, but only if the thread was already at its newest message.
     LaunchedEffect(state.rows.size, composerHeight) {
         if (state.rows.isNotEmpty() && !list.canScrollForward) list.scrollToItem(state.rows.lastIndex)
     }
-    Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
+    Box(modifier.fillMaxSize().background(BubbleColors.Background).onGloballyPositioned { origin = it.positionInRoot() }) {
+        // Everything behind the long-press menu blurs (screen 2).
+        val behind = if (menu != null) Modifier.blur(3.dp) else Modifier
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(behind),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(state.rows, key = { it.key }) { ThreadRow(it, onEvent) }
+            items(state.rows, key = { it.key }) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
         }
         Header(
             state,
             onEvent,
-            Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+            Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
         )
         Composer(
             draft = draft,
@@ -164,8 +212,27 @@ fun ChatScreen(
             onVoice = { onEvent(ChatEvent.Voice) },
             onSend = { onEvent(ChatEvent.Send) },
             onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } },
+            focus = focus,
+            modifier =
+                Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
+                    composerHeight =
+                        with(density) { it.height.toDp() }
+                },
         )
+        if (menu != null) {
+            MessageMenuOverlay(menu, bounds[menu.id], onEvent, onReply = {
+                onEvent(ChatEvent.Dismiss)
+                focus.requestFocus()
+            })
+        }
+        if (state.deleting != null) {
+            ConfirmSheet(
+                message = stringResource(R.string.chat_delete_message),
+                action = stringResource(R.string.chat_delete_action),
+                onConfirm = { onEvent(ChatEvent.ConfirmDelete) },
+                onDismiss = { onEvent(ChatEvent.Dismiss) },
+            )
+        }
     }
 }
 
@@ -173,6 +240,7 @@ fun ChatScreen(
 private fun ThreadRow(
     row: ChatRow,
     onEvent: (ChatEvent) -> Unit,
+    onBounds: (Long, Rect) -> Unit,
 ) {
     when (row) {
         is ChatRow.Stamp -> {
@@ -186,7 +254,7 @@ private fun ThreadRow(
         }
 
         is ChatRow.Bubble -> {
-            BubbleRow(row, onEvent)
+            BubbleRow(row, onEvent, onBounds)
         }
 
         is ChatRow.Delivered -> {
@@ -221,6 +289,7 @@ private fun ThreadRow(
 private fun BubbleRow(
     row: ChatRow.Bubble,
     onEvent: (ChatEvent) -> Unit,
+    onBounds: (Long, Rect) -> Unit,
 ) {
     val failed = row.status == MessageStatus.Failed
     val info = stringResource(R.string.chat_info)
@@ -257,7 +326,12 @@ private fun BubbleRow(
         contentAlignment = if (row.outgoing) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Row(
-            modifier = if (failed) Modifier.clickable(onClickLabel = retry) { onEvent(ChatEvent.Retry(row.id)) } else Modifier,
+            modifier =
+                Modifier.combinedClickable(
+                    onClickLabel = if (failed) retry else null,
+                    onLongClickLabel = stringResource(R.string.chat_more_actions),
+                    onLongClick = { onEvent(ChatEvent.LongPress(row.id)) },
+                ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val dimmed = failed || row.status == MessageStatus.Pending
@@ -267,6 +341,7 @@ private fun BubbleRow(
                 tail = row.tail,
                 reaction = row.reaction,
                 look = if (dimmed) BubbleLook.Dimmed else BubbleLook.Normal,
+                modifier = Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) },
             )
             if (failed) {
                 Spacer(Modifier.width(6.dp))

@@ -95,6 +95,17 @@ object ChatFixtures {
             parts = SmsParts(parts = 2, used = 96, capacity = 134),
             canSend = true,
         )
+    val longPress =
+        mockup.copy(
+            rows =
+                listOf(
+                    bubble(1, "Are we still on for tonight? 🍕", outgoing = false, tail = true),
+                    bubble(2, "Yes! 8pm at the usual place", outgoing = true, tail = true, gap = true),
+                    bubble(3, "Can you send the bKash for the tickets?", outgoing = false, tail = true, gap = true),
+                ),
+            menu = MessageMenu(3, "Can you send the bKash for the tickets?", outgoing = false),
+        )
+
     const val COMPOSING_DRAFT = "আজ রাতে বাস ১০টায় ছাড়বে, তাই ৯:৩০-এর মধ্যে কাউন্টারে চলে এসো। টিকেটের টাকা bKash করে দিয়েছি।"
 }
 
@@ -123,4 +134,30 @@ class ChatScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun chat_412x915_composing() = compose.snap { ChatScreen(ChatFixtures.composing, TextFieldState(ChatFixtures.COMPOSING_DRAFT), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun chat_412x915_longPress() = compose.snap { ChatScreen(ChatFixtures.longPress, TextFieldState(), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun chat_412x915_longPressCode() =
+        compose.snap {
+            ChatScreen(
+                ChatFixtures.longPress.copy(
+                    menu = MessageMenu(3, "Your code is 482913", outgoing = false, code = "482913", amount = "2500"),
+                ),
+                TextFieldState(),
+                {},
+            )
+        }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun chat_412x915_deleteMessage() = compose.snap { ChatScreen(ChatFixtures.mockup.copy(deleting = 3), TextFieldState(), {}) }
+
+    @Test fun amounts_copyAsPlainDigits() {
+        org.junit.Assert.assertEquals("2500", plainAmount(250_000))
+        org.junit.Assert.assertEquals("8140.50", plainAmount(814_050))
+    }
 }

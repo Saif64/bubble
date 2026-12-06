@@ -174,7 +174,13 @@ private fun AppScreens(
             }
 
             is Route.Chat -> {
-                ChatRoute(graph, route.threadId, onBack = back, onProfile = { stack.push(Route.Profile(route.threadId)) })
+                ChatRoute(
+                    graph,
+                    route.threadId,
+                    onBack = back,
+                    onProfile = { stack.push(Route.Profile(route.threadId)) },
+                    onForward = { stack.push(Route.NewMessage(body = it)) },
+                )
             }
 
             is Route.Profile -> {
