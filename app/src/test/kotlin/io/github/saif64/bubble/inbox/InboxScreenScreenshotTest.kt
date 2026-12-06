@@ -66,4 +66,26 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_empty() = compose.snap { InboxScreen(InboxUiState(loading = false), {}) }
+
+    private val selecting =
+        mockup.copy(
+            pinned = emptyList(),
+            conversations =
+                listOf(
+                    ConversationItem(10, "bKash", "Cash In Tk 2,500.00 successful.", "9:12", unread = false),
+                    ConversationItem(2, "Rafi", "Are we still on for tonight? 🍕", "8:47", unread = false),
+                    ConversationItem(11, "16216", "Your verification code is 482913.", "8:30", unread = false),
+                    ConversationItem(3, "Nusrat", "Sent you the photos", "Yest.", unread = false),
+                ),
+            selecting = true,
+            selected = setOf(10, 11),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_select() = compose.snap { InboxScreen(selecting, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_deleteSheet() = compose.snap { InboxScreen(selecting.copy(deleting = setOf(10, 11)), {}) }
 }

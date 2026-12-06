@@ -160,16 +160,28 @@ private fun AppScreens(
         when (route) {
             Route.Inbox -> {
                 val yesterday = stringResource(R.string.time_yesterday)
-                val inbox = viewModel { InboxViewModel(graph.conversations, graph.threadPrefs, yesterday) }
+                val inbox = viewModel { InboxViewModel(graph.conversations, graph.threadPrefs, graph.messages, graph.settings, yesterday) }
                 val state by inbox.state.collectAsStateWithLifecycle()
                 InboxScreen(state, onEvent = { event ->
                     when (event) {
-                        is InboxEvent.Open -> stack.push(Route.Chat(event.threadId))
+                        is InboxEvent.Open -> {
+                            stack.push(Route.Chat(event.threadId))
+                        }
 
-                        InboxEvent.NewMessage -> stack.push(Route.NewMessage())
+                        InboxEvent.NewMessage -> {
+                            stack.push(Route.NewMessage())
+                        }
 
-                        // shortcut: search (slice 7), filter (6b) and Edit (8) open their screens in later slices.
-                        else -> Unit
+                        InboxEvent.Settings -> {
+                            stack.push(Route.Settings())
+                        }
+
+                        // shortcut: search (slice 7) and the filter menu (slice 6b) open in later slices.
+                        InboxEvent.Search, InboxEvent.Filter -> {}
+
+                        else -> {
+                            inbox.onEvent(event)
+                        }
                     }
                 })
             }

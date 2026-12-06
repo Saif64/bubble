@@ -3,6 +3,8 @@ package io.github.saif64.bubble.inbox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,22 +37,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
+import io.github.saif64.bubble.design.floatingSurface
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
 data class ConversationItem(
@@ -66,6 +78,13 @@ data class InboxUiState(
     val pinned: List<ConversationItem> = emptyList(),
     val conversations: List<ConversationItem> = emptyList(),
     val loading: Boolean = true,
+    /** Select mode (screen 9): opened from Edit or by long-pressing a chat. */
+    val selecting: Boolean = false,
+    val selected: Set<Long> = emptySet(),
+    val swipeRight: SwipeAction = SwipeAction.Pin,
+    val swipeLeft: SwipeAction = SwipeAction.Delete,
+    /** Chats waiting for the delete confirmation (screen 27). */
+    val deleting: Set<Long> = emptySet(),
 )
 
 sealed interface InboxEvent {
@@ -80,6 +99,38 @@ sealed interface InboxEvent {
     data object Filter : InboxEvent
 
     data object Edit : InboxEvent
+
+    data object Done : InboxEvent
+
+    data object SelectAll : InboxEvent
+
+    data class ToggleSelect(
+        val threadId: Long,
+    ) : InboxEvent
+
+    data class LongPress(
+        val threadId: Long,
+    ) : InboxEvent
+
+    data class Swipe(
+        val threadId: Long,
+        val right: Boolean,
+    ) : InboxEvent
+
+    data object Read : InboxEvent
+
+    data object Pin : InboxEvent
+
+    data object Mute : InboxEvent
+
+    data object Delete : InboxEvent
+
+    data object ConfirmDelete : InboxEvent
+
+    data object Dismiss : InboxEvent
+
+    /** A long press on the title opens Settings (the owner's choice: the mockups have no Settings button). */
+    data object Settings : InboxEvent
 }
 
 /** The approved "Inbox" screen in `design/screens.html`. */
@@ -99,23 +150,131 @@ fun InboxScreen(
                     bottom = bottomInset + 96.dp,
                 ),
         ) {
-            item(key = "bar") { TopBar(onEvent) }
-            item(key = "title") {
-                Text(
-                    stringResource(R.string.inbox_title),
-                    style = BubbleType.LargeTitle,
-                    color = BubbleColors.TextPrimary,
-                    // The mockup's 4dp above the title is already in the top bar's 48dp touch targets.
-                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-                )
-            }
-            if (state.pinned.isNotEmpty()) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
-            items(state.conversations, key = { it.threadId }) { ConversationRow(it, onEvent) }
+            item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
+            item(key = "title") { Title(state.selecting, onEvent) }
+            if (state.pinned.isNotEmpty() && !state.selecting) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
+            items(state.conversations, key = { it.threadId }) { ConversationRow(it, state, onEvent) }
             if (!state.loading && state.conversations.isEmpty() && state.pinned.isEmpty()) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }
         }
-        BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
+        if (state.selecting) {
+            SelectActions(
+                onEvent,
+                Modifier.align(Alignment.BottomCenter),
+            )
+        } else {
+            BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
+        }
+        if (state.deleting.isNotEmpty()) {
+            ConfirmSheet(
+                message = pluralStringResource(R.plurals.delete_conversations_message, state.deleting.size, state.deleting.size),
+                action = pluralStringResource(R.plurals.delete_conversations_action, state.deleting.size, state.deleting.size),
+                onConfirm = { onEvent(InboxEvent.ConfirmDelete) },
+                onDismiss = { onEvent(InboxEvent.Dismiss) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Title(
+    selecting: Boolean,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    val settings = stringResource(R.string.settings_title)
+    Text(
+        stringResource(R.string.inbox_title),
+        // Select mode shrinks the title to 24dp (screen 9).
+        style = if (selecting) BubbleType.LargeTitle.copy(fontSize = 24.sp) else BubbleType.LargeTitle,
+        color = BubbleColors.TextPrimary,
+        // The mockup's 4dp above the title is already in the top bar's 48dp touch targets.
+        modifier =
+            Modifier
+                .padding(start = 16.dp, bottom = 8.dp)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { onEvent(InboxEvent.Settings) }) }
+                .semantics {
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(settings) {
+                                onEvent(InboxEvent.Settings)
+                                true
+                            },
+                        )
+                },
+    )
+}
+
+/** Screen 9's bar: Done, "n selected", All. */
+@Composable
+private fun SelectBar(
+    count: Int,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FloatingPill(onClick = { onEvent(InboxEvent.Done) }) {
+            Text(
+                stringResource(R.string.select_done),
+                color = BubbleColors.Accent,
+                style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+        Text(
+            pluralStringResource(R.plurals.select_count, count, count),
+            style = BubbleType.Default.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            color = BubbleColors.TextPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        FloatingPill(onClick = { onEvent(InboxEvent.SelectAll) }) {
+            Text(
+                stringResource(R.string.select_all),
+                color = BubbleColors.Accent,
+                style = BubbleType.Default.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            )
+        }
+    }
+}
+
+/** Screen 9's floating bar: Read, Pin, Mute, Delete. */
+@Composable
+private fun SelectActions(
+    onEvent: (InboxEvent) -> Unit,
+    modifier: Modifier,
+) {
+    Row(
+        modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(start = 12.dp, end = 12.dp, bottom = 18.dp)
+            .fillMaxWidth()
+            .height(58.dp)
+            .floatingSurface(RoundedCornerShape(29.dp)),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BarAction(BubbleIcons.Delivered, R.string.select_read, BubbleColors.Accent) { onEvent(InboxEvent.Read) }
+        BarAction(BubbleIcons.Pin, R.string.select_pin, BubbleColors.Accent) { onEvent(InboxEvent.Pin) }
+        BarAction(BubbleIcons.Mute, R.string.select_mute, BubbleColors.Accent) { onEvent(InboxEvent.Mute) }
+        BarAction(BubbleIcons.Trash, R.string.select_delete, BubbleColors.Destructive) { onEvent(InboxEvent.Delete) }
+    }
+}
+
+@Composable
+private fun BarAction(
+    icon: Int,
+    label: Int,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(18.dp))
+        Text(stringResource(label), style = BubbleType.Default.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = color)
     }
 }
 
@@ -183,53 +342,85 @@ private fun PinnedGrid(
 @Composable
 private fun ConversationRow(
     item: ConversationItem,
+    state: InboxUiState,
     onEvent: (InboxEvent) -> Unit,
 ) {
     // The unread dot sits on the middle of the name's x-height, like CSS `vertical-align: middle`.
     val dotLift = with(LocalDensity.current) { (BubbleType.RowName.fontSize * INTER_X_HEIGHT / 2).roundToPx() }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable { onEvent(InboxEvent.Open(item.threadId)) }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val selected = item.threadId in state.selected
+    SwipeRow(
+        enabled = !state.selecting,
+        right = state.swipeRight,
+        left = state.swipeLeft,
+        onSwipe = { right -> onEvent(InboxEvent.Swipe(item.threadId, right)) },
     ) {
-        Avatar(item.title, item.photoUri, 40.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Row {
-                if (item.unread) {
-                    Box(
-                        Modifier
-                            .alignBy { it.measuredHeight / 2 + dotLift }
-                            .size(8.dp)
-                            .background(BubbleColors.Accent, CircleShape),
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(BubbleColors.Background)
+                    .combinedClickable(
+                        onLongClick = { onEvent(InboxEvent.LongPress(item.threadId)) },
+                        onLongClickLabel = stringResource(R.string.select_title),
+                    ) { onEvent(if (state.selecting) InboxEvent.ToggleSelect(item.threadId) else InboxEvent.Open(item.threadId)) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.selecting) {
+                Check(selected)
+                Spacer(Modifier.width(10.dp))
+            }
+            Avatar(item.title, item.photoUri, 40.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row {
+                    if (item.unread) {
+                        Box(
+                            Modifier
+                                .alignBy { it.measuredHeight / 2 + dotLift }
+                                .size(8.dp)
+                                .background(BubbleColors.Accent, CircleShape),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        item.title,
+                        style = BubbleType.RowName,
+                        color = BubbleColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).alignByBaseline(),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
                 }
+                // One line, as the approved mockup (`white-space: nowrap`).
                 Text(
-                    item.title,
-                    style = BubbleType.RowName,
-                    color = BubbleColors.TextPrimary,
+                    item.snippet,
+                    style = BubbleType.Preview,
+                    color = BubbleColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).alignByBaseline(),
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
-                Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
+                // A CSS 0.5px border draws as one device pixel.
+                HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Separator)
             }
-            // One line, as the approved mockup (`white-space: nowrap`).
-            Text(
-                item.snippet,
-                style = BubbleType.Preview,
-                color = BubbleColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            // A CSS 0.5px border draws as one device pixel.
-            HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Separator)
         }
+    }
+}
+
+/** `.chk`: a 22dp circle with a 2dp ring (26dp in all, as CSS draws it), green with a check when selected. */
+@Composable
+private fun Check(on: Boolean) {
+    val shape = CircleShape
+    Box(
+        Modifier
+            .size(26.dp)
+            .background(if (on) BubbleColors.Accent else Color.Transparent, shape)
+            .border(2.dp, if (on) BubbleColors.Accent else BubbleColors.Muted, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Icon(painterResource(BubbleIcons.Check), null, tint = BubbleColors.OnAccent, modifier = Modifier.size(14.dp))
     }
 }
 
