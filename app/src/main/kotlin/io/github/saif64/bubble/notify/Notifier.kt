@@ -2,6 +2,7 @@ package io.github.saif64.bubble.notify
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.RingtoneManager
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -137,6 +140,38 @@ class Notifier(
     }
 
     fun cancel(threadId: Long) = manager.cancel(TAG_THREAD, threadId.toInt())
+
+    /**
+     * Android's own settings for one conversation: its sound, and priority to ring through Do Not Disturb
+     * ("always ring"). Pushes the conversation shortcut first, so the page exists even before a first notification.
+     */
+    fun conversationSettings(
+        threadId: Long,
+        name: String,
+        address: String,
+    ): Intent {
+        val contact = contacts.find(address)
+        val icon = avatarIcon(name, contact.photoUri)
+        val person =
+            Person
+                .Builder()
+                .setName(name)
+                .setKey(address)
+                .setIcon(icon)
+                .build()
+        return Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, MESSAGES)
+            .putExtra(Settings.EXTRA_CONVERSATION_ID, pushShortcut(threadId, name, person, icon))
+    }
+
+    /** The sound picked for this conversation in Android's settings; null while it uses the default. */
+    fun soundName(threadId: Long): String? {
+        val channel =
+            context.getSystemService(NotificationManager::class.java).getNotificationChannel(MESSAGES, "thread/$threadId") ?: return null
+        val sound = channel.sound ?: return context.getString(R.string.profile_sound_none)
+        return RingtoneManager.getRingtone(context, sound)?.getTitle(context)
+    }
 
     private fun base(
         channel: String,
