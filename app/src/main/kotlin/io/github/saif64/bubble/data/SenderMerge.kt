@@ -8,7 +8,7 @@ package io.github.saif64.bubble.data
  */
 fun mergeSenderSpellings(conversations: List<Conversation>): List<Conversation> =
     conversations
-        .groupBy { c -> c.addresses.singleOrNull()?.takeIf { a -> a.any(Char::isLetter) }?.let(::senderKey) ?: "#${c.threadId}" }
+        .groupBy(::mergeKey)
         .values
         .map { same ->
             val newest = same.first()
@@ -26,3 +26,9 @@ fun mergeSenderSpellings(conversations: List<Conversation>): List<Conversation> 
 
 /** A sender name with case, spaces and punctuation ignored: "City Amex." → "CITYAMEX". */
 fun senderKey(name: String): String = name.uppercase().filter(Char::isLetterOrDigit)
+
+/** What chats are merged by: the [senderKey] of a single sender with letters, or the thread itself otherwise. */
+private fun mergeKey(c: Conversation): String {
+    val name = c.addresses.singleOrNull()?.takeIf { a -> a.any(Char::isLetter) } ?: return "#${c.threadId}"
+    return senderKey(name)
+}

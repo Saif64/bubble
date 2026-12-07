@@ -93,10 +93,12 @@ class ChatViewModel(
 
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
-    // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val threadMessages = threadIds.flatMapLatest(messages::messages)
+
+    // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadIds.flatMapLatest(messages::messages), simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)

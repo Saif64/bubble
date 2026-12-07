@@ -80,7 +80,7 @@ class ProfileViewModel(
                 muted = p.mutedUntil != null,
                 blocked =
                     address != null &&
-                    (listOf(address) + c.aliases).any { isBlocked(rules.filter { r -> r.type == BlockType.Number }, it, "") },
+                        (listOf(address) + c.aliases).any { isBlocked(rules.filter { r -> r.type == BlockType.Number }, it, "") },
                 bubbleColor = p.bubbleColor?.let(::Color),
                 sound = s,
                 sheet = open,
