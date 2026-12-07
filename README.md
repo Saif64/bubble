@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that looks like iOS Messages in dark mode, is tuned for SMS in Bangladesh, and never sends your messages anywhere.
 
-> **Status:** v1.0 is feature-complete and waiting for testing on a real phone.
+> **Status:** v1.0.0 is out. Group chats, privacy lock and backup are planned for v1.1.
 
 ## Screenshots
 
@@ -46,8 +46,6 @@ Requires Android 13 or newer. No RCS (only Google Messages can use it).
 To change a mockup, edit `design/screens.src.html` and run `python3 design/build_gallery.py`, then `python3 design/capture_screenshots.py` to refresh the README images (needs Google Chrome).
 
 ## Install
-
-> v1.0.0 is not out yet. It is released after testing on a real phone.
 
 Needs Android 13 or newer.
 
