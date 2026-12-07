@@ -109,9 +109,10 @@ class NotifierTest {
     }
 
     @Test fun openChat_isNotAnnounced() {
-        notifier.visibleThread = 7
-        notifier.onReceived(sms("01711000000", "Hi"), 7, saved = true, SmartResult(SmartCategory.People))
-        notifier.visibleThread = null
+        // A merged chat (ADR-008) is on screen: a text in any of its threads stays quiet.
+        notifier.visibleThreads = setOf(7, 9)
+        notifier.onReceived(sms("CITYAMEX", "Hi"), 9, saved = true, SmartResult(SmartCategory.People))
+        notifier.visibleThreads = emptySet()
         assertNull(posted())
     }
 

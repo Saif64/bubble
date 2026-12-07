@@ -90,10 +90,11 @@ fun ChatRoute(
     val newestIncoming = state.rows.lastOrNull { it is ChatRow.Bubble && !it.outgoing }?.key
     LaunchedEffect(newestIncoming) { chat.markRead() }
     // While this chat is on screen its texts aren't announced, and opening it clears its notification.
-    LifecycleResumeEffect(threadId) {
-        graph.notifier.visibleThread = threadId
-        graph.notifier.cancel(threadId)
-        onPauseOrDispose { graph.notifier.visibleThread = null }
+    val threadIds by chat.threadIds.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(threadIds) {
+        graph.notifier.visibleThreads = threadIds.toSet()
+        threadIds.forEach(graph.notifier::cancel)
+        onPauseOrDispose { graph.notifier.visibleThreads = emptySet() }
     }
 
     val label = stringResource(R.string.app_name)

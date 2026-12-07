@@ -9,6 +9,10 @@ data class Conversation(
     val date: Long,
     val unread: Boolean,
     val photoUri: String? = null,
+    /** Every Android thread shown as this chat, newest first (ADR-008); [threadId] is the oldest. */
+    val threadIds: List<Long> = listOf(threadId),
+    /** The sender's other spellings, like "CITYAMEX." beside "CITY_AMEX". */
+    val aliases: List<String> = emptyList(),
 )
 
 enum class MessageStatus { Received, Pending, Sent, Delivered, Failed }

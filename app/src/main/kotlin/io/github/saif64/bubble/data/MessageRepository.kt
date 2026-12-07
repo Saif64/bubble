@@ -50,17 +50,19 @@ class MessageRepository(
     private val io: CoroutineDispatcher,
     private val mms: MmsStore = MmsStore(resolver),
 ) {
-    fun messages(threadId: Long): Flow<List<Message>> =
+    /** The messages of a chat, which can span several Android threads (ADR-008). */
+    fun messages(threadIds: List<Long>): Flow<List<Message>> =
         resolver
             .changes(ConversationRepository.MMS_SMS)
-            .map { load(threadId) }
+            .map { load(threadIds) }
             .flowOn(io)
 
-    fun load(threadId: Long): List<Message> =
-        merge(
-            query("${Sms.THREAD_ID} = ?", arrayOf(threadId.toString())),
-            mms.load("thread_id = ?", arrayOf(threadId.toString())),
-        )
+    fun load(threadId: Long): List<Message> = load(listOf(threadId))
+
+    fun load(threadIds: List<Long>): List<Message> {
+        val ids = threadIds.joinToString(",")
+        return merge(query("${Sms.THREAD_ID} IN ($ids)", emptyArray()), mms.load("thread_id IN ($ids)"))
+    }
 
     private fun merge(
         sms: List<Message>,

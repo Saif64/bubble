@@ -76,7 +76,10 @@ class ConversationRepository(
     @Volatile
     private var latest: List<Conversation> = emptyList()
 
-    fun known(threadId: Long): Conversation? = latest.firstOrNull { it.threadId == threadId }
+    fun known(threadId: Long): Conversation? = latest.firstOrNull { threadId in it.threadIds }
+
+    /** The chat [threadId] is shown in: itself, or the merged chat it belongs to (ADR-008). */
+    fun primary(threadId: Long): Long = known(threadId)?.threadId ?: threadId
 
     fun loadConversations(): List<Conversation> {
         val addresses = canonicalAddresses(resolver)
@@ -105,15 +108,16 @@ class ConversationRepository(
         }
         // Android keeps no preview for a conversation whose newest message is an MMS.
         val texts = mms.latestTexts(result.filter { it.snippet.isEmpty() }.mapTo(HashSet()) { it.threadId })
-        return result
-            .map {
+        val withSnippets =
+            result.map {
                 val snippet = it.snippet.ifEmpty { texts[it.threadId].orEmpty().ifEmpty { MmsService.PHOTO } }
                 it.copy(snippet = snippet.replace('\n', ' '))
-            }.also { latest = it }
+            }
+        return mergeSenderSpellings(withSnippets).also { latest = it }
     }
 
     /** One thread by id, for opening a chat directly (notification, inbox tap). */
-    fun conversation(threadId: Long): Conversation? = loadConversations().firstOrNull { it.threadId == threadId }
+    fun conversation(threadId: Long): Conversation? = loadConversations().firstOrNull { threadId in it.threadIds }
 
     /** Deletes whole threads from Android's message store (only the default SMS app may). */
     suspend fun delete(threadIds: Collection<Long>) =

@@ -60,8 +60,8 @@ class Notifier(
 ) {
     private val manager = NotificationManagerCompat.from(context)
 
-    /** The chat on screen right now: new texts there are read in the chat, not announced. */
-    @Volatile var visibleThread: Long? = null
+    /** The threads of the chat on screen right now: new texts there are read in the chat, not announced. */
+    @Volatile var visibleThreads: Set<Long> = emptySet()
 
     fun createChannels() {
         manager.createNotificationChannelsCompat(
@@ -85,7 +85,7 @@ class Notifier(
         /** The Notifications page's switches and the quick replies. */
         options: AppSettings = AppSettings(),
     ) {
-        if (saved && threadId == visibleThread) return
+        if (saved && threadId in visibleThreads) return
         val contact = contacts.find(sms.address)
         val name = contact.name ?: sms.address
         // "Silent promos" off lets them ring like messages.

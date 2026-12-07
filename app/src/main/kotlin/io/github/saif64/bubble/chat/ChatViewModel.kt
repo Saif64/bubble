@@ -31,11 +31,14 @@ import io.github.saif64.bubble.sms.mms.contactPart
 import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,6 +66,12 @@ class ChatViewModel(
     private val known = conversations.known(threadId)
     private val conversation = MutableStateFlow(known)
 
+    /** Every Android thread this chat shows: one, or several spellings of one sender (ADR-008). */
+    val threadIds: StateFlow<List<Long>> =
+        conversation
+            .map { it?.threadIds ?: listOf(threadId) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, known?.threadIds ?: listOf(threadId))
+
     private val attachment = MutableStateFlow<Attachment?>(null)
     private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
     private val defaultSubId = MutableStateFlow(-1)
@@ -85,8 +94,9 @@ class ChatViewModel(
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val thread =
-        combine(messages.messages(threadId), simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+        combine(threadIds.flatMapLatest(messages::messages), simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
@@ -131,7 +141,7 @@ class ChatViewModel(
 
     /** Called while the chat is on screen: when it opens and whenever a new text arrives in it. */
     fun markRead() {
-        viewModelScope.launch { messages.markRead(threadId) }
+        viewModelScope.launch { threadIds.value.forEach { messages.markRead(it) } }
     }
 
     fun onEvent(event: ChatEvent) {
