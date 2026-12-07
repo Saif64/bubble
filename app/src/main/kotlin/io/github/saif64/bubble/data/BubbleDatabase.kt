@@ -14,6 +14,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -79,6 +80,8 @@ interface MessageFtsDao {
     @Query("SELECT MAX(provider_id) FROM message_fts WHERE kind = :kind")
     suspend fun lastId(kind: String): Long?
 
+    // Large results are read window by window; a transaction keeps a write in between from corrupting them.
+    @Transaction
     @Query("SELECT provider_id FROM message_fts WHERE kind = :kind")
     suspend fun ids(kind: String): List<Long>
 
@@ -152,10 +155,15 @@ interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
     fun reactions(): Flow<List<MessageMeta>>
 
-    /** Every classified SMS, for the smart inbox. */
+    /**
+     * Every classified SMS, for the smart inbox. Tens of thousands of rows don't fit one cursor window, and the
+     * indexer writes while this reads: the transaction keeps every window from the same snapshot.
+     */
+    @Transaction
     @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category IS NOT NULL")
     fun classified(): Flow<List<MessageMeta>>
 
+    @Transaction
     @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category = :category")
     suspend fun inCategory(category: String): List<MessageMeta>
 
