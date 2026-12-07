@@ -123,13 +123,10 @@ fun MediaRoute(
     val media by produceState(Media(), threadId) {
         value =
             withContext(graph.io) {
-                val messages = graph.messages.load(threadId)
+                val chat = graph.conversations.conversation(threadId)
+                val messages = graph.messages.load(chat?.threadIds ?: listOf(threadId))
                 Media(
-                    title =
-                        graph.conversations
-                            .conversation(threadId)
-                            ?.title
-                            .orEmpty(),
+                    title = chat?.title.orEmpty(),
                     photos = messages.asReversed().flatMap { m -> m.attachments.filter { it.isImage }.map { it.uri } },
                     links = linksIn(messages.map { it.body }),
                 )

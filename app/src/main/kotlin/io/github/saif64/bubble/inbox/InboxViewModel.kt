@@ -60,14 +60,16 @@ class InboxViewModel(
             settings.settings,
             selection,
             combine(categories, scheduled, ::Pair),
-        ) { list, pins, s: AppSettings, sel, (cats, waiting) ->
+        ) { list, pins, s: AppSettings, sel, (threadCats, waiting) ->
             val items = list.map { it.toItem() }
+            // A merged chat (ADR-008) takes the category of its newest thread that has one.
+            val cats = list.mapNotNull { c -> c.threadIds.firstNotNullOfOrNull(threadCats::get)?.let { c.threadId to it } }.toMap()
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
             fun shown(id: Long) = if (sel.filter == Filters.ALL) inAll(id) else (cats[id] ?: SmartCategory.People.name) == sel.filter
             InboxUiState(
-                pinned = pins.mapNotNull { id -> items.find { it.threadId == id } },
+                pinned = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct().map { it.toItem() },
                 conversations = items.filter { shown(it.threadId) },
                 loading = false,
                 selecting = sel.on,
@@ -115,15 +117,15 @@ class InboxViewModel(
             }
 
             InboxEvent.Read -> {
-                finish { ids -> ids.forEach { messages.markRead(it) } }
+                finish { ids -> everyThread(ids).forEach { messages.markRead(it) } }
             }
 
             InboxEvent.Pin -> {
-                finish { ids -> setPinned(ids, !pinned.value.containsAll(ids)) }
+                finish { ids -> setPinned(everyThread(ids), !pinnedChats().containsAll(ids)) }
             }
 
             InboxEvent.Mute -> {
-                finish { ids -> setMuted(ids, !muted.value.containsAll(ids)) }
+                finish { ids -> setMuted(everyThread(ids), !muted.value.containsAll(everyThread(ids))) }
             }
 
             InboxEvent.Delete -> {
@@ -156,7 +158,8 @@ class InboxViewModel(
 
             InboxEvent.MoveToPeople -> {
                 finish { ids ->
-                    smart.moveToPeople(conversations.loadConversations().filter { it.threadId in ids }.flatMap { it.addresses })
+                    val chats = conversations.loadConversations().filter { it.threadId in ids }
+                    smart.moveToPeople(chats.flatMap { it.addresses + it.aliases })
                 }
             }
 
@@ -219,15 +222,15 @@ class InboxViewModel(
         viewModelScope.launch {
             when (action) {
                 SwipeAction.Pin -> {
-                    setPinned(ids, threadId !in pinned.value)
+                    setPinned(everyThread(ids), threadId !in pinnedChats())
                 }
 
                 SwipeAction.Read -> {
-                    messages.markRead(threadId)
+                    everyThread(ids).forEach { messages.markRead(it) }
                 }
 
                 SwipeAction.Mute -> {
-                    setMuted(ids, threadId !in muted.value)
+                    setMuted(everyThread(ids), !muted.value.containsAll(everyThread(ids)))
                 }
 
                 SwipeAction.Delete -> {
@@ -249,8 +252,15 @@ class InboxViewModel(
     private fun confirmDelete() {
         val ids = selection.value.deleting
         selection.value = Selection()
-        viewModelScope.launch { conversations.delete(ids) }
+        viewModelScope.launch { conversations.delete(everyThread(ids)) }
     }
+
+    /** The chats shown pinned, by their [Conversation.threadId]. */
+    private fun pinnedChats() = state.value.pinned.mapTo(HashSet()) { it.threadId }
+
+    /** Every Android thread behind these chats: a merged chat (ADR-008) acts on all of its spellings. */
+    private fun everyThread(ids: Collection<Long>): Set<Long> =
+        ids.flatMapTo(HashSet()) { conversations.known(it)?.threadIds ?: listOf(it) }
 
     private suspend fun setPinned(
         ids: Set<Long>,

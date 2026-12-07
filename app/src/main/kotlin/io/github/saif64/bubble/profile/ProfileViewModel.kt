@@ -78,7 +78,9 @@ class ProfileViewModel(
                 address = address,
                 pinned = p.pinnedAt != null,
                 muted = p.mutedUntil != null,
-                blocked = address != null && isBlocked(rules.filter { it.type == BlockType.Number }, address, ""),
+                blocked =
+                    address != null &&
+                    (listOf(address) + c.aliases).any { isBlocked(rules.filter { r -> r.type == BlockType.Number }, it, "") },
                 bubbleColor = p.bubbleColor?.let(::Color),
                 sound = s,
                 sheet = open,
@@ -89,15 +91,28 @@ class ProfileViewModel(
             ProfileUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri),
         )
 
-    fun toggleMute() = launch { prefs.setMuted(threadId, !state.value.muted) }
+    fun toggleMute() =
+        launch {
+            val on = !state.value.muted
+            threads().forEach { prefs.setMuted(it, on) }
+        }
 
-    fun togglePin() = launch { prefs.setPinned(threadId, !state.value.pinned) }
+    fun togglePin() =
+        launch {
+            val on = !state.value.pinned
+            threads().forEach { prefs.setPinned(it, on) }
+        }
+
+    /** Every Android thread of this chat, and every spelling of its sender (ADR-008). */
+    private fun threads() = conversation.value?.threadIds ?: listOf(threadId)
+
+    private fun senderNames() = listOfNotNull(address) + conversation.value?.aliases.orEmpty()
 
     /** Opens the Block sheet with the number filled in, or unblocks straight away when already blocked. */
     fun block() {
         val address = address ?: return
         if (state.value.blocked) {
-            launch { blocks.unblockNumber(address) }
+            launch { senderNames().forEach { blocks.unblockNumber(it) } }
         } else {
             blockValue.setTextAndPlaceCursorAtEnd(address)
             sheet.value = ProfileSheet.Block
@@ -109,7 +124,11 @@ class ProfileViewModel(
         value: String,
     ) {
         sheet.value = null
-        launch { blocks.block(type, value) }
+        launch {
+            blocks.block(type, value)
+            // Blocking the sender blocks every spelling of it.
+            if (type == BlockType.Number && value == address) conversation.value?.aliases?.forEach { blocks.block(type, it) }
+        }
     }
 
     fun askDelete() {
@@ -119,7 +138,7 @@ class ProfileViewModel(
     fun confirmDelete(onDeleted: () -> Unit) {
         sheet.value = null
         viewModelScope.launch {
-            conversations.delete(listOf(threadId))
+            conversations.delete(threads())
             onDeleted()
         }
     }
