@@ -29,11 +29,41 @@ fun ContentResolver.changes(uri: Uri): Flow<Unit> =
         awaitClose { unregisterContentObserver(observer) }
     }.conflate()
 
+/** Each conversation's first number or sender name, by thread id. */
+fun threadAddresses(resolver: ContentResolver): Map<Long, String> {
+    val canonical = canonicalAddresses(resolver)
+    val result = HashMap<Long, String>()
+    resolver.query(CONVERSATIONS, arrayOf("_id", "recipient_ids"), null, null, null)?.use { c ->
+        while (c.moveToNext()) {
+            val first =
+                c
+                    .getString(1)
+                    .orEmpty()
+                    .substringBefore(' ')
+                    .toLongOrNull()
+            canonical[first]?.let { result[c.getLong(0)] = it }
+        }
+    }
+    return result
+}
+
+private fun canonicalAddresses(resolver: ContentResolver): Map<Long, String> {
+    val map = HashMap<Long, String>()
+    resolver.query(CANONICAL_ADDRESSES, arrayOf("_id", "address"), null, null, null)?.use { c ->
+        while (c.moveToNext()) map[c.getLong(0)] = c.getString(1).orEmpty()
+    }
+    return map
+}
+
+private val CONVERSATIONS: Uri = "content://mms-sms/conversations?simple=true".toUri()
+private val CANONICAL_ADDRESSES: Uri = "content://mms-sms/canonical-addresses".toUri()
+
 /** Reads threads straight from Android's message store (ADR-002). */
 class ConversationRepository(
     private val resolver: ContentResolver,
     private val contacts: ContactLookup,
     private val io: CoroutineDispatcher,
+    private val mms: MmsStore = MmsStore(resolver),
 ) {
     fun conversations(): Flow<List<Conversation>> =
         resolver
@@ -42,7 +72,7 @@ class ConversationRepository(
             .flowOn(io)
 
     fun loadConversations(): List<Conversation> {
-        val addresses = canonicalAddresses()
+        val addresses = canonicalAddresses(resolver)
         val result = mutableListOf<Conversation>()
         resolver.query(CONVERSATIONS, PROJECTION, null, null, "date DESC")?.use { c ->
             while (c.moveToNext()) {
@@ -59,14 +89,19 @@ class ConversationRepository(
                         threadId = c.getLong(0),
                         addresses = recipients,
                         title = titleFor(recipients),
-                        snippet = c.getString(3).orEmpty().ifEmpty { MmsService.PHOTO },
+                        snippet = c.getString(3).orEmpty(),
                         date = c.getLong(1),
                         unread = c.getInt(4) == 0,
                         photoUri = if (recipients.size == 1) first.photoUri else null,
                     )
             }
         }
-        return result
+        // Android keeps no preview for a conversation whose newest message is an MMS.
+        val texts = mms.latestTexts(result.filter { it.snippet.isEmpty() }.mapTo(HashSet()) { it.threadId })
+        return result.map {
+            val snippet = it.snippet.ifEmpty { texts[it.threadId].orEmpty().ifEmpty { MmsService.PHOTO } }
+            it.copy(snippet = snippet.replace('\n', ' '))
+        }
     }
 
     /** One thread by id, for opening a chat directly (notification, inbox tap). */
@@ -80,18 +115,8 @@ class ConversationRepository(
 
     fun titleFor(recipients: List<String>): String = recipients.joinToString(", ") { contacts.find(it).name ?: it }
 
-    private fun canonicalAddresses(): Map<Long, String> {
-        val map = HashMap<Long, String>()
-        resolver.query(CANONICAL_ADDRESSES, arrayOf("_id", "address"), null, null, null)?.use { c ->
-            while (c.moveToNext()) map[c.getLong(0)] = c.getString(1).orEmpty()
-        }
-        return map
-    }
-
     companion object {
         val MMS_SMS: Uri = "content://mms-sms/".toUri()
-        private val CONVERSATIONS: Uri = "content://mms-sms/conversations?simple=true".toUri()
-        private val CANONICAL_ADDRESSES: Uri = "content://mms-sms/canonical-addresses".toUri()
         private val THREADS: Uri = "content://mms-sms/conversations".toUri()
         private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
     }

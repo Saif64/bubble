@@ -25,41 +25,59 @@ class MmsStore(
         val location: String? = null,
     )
 
+    /**
+     * Messages matching [selection], oldest first. Some phones (ColorOS) keep thousands of ordinary texts here, so
+     * this reads everything in a fixed number of queries, never one per message.
+     */
     fun load(
         selection: String,
         args: Array<String> = emptyArray(),
     ): List<Message> {
-        val result = mutableListOf<Message>()
+        val rows = mutableListOf<LongArray>()
         resolver
-            .query(
-                Mms.CONTENT_URI,
-                PROJECTION,
-                "($selection) AND ${Mms.MESSAGE_TYPE} IN ($SEND,$NOTIFICATION,$RETRIEVED)",
-                args,
-                "date ASC",
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getLong(0)
-                    val box = c.getInt(3)
-                    val parts = parts(id)
-                    result +=
-                        Message(
-                            id = -id,
-                            threadId = c.getLong(1),
-                            address = address(id, if (box == Mms.MESSAGE_BOX_INBOX) FROM else TO),
-                            body = parts.mapNotNull { it.second }.joinToString("\n"),
-                            // The MMS tables keep seconds.
-                            date = c.getLong(2) * 1000,
-                            dateSent = 0,
-                            outgoing = box != Mms.MESSAGE_BOX_INBOX,
-                            status = statusOfBox(box),
-                            subId = c.getInt(4),
-                            attachments = parts.mapNotNull { it.first },
-                            downloadable = c.getInt(5) == NOTIFICATION,
-                        )
-                }
-            }
+            .query(Mms.CONTENT_URI, PROJECTION, "($selection) AND $REAL_MESSAGES", args, "date ASC")
+            ?.use { c -> while (c.moveToNext()) rows += LongArray(PROJECTION.size) { c.getLong(it) } }
+        if (rows.isEmpty()) return emptyList()
+        val parts = partsOf(rows.map { it[0] })
+        val addresses = threadAddresses(resolver)
+        return rows.map { (id, thread, date, box, subId, type) ->
+            val content = parts[id].orEmpty()
+            Message(
+                id = -id,
+                threadId = thread,
+                // The other person of the conversation; the per-message address table is one query each.
+                address = addresses[thread].orEmpty(),
+                body = content.mapNotNull { it.second }.joinToString("\n"),
+                // The MMS tables keep seconds.
+                date = date * 1000,
+                dateSent = 0,
+                outgoing = box.toInt() != Mms.MESSAGE_BOX_INBOX,
+                status = statusOfBox(box.toInt()),
+                subId = subId.toInt(),
+                attachments = content.mapNotNull { it.first },
+                downloadable = type.toInt() == NOTIFICATION,
+            )
+        }
+    }
+
+    /** Id, conversation and time of each message matching [selection], without reading any content. */
+    fun heads(selection: String = "1"): List<Triple<Long, Long, Long>> {
+        val result = mutableListOf<Triple<Long, Long, Long>>()
+        resolver
+            .query(Mms.CONTENT_URI, arrayOf(Mms._ID, Mms.THREAD_ID, Mms.DATE), "($selection) AND $REAL_MESSAGES", null, null)
+            ?.use { c -> while (c.moveToNext()) result += Triple(-c.getLong(0), c.getLong(1), c.getLong(2) * 1000) }
         return result
+    }
+
+    /** The newest MMS text of each of [threads], for the inbox preview: Android keeps none for these. */
+    fun latestTexts(threads: Set<Long>): Map<Long, String> {
+        if (threads.isEmpty()) return emptyMap()
+        val newest =
+            heads("${Mms.THREAD_ID} IN (${threads.joinToString(",")})")
+                .groupBy { it.second }
+                .mapValues { (_, list) -> -list.maxBy { it.third }.first }
+        val parts = partsOf(newest.values)
+        return newest.mapValues { (_, id) -> parts[id].orEmpty().mapNotNull { it.second }.joinToString(" ") }
     }
 
     fun find(id: Long): Message? = load("${Mms._ID} = ?", arrayOf((-id).toString())).firstOrNull()
@@ -127,25 +145,27 @@ class MmsStore(
 
     private fun uri(id: Long): Uri = ContentUris.withAppendedId(Mms.CONTENT_URI, -id)
 
-    /** Each part as an attachment or a piece of text; the layout part (SMIL) is neither. */
-    private fun parts(providerId: Long): List<Pair<Attachment?, String?>> {
-        val result = mutableListOf<Pair<Attachment?, String?>>()
+    /** Each message's parts as attachments or pieces of text; the layout part (SMIL) is neither. */
+    private fun partsOf(ids: Collection<Long>): Map<Long, List<Pair<Attachment?, String?>>> {
+        val result = HashMap<Long, MutableList<Pair<Attachment?, String?>>>()
         resolver
             .query(
                 Mms.Part.CONTENT_URI,
-                arrayOf(Mms.Part._ID, Mms.Part.CONTENT_TYPE, Mms.Part.TEXT),
-                "${Mms.Part.MSG_ID} = ?",
-                arrayOf(providerId.toString()),
+                arrayOf(Mms.Part.MSG_ID, Mms.Part._ID, Mms.Part.CONTENT_TYPE, Mms.Part.TEXT),
+                "${Mms.Part.MSG_ID} IN (${ids.joinToString(",")})",
+                null,
                 Mms.Part.SEQ,
             )?.use { c ->
                 while (c.moveToNext()) {
-                    val type = c.getString(1).orEmpty()
-                    val partUri = ContentUris.withAppendedId(Mms.Part.CONTENT_URI, c.getLong(0))
-                    when {
-                        type.equals("application/smil", ignoreCase = true) -> Unit
-                        type.equals("text/plain", ignoreCase = true) -> result += null to c.getString(2)
-                        else -> result += Attachment(partUri.toString(), type) to null
-                    }
+                    val type = c.getString(2).orEmpty()
+                    val partUri = ContentUris.withAppendedId(Mms.Part.CONTENT_URI, c.getLong(1))
+                    val content =
+                        when {
+                            type.equals("application/smil", ignoreCase = true) -> null
+                            type.equals("text/plain", ignoreCase = true) -> null to c.getString(3)
+                            else -> Attachment(partUri.toString(), type) to null
+                        }
+                    if (content != null) result.getOrPut(c.getLong(0), ::mutableListOf) += content
                 }
             }
         return result
@@ -198,15 +218,11 @@ class MmsStore(
         return result
     }
 
-    private fun address(
-        providerId: Long,
-        type: Int,
-    ) = addresses(providerId, type).firstOrNull().orEmpty()
-
     companion object {
         const val SEND = 128
         const val NOTIFICATION = 130
         const val RETRIEVED = 132
+        private const val REAL_MESSAGES = "m_type IN ($SEND,$NOTIFICATION,$RETRIEVED)"
 
         // PduHeaders.FROM and TO, the provider's address types.
         private const val FROM = 137
@@ -214,6 +230,8 @@ class MmsStore(
         private const val UTF_8 = 106
         private val PROJECTION =
             arrayOf(Mms._ID, Mms.THREAD_ID, Mms.DATE, Mms.MESSAGE_BOX, Mms.SUBSCRIPTION_ID, Mms.MESSAGE_TYPE)
+
+        private operator fun LongArray.component6() = this[5]
 
         fun statusOfBox(box: Int) =
             when (box) {

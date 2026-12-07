@@ -25,14 +25,16 @@ class SearchIndex(
             fts.delete(SMS, it)
             meta.delete(it)
         }
-        val last = fts.lastId(SMS) ?: 0
-        messages.since(last).chunked(CHUNK).forEach { batch ->
+        // SMS and MMS number their rows separately; MMS ids are stored negative.
+        val last = indexed.maxOfOrNull { it }?.coerceAtLeast(0) ?: 0
+        val lastMms = -(indexed.minOfOrNull { it }?.coerceAtMost(0) ?: 0)
+        messages.since(last, lastMms).chunked(CHUNK).forEach { batch ->
             meta.upsertAll(classify(batch))
             fts.insert(batch.map { MessageFts(SMS, it.id, it.address, normalizeDigits(it.body)) })
         }
     }
 
-    /** Ids of SMS matching every word of [query], newest first. Each word matches as a prefix ("টিকেট" finds "টিকেটের"). */
+    /** Ids of messages matching every word of [query], newest first. Each word matches as a prefix ("টিকেট" finds "টিকেটের"). */
     suspend fun search(query: String): List<Long> {
         val match = matchOf(query) ?: return emptyList()
         return fts.search(match)

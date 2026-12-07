@@ -73,7 +73,7 @@ data class MessageFts(
 
 @Dao
 interface MessageFtsDao {
-    @Query("SELECT provider_id FROM message_fts WHERE message_fts MATCH :match AND kind = 'sms' ORDER BY provider_id DESC LIMIT 200")
+    @Query("SELECT provider_id FROM message_fts WHERE message_fts MATCH :match AND kind = 'sms' ORDER BY ABS(provider_id) DESC LIMIT 400")
     suspend fun search(match: String): List<Long>
 
     @Query("SELECT MAX(provider_id) FROM message_fts WHERE kind = :kind")

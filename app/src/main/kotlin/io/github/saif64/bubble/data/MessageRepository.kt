@@ -42,8 +42,8 @@ fun statusOf(
     }
 
 /**
- * Messages read from and written to Android's message store (ADR-002): SMS, with MMS merged into threads.
- * The smart inbox and search index below work on SMS only.
+ * Messages read from and written to Android's message store (ADR-002): SMS and MMS together. MMS ids are
+ * negative throughout, in the search index and smart inbox too.
  */
 class MessageRepository(
     private val resolver: ContentResolver,
@@ -74,44 +74,53 @@ class MessageRepository(
             mms.load("thread_id = ? AND msg_box = 1 AND read = 0", arrayOf(threadId.toString())),
         )
 
-    /** Threads the user has sent something in (the smart inbox's "Unknown" rule), in one query. */
+    /** Threads the user has sent something in (the smart inbox's "Unknown" rule). */
     fun threadsWithOutgoing(): Set<Long> {
         val ids = HashSet<Long>()
         resolver.query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), "${Sms.TYPE} != ${Sms.MESSAGE_TYPE_INBOX}", null, null)?.use { c ->
             while (c.moveToNext()) ids += c.getLong(0)
         }
+        mms.heads("msg_box != 1").forEach { ids += it.second }
         return ids
     }
 
-    /** Received SMS ids with their thread, newest first: how the smart inbox files whole chats. */
+    /** Received message ids with their thread, newest first: how the smart inbox files whole chats. */
     fun incomingThreads(): List<Pair<Long, Long>> {
-        val rows = mutableListOf<Pair<Long, Long>>()
+        val rows = mutableListOf<Triple<Long, Long, Long>>()
         resolver
             .query(
                 Sms.CONTENT_URI,
-                arrayOf(Sms._ID, Sms.THREAD_ID),
+                arrayOf(Sms._ID, Sms.THREAD_ID, Sms.DATE),
                 "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX}",
                 null,
-                "${Sms._ID} DESC",
+                null,
             )?.use { c ->
-                while (c.moveToNext()) rows += c.getLong(0) to c.getLong(1)
+                while (c.moveToNext()) rows += Triple(c.getLong(0), c.getLong(1), c.getLong(2))
             }
-        return rows
+        rows += mms.heads("msg_box = 1")
+        return rows.sortedByDescending { it.third }.map { it.first to it.second }
     }
 
-    /** Every SMS id, for the search index's clean-up. */
+    /** Every message id, for the search index's clean-up. */
     fun allIds(): Set<Long> {
         val ids = HashSet<Long>()
         resolver.query(Sms.CONTENT_URI, arrayOf(Sms._ID), null, null, null)?.use { c -> while (c.moveToNext()) ids += c.getLong(0) }
+        mms.heads().forEach { ids += it.first }
         return ids
     }
 
-    /** SMS newer than [id], oldest first, for the search index. */
-    fun since(id: Long): List<Message> = query("${Sms._ID} > ?", arrayOf(id.toString()))
+    /** SMS newer than [id] and MMS newer than [mmsId] (a provider id), for the search index. */
+    fun since(
+        id: Long,
+        mmsId: Long = 0,
+    ): List<Message> = query("${Sms._ID} > ?", arrayOf(id.toString())) + mms.load("_id > ?", arrayOf(mmsId.toString()))
 
-    /** Messages by id, for search results. */
-    fun byIds(ids: Collection<Long>): List<Message> =
-        if (ids.isEmpty()) emptyList() else query("${Sms._ID} IN (${ids.joinToString(",")})", emptyArray())
+    /** Messages by id, for search results and the smart lists. */
+    fun byIds(ids: Collection<Long>): List<Message> {
+        val (sms, other) = ids.partition { it > 0 }
+        val found = if (sms.isEmpty()) emptyList() else query("${Sms._ID} IN (${sms.joinToString(",")})", emptyArray())
+        return if (other.isEmpty()) found else merge(found, mms.load("_id IN (${other.joinToString(",") { (-it).toString() }})"))
+    }
 
     /** Deletes one message from Android's message store. Negative ids are MMS. */
     suspend fun delete(id: Long) =

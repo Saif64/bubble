@@ -66,7 +66,8 @@ class SmartRepository(
         now: Long,
     ): List<Long> {
         if (windowMs <= 0) return emptyList()
-        val ids = dao.inCategory(category.name).map { it.providerId }
+        // MMS (negative ids) are never deleted automatically: on some phones that is years of imported history.
+        val ids = dao.inCategory(category.name).map { it.providerId }.filter { it > 0 }
         return messages.byIds(ids).filter { now - it.date > windowMs }.map { it.id }
     }
 
