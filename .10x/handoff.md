@@ -53,6 +53,10 @@ Device checks happen in final QA; no phone is connected now.
 
 **Owner decision (2026-12-07): privacy (slice 10: app lock, Privacy & blocking page) and backup UI (13b) are v1.1, not v1.0.**
 
+**Owner decision (2026-12-07): group chats are v1.1.**
+
+**All v1.0 slices are on `main` (2026-12-07). Next: device QA, then the version bump and tag.**
+
 **Unfinished (done 2026-12-07):** slice 9 scheduling is on the local branch `wip/slice-9-scheduling` in this worktree (commit `e3eff2d`, not pushed, doesn't compile). It has `scheduled_message` (`bubble.db` v5), `Scheduler` (exact alarms, boot re-arm, repeat maths with tests), `ScheduleReceiver`, manifest permissions, labels with tests, the Send later sheet, long-press send in the composer and scheduled bubbles in `ChatViewModel`. Still missing: `ChatRoute` (the sheet overlay, date/time pickers, new `ChatViewModel` parameters), the Scheduled list (screen 14) and its filter-menu entry, scheduling from New message.
 
 **Left, in order:**

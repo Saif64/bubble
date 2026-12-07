@@ -2,11 +2,11 @@
 
 An open-source SMS app for Android that looks like iOS Messages in dark mode, is tuned for SMS in Bangladesh, and never sends your messages anywhere.
 
-> **Status:** design approved, app code not started. The app is built in small vertical slices; see the [build order](.10x/specs/2026-12-06-bubble-sms-app-design.md#15-build-order-vertical-slices-each-one-pr-of-10-files-or-fewer).
+> **Status:** v1.0 is feature-complete and waiting for testing on a real phone.
 
 ## Screenshots
 
-These are the approved designs. The app is built to match them, and screenshot tests will enforce that pixel for pixel.
+These are the approved designs the app is built to match.
 
 <table>
   <tr>
@@ -25,14 +25,16 @@ These are the approved designs. The app is built to match them, and screenshot t
 
 All 34 screens and states are in [`design/screens.html`](design/screens.html).
 
-## What it will do
+## What it does
 
 - **Looks like iOS Messages:** pinned contacts as big circles, bubbles with tails, floating rounded buttons, black theme with green bubbles.
 - **Smart inbox:** codes (OTPs) with one-tap copy, bKash, Nagad and bank alerts as a money list, promos kept out of the way.
-- **Power tools:** scheduled and repeating texts, fast search (Bangla too), number and word blocking, quick replies, dual-SIM sending.
-- **Privacy:** no internet permission at all, fingerprint lock, hidden lock-screen previews, encrypted backups to a file you control.
-- **Yours to tweak:** theme, bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
+- **Power tools:** scheduled and repeating texts, fast search (Bangla too), number blocking, quick replies, photos by MMS, dual-SIM sending.
+- **Private:** no internet permission at all, and hidden previews on the lock screen.
+- **Yours to tweak:** light, dark or black theme, bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
 - **Bangla SMS done right:** shows, counts, searches and reads codes and amounts correctly.
+
+**Planned for v1.1:** group chats, fingerprint lock and a privacy page, word blocking, encrypted backup and restore.
 
 Requires Android 13 or newer. No RCS (only Google Messages can use it).
 
