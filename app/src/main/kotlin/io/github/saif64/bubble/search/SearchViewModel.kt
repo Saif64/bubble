@@ -95,10 +95,21 @@ fun snippet(
     val word = query.split(Regex("""\s+""")).first()
     val at = normalizeDigits(flat).indexOf(normalizeDigits(word), ignoreCase = true)
     if (at < 0) return flat to null
-    val cut = if (at > LEAD) at - LEAD + 1 else 0
+    var cut = if (at > LEAD) at - LEAD + 1 else 0
+    // Splitting a Bangla letter from its vowel sign breaks the shaping: never cut before a mark, and
+    // highlight whole words.
+    while (cut in 1 until at && flat[cut].isMark()) cut++
     val text = if (cut > 0) "…" + flat.substring(cut) else flat
-    val start = at - cut + if (cut > 0) 1 else 0
-    return text to (start until start + word.length)
+    var start = at - cut + if (cut > 0) 1 else 0
+    var end = start + word.length
+    while (start > 0 && text[start - 1].continuesWord()) start--
+    while (end < text.length && text[end].continuesWord()) end++
+    return text to (start until end)
 }
+
+private fun Char.isMark() = category == CharCategory.NON_SPACING_MARK || category == CharCategory.COMBINING_SPACING_MARK
+
+// U+200C and U+200D (zero-width non-joiner and joiner) sit inside Bangla words.
+private fun Char.continuesWord() = isLetterOrDigit() || isMark() || this == '\u200C' || this == '\u200D'
 
 private const val LEAD = 24

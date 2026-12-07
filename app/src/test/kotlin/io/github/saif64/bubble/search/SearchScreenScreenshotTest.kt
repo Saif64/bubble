@@ -45,9 +45,10 @@ class SearchScreenScreenshotTest {
     @Config(qualifiers = PHONE)
     fun search_412x915_bangla() =
         compose.snap {
+            val (text, match) = snippet("আপনার টিকেটের PNR 8XK2 নিশ্চিত হয়েছে", "টিকেট")
             SearchScreen(
                 SearchUiState(
-                    messages = listOf(SearchHit(1, "m1", "Shohoz", "Mon", "আপনার টিকেটের PNR 8XK2 নিশ্চিত হয়েছে", 6..10)),
+                    messages = listOf(SearchHit(1, "m1", "Shohoz", "Mon", text, match)),
                     searched = "টিকেট",
                 ),
                 TextFieldState("টিকেট"),
