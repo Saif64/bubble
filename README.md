@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that looks like iOS Messages in dark mode, is tuned for SMS in Bangladesh, and never sends your messages anywhere.
 
-> **Status:** v1.0.0 is out. Group chats, privacy lock and backup are planned for v1.1.
+> **Status:** v1.0.1 is out. Group chats, privacy lock and backup are planned for v1.1.
 
 ## Screenshots
 
