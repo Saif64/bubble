@@ -229,3 +229,11 @@
 
 **Move to People (2026-12-06, follow-up):** `category_override(address, category)` in `bubble.db` v4 (`AutoMigration(3, 4)`). The owner chose the select-mode bar: while the inbox is filtered to a smart category, select mode's floating bar adds "People". It saves the override for each chosen chat's senders and refiles their past texts at once; the indexer applies overrides before block rules and the classifier (spec §10 order).
 
+
+## Inbox slowness fix (2026-12-07)
+Measured on an API 37 emulator with 11k SMS + 11k MMS in 460 chats and 300 contacts (the owner's phone wasn't connected):
+- **Root cause 1:** `MainActivity` and `ProfileViewModel` cleared the whole contact cache on every resume, so the next inbox load ran one `PhoneLookup` per chat: 824 ms of an 880 ms load (warm cache: 0–3 ms). Now `ContactLookup` watches the contacts provider and drops the cache only when contacts change; `version` makes the inbox reload then. The profile forgets just its own number.
+- **Root cause 2:** after the inbox was off screen for >5 s, its state restarted and every tap (filter menu, selection) waited behind the full reload: filter menu 0.8–1.2 s. The conversation list and categories now keep their last value across restarts (`keepLast`), so the filter opens in ~50 ms and the reload runs behind it.
+- Not changed: every provider write still reloads the inbox (conflated, ~30–70 ms warm on the emulator). Re-measure on the phone before touching it.
+- **Root cause 3 (crash):** `MessageMetaDao.classified()` crashed with "Couldn't read row 4519 … from CursorWindow" on the emulator (17,475 classified rows, more than one 2 MB cursor window, read while the indexer writes). `@Transaction` on the large reads (`classified`, `inCategory`, `MessageFtsDao.ids`), as Room documents for this case. Couldn't reproduce on demand under a stress of 36 incoming texts, before or after; no crash in 9 launches after.
+- **Cleanup prompt removed (owner):** nothing is deleted automatically unless a window is chosen in Smart inbox settings. Windows default to Never; `deletionWindow()` carries over a v1.0.0 window only if the user had agreed to it (new keys `code_window_hours`, `promo_window_days`).

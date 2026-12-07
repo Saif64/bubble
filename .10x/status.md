@@ -3,7 +3,8 @@
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
 **Updated:** 2026-12-07
 
-**v1.1 motion slice** (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007): design approved, implementation in progress.
+**v1.0.1 (2026-12-07):** inbox speed (contact cache, taps no longer wait for reloads), a smart-inbox read crash, no automatic deletion without a chosen window, and the motion slice (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007: one spring, header on frame one, name flight, predictive back, rising texts). QA: `reviews/2026-12-07-qa-report.md`.
+**Open:** chats show far fewer texts than Google Messages: not diagnosed, needs the phone. Device QA of v1.0.1 on the phone.
 
 | Phase | State |
 |---|---|
