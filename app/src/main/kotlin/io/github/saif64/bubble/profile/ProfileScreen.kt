@@ -114,6 +114,7 @@ fun ProfileScreen(
     onEvent: (ProfileEvent) -> Unit,
     modifier: Modifier = Modifier,
     avatarModifier: Modifier = Modifier,
+    nameModifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
         Column(
@@ -138,7 +139,7 @@ fun ProfileScreen(
                     )
                 }
             }
-            Header(state, avatarModifier)
+            Header(state, avatarModifier, nameModifier)
             Actions(state, onEvent)
             SectionHeader(stringResource(R.string.profile_just_for, state.title), top = 2.dp)
             Group {
@@ -210,6 +211,7 @@ fun ProfileScreen(
 private fun Header(
     state: ProfileUiState,
     avatarModifier: Modifier,
+    nameModifier: Modifier,
 ) {
     // 12dp under the header in the mockup, less the action buttons' 5dp touch margin.
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -220,7 +222,7 @@ private fun Header(
             style = NameText,
             color = BubbleColors.TextPrimary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = nameModifier.padding(horizontal = 16.dp),
         )
         Text(
             state.detail,

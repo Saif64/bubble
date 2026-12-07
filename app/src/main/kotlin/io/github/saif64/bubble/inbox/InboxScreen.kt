@@ -66,6 +66,8 @@ import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroContainer
+import io.github.saif64.bubble.design.heroText
+import io.github.saif64.bubble.design.nameHeroKey
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
@@ -361,6 +363,7 @@ private fun PinnedGrid(
                             color = BubbleColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.heroText(nameHeroKey(item.threadId)),
                         )
                     }
                 }
@@ -416,14 +419,17 @@ private fun ConversationRow(
                         )
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text(
-                        item.title,
-                        style = BubbleType.RowName,
-                        color = BubbleColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).alignByBaseline(),
-                    )
+                    // The name hugs its glyphs, so it flies at its own size rather than the row's width.
+                    Box(Modifier.weight(1f).alignByBaseline()) {
+                        Text(
+                            item.title,
+                            style = BubbleType.RowName,
+                            color = BubbleColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (pinnedAbove) Modifier else Modifier.heroText(nameHeroKey(item.threadId)),
+                        )
+                    }
                     Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
                 }
                 // One line, as the approved mockup (`white-space: nowrap`).

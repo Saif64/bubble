@@ -34,6 +34,8 @@ import io.github.saif64.bubble.design.LocalOwnBubble
 import io.github.saif64.bubble.design.PhotoViewer
 import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.hero
+import io.github.saif64.bubble.design.heroText
+import io.github.saif64.bubble.design.nameHeroKey
 import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
@@ -101,7 +103,8 @@ fun ChatRoute(
     CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
         Box(Modifier.fillMaxSize()) {
             val avatar = Modifier.hero(avatarHeroKey(threadId))
-            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, onEvent = { event ->
+            val name = Modifier.heroText(nameHeroKey(threadId))
+            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, nameModifier = name, onEvent = { event ->
                 when (event) {
                     ChatEvent.Attach -> {
                         attach.open()

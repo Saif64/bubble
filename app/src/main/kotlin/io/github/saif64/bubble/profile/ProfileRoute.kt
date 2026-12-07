@@ -29,6 +29,8 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.ColorSheet
 import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.hero
+import io.github.saif64.bubble.design.heroText
+import io.github.saif64.bubble.design.nameHeroKey
 import kotlinx.coroutines.launch
 
 /** Connects [ProfileScreen] to its ViewModel and to Android's contact editor, picker and conversation settings. */
@@ -63,7 +65,9 @@ fun ProfileRoute(
         picking = false
     }
     Box(Modifier.fillMaxSize()) {
-        ProfileScreen(state, vm.blockValue, avatarModifier = Modifier.hero(avatarHeroKey(threadId)), onEvent = { event ->
+        val avatar = Modifier.hero(avatarHeroKey(threadId))
+        val name = Modifier.heroText(nameHeroKey(threadId))
+        ProfileScreen(state, vm.blockValue, avatarModifier = avatar, nameModifier = name, onEvent = { event ->
             when (event) {
                 ProfileEvent.Back -> {
                     onBack()

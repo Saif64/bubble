@@ -204,6 +204,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     wallpaper: ChatWallpaper = ChatWallpaper(),
     avatarModifier: Modifier = Modifier,
+    nameModifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     // Over a wallpaper the header and composer fade into a soft shade instead of the background colour.
@@ -247,6 +248,7 @@ fun ChatScreen(
             onEvent,
             fade,
             avatarModifier,
+            nameModifier,
             Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
         )
         Composer(
@@ -524,6 +526,7 @@ private fun Header(
     onEvent: (ChatEvent) -> Unit,
     fade: Color,
     avatarModifier: Modifier,
+    nameModifier: Modifier,
     modifier: Modifier,
 ) {
     Row(
@@ -558,7 +561,7 @@ private fun Header(
                 color = BubbleColors.TextBright,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.floatingSurface(RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+                modifier = nameModifier.floatingSurface(RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
             )
         }
         if (state.callNumber != null) {
