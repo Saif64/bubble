@@ -44,6 +44,13 @@ Owns: `MainActivity.kt` (navigation), `BubbleApp.kt` (`AppGraph`), `AndroidManif
 
 **Owner feedback (2026-12-07), read this first:** "the UI still doesn't look exactly like the mockup. The spacing, font size, scaling make it look like Android, not iOS." The fidelity work so far matched the mockup's CSS 1px = 1dp, checked at 300×640. But the mockup phone is 300px wide, while real phones are 360–412dp, so on the owner's phone everything is proportionally smaller and sparser than in the mockup. Likely fix to propose: scale the design by screen width (e.g. width / 300, or to iPhone's 390pt), not 1:1. **Ask the owner before changing it**, then re-check every screen on the device, not only in goldens.
 
+**Owner decision (2026-12-07): iPhone sizing.** Every size is mockup px × **1.3**, as if every phone were a 390pt iPhone (title 32→~42, row names 15→~20, 38dp buttons → ~49dp). Implement it once, in `BubbleTheme`: provide `LocalDensity` as `Density(density = system.density * 1.3f, fontScale = system.fontScale)` so the user's text-size setting still applies, instead of editing screens. Then:
+- Check that window insets, touch targets and sheets still behave.
+- Re-record every golden and compare with the mockup rendered at CSS `zoom: 1.3` (a 390px-wide phone) on a `w390dp-h844dp` Robolectric config.
+- Update spec §6 with a "Scale: mockup px × 1.3" row.
+
+Device checks happen in final QA; no phone is connected now.
+
 **Unfinished:** slice 9 scheduling is on the local branch `wip/slice-9-scheduling` in this worktree (commit `e3eff2d`, not pushed, doesn't compile). It has `scheduled_message` (`bubble.db` v5), `Scheduler` (exact alarms, boot re-arm, repeat maths with tests), `ScheduleReceiver`, manifest permissions, labels with tests, the Send later sheet, long-press send in the composer and scheduled bubbles in `ChatViewModel`. Still missing: `ChatRoute` (the sheet overlay, date/time pickers, new `ChatViewModel` parameters), the Scheduled list (screen 14) and its filter-menu entry, scheduling from New message.
 
 **Left, in order:**
