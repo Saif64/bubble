@@ -209,9 +209,6 @@ private fun AppScreens(
                             stack.push(Route.Search())
                         }
 
-                        // shortcut: the filter menu (slice 6b) opens in a later slice.
-                        InboxEvent.Filter -> {}
-
                         else -> {
                             inbox.onEvent(event)
                         }
