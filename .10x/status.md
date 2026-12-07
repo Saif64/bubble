@@ -37,3 +37,10 @@
 **Blockers:** the owner says the UI still looks like Android, not iOS: spacing, font size and scaling (2026-12-07). Next step: agree a scaling approach with the owner (see `handoff.md`).
 
 **Version control:** public repo `Saif64/bubble`, GPL-3.0. For v1 everything lands straight on `main` (owner decision): rebase onto `origin/main`, full CI command green, fast-forward push. Conventional Commit subjects, no attribution.
+
+## v1.1 backlog (owner)
+
+- Group chats (screens 5, 22), group MMS.
+- App lock, Privacy & blocking page, word blocking.
+- Backup & restore screen (the format is already built).
+- Smoother Hero animation: the tapped item should fly to its new place, as Flutter's `Hero` does. v1.0.0's shared-avatar transition isn't smooth enough (owner, 2026-12-07).
