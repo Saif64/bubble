@@ -40,7 +40,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -92,6 +94,8 @@ import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 data class ChatUiState(
     val title: String = "",
@@ -211,9 +215,17 @@ fun ChatScreen(
     val bounds = remember { mutableStateMapOf<Long, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val menu = state.menu
-    // Follow new messages and the keyboard opening, but only if the thread was already at its newest message.
-    LaunchedEffect(state.rows.size, composerHeight) {
-        if (state.rows.isNotEmpty() && !list.canScrollForward) list.scrollToItem(state.rows.lastIndex)
+    // A chat opens on its newest message and stays there as texts arrive, the bars are measured and the keyboard
+    // opens, until the user scrolls up.
+    var following by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress }
+            .drop(1)
+            .filter { !it }
+            .collect { following = !list.canScrollForward }
+    }
+    LaunchedEffect(state.rows.size, headerHeight, composerHeight) {
+        if (following && state.rows.isNotEmpty()) list.scrollToItem(state.rows.lastIndex, Int.MAX_VALUE / 2)
     }
     Box(modifier.fillMaxSize().background(BubbleColors.Background).onGloballyPositioned { origin = it.positionInRoot() }) {
         // Everything behind the long-press menu blurs (screen 2).
