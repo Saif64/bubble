@@ -1,6 +1,6 @@
 # Handoff
 
-**v1.0.1 (2026-12-07):** shipped (motion slice + inbox fixes). Next: with the phone connected, diagnose "chats show far fewer texts than Google Messages" (compare per-thread counts in `content://sms` and `content://mms` by `m_type`, and check for the same person split across thread ids). Count rows only; never read message text.
+**v1.0.1 (2026-12-07):** shipped (motion slice + inbox fixes). v1.0.2: sender merge (ADR-008), pinned chats out of the list, glimpse. Next: device QA of v1.0.2 on the owner's phone (install from the GitHub Release). Sideloaded installs hit Android's restricted settings: App info → ⋮ → Allow restricted settings, then Set as default.
 
 **From:** CTO (v1 delivery decision, 2026-12-06) · **To:** three parallel build tracks (UI, Logic, Release), each a fresh Sonnet session in its own git worktree.
 

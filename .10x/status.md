@@ -4,7 +4,7 @@
 **Updated:** 2026-12-07
 
 **v1.0.1 (2026-12-07):** inbox speed (contact cache, taps no longer wait for reloads), a smart-inbox read crash, no automatic deletion without a chosen window, and the motion slice (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007: one spring, header on frame one, name flight, predictive back, rising texts). QA: `reviews/2026-12-07-qa-report.md`.
-**Diagnosed (2026-12-07, phone):** chats looked short because Android splits one sender into a thread per spelling (City AMEX: 5 threads). Fix: ADR-008 sender merge, shipping as v1.0.2. Device QA of v1.0.1 on the phone.
+**Diagnosed (2026-12-07, phone):** chats looked short because Android splits one sender into a thread per spelling (City AMEX: 5 threads). Fixed by ADR-008 sender merge in v1.0.2, with pinned chats out of the list and the glimpse above unread pinned chats (owner). Device QA of v1.0.1 on the phone.
 
 | Phase | State |
 |---|---|
