@@ -1,5 +1,12 @@
 package io.github.saif64.bubble.inbox
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +31,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,8 +43,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -68,6 +78,7 @@ import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
+import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
@@ -337,12 +348,14 @@ private fun PinnedGrid(
 ) {
     Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         pinned.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
+            // Bottom-aligned, so the pictures stay in line while a glimpse rises above one of them.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 row.forEach { item ->
                     Column(
                         modifier = Modifier.weight(1f).clickable { onEvent(InboxEvent.Open(item.threadId)) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        Glimpse(item.snippet, visible = item.unread && item.snippet.isNotBlank())
                         Box {
                             Avatar(item.title, item.photoUri, 68.dp, Modifier.hero(avatarHeroKey(item.threadId)))
                             if (item.unread) {
@@ -372,6 +385,48 @@ private fun PinnedGrid(
         }
     }
 }
+
+/**
+ * As on iOS, an unread pinned chat shows its newest text in a small bubble that floats up over its picture, and
+ * sinks away once the chat is read.
+ */
+@Composable
+private fun Glimpse(
+    text: String,
+    visible: Boolean,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            expandVertically(screenMotion(), expandFrom = Alignment.Bottom) +
+                scaleIn(screenMotion(), initialScale = 0.6f, transformOrigin = BottomCenter) +
+                fadeIn(),
+        exit =
+            shrinkVertically(screenMotion(), shrinkTowards = Alignment.Bottom) +
+                scaleOut(screenMotion(), targetScale = 0.6f, transformOrigin = BottomCenter) +
+                fadeOut(),
+    ) {
+        Box(Modifier.padding(bottom = 4.dp), contentAlignment = Alignment.BottomCenter) {
+            Text(
+                text,
+                style = BubbleType.Meta.copy(fontSize = 11.sp),
+                color = BubbleColors.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .padding(bottom = 3.dp)
+                        .widthIn(max = 104.dp)
+                        .background(BubbleColors.IncomingBubble, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+            // The tail: a small turned square under the bubble, pointing at the picture.
+            Box(Modifier.size(7.dp).rotate(45f).background(BubbleColors.IncomingBubble))
+        }
+    }
+}
+
+private val BottomCenter = TransformOrigin(0.5f, 1f)
 
 @Composable
 private fun ConversationRow(
