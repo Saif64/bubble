@@ -16,6 +16,7 @@ import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class BubbleApp : Application() {
@@ -56,6 +58,12 @@ class AppGraph(
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
     val settings = SettingsRepository(app)
+    val scheduler =
+        Scheduler(app, db.scheduled(), sender, io, deliveryReports = {
+            settings.settings
+                .first()
+                .deliveryReports
+        })
     val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), ::classify)
     val smart = SmartRepository(db.messageMeta(), db.categoryOverrides(), messages, settings, io)
 

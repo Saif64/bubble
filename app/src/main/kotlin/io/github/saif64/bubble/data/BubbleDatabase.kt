@@ -92,6 +92,45 @@ interface MessageFtsDao {
     )
 }
 
+enum class Repeat { None, Daily, Weekly }
+
+enum class ScheduleStatus { Pending, Sent, SentLate, Failed }
+
+/** A text waiting to go out (spec §8, screen 14). [threadId] lets its chat show it as a dashed bubble. */
+@Entity(tableName = "scheduled_message")
+data class ScheduledMessage(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Comma-separated numbers; one for now (group sends arrive with MMS). */
+    val recipients: String,
+    val body: String,
+    @ColumnInfo(name = "sub_id") val subId: Int,
+    @ColumnInfo(name = "send_at") val sendAt: Long,
+    val repeat: Repeat = Repeat.None,
+    val status: ScheduleStatus = ScheduleStatus.Pending,
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+)
+
+@Dao
+interface ScheduledDao {
+    @Query("SELECT * FROM scheduled_message WHERE status IN ('Pending', 'Failed') ORDER BY send_at")
+    fun waiting(): Flow<List<ScheduledMessage>>
+
+    @Query("SELECT * FROM scheduled_message WHERE status = 'Pending' ORDER BY send_at")
+    suspend fun allPending(): List<ScheduledMessage>
+
+    @Query("SELECT * FROM scheduled_message WHERE id = :id")
+    suspend fun get(id: Long): ScheduledMessage?
+
+    @Insert
+    suspend fun insert(message: ScheduledMessage): Long
+
+    @Upsert
+    suspend fun upsert(message: ScheduledMessage)
+
+    @Delete
+    suspend fun delete(message: ScheduledMessage)
+}
+
 /** "Move to …" (spec §10): the user's own category for a sender, which wins over the classifier. */
 @Entity(tableName = "category_override")
 data class CategoryOverride(
@@ -178,9 +217,21 @@ interface BlockRuleDao {
 
 /** Bubble's own database, "bubble.db": extras only, never a copy of the messages (ADR-002). */
 @Database(
-    entities = [ThreadPrefs::class, BlockRule::class, MessageMeta::class, MessageFts::class, CategoryOverride::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [
+        ThreadPrefs::class,
+        BlockRule::class,
+        MessageMeta::class,
+        MessageFts::class,
+        CategoryOverride::class,
+        ScheduledMessage::class,
+    ],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class BubbleDatabase : RoomDatabase() {
     abstract fun threadPrefs(): ThreadPrefsDao
@@ -192,6 +243,8 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun messageFts(): MessageFtsDao
 
     abstract fun categoryOverrides(): CategoryOverrideDao
+
+    abstract fun scheduled(): ScheduledDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

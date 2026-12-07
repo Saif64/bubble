@@ -37,12 +37,19 @@ class SmsSender(
                 put(Sms.TYPE, Sms.MESSAGE_TYPE_OUTBOX)
                 put(Sms.STATUS, if (deliveryReports) Sms.STATUS_PENDING else Sms.STATUS_NONE)
                 put(Sms.SUBSCRIPTION_ID, subId)
-                put(Sms.THREAD_ID, Telephony.Threads.getOrCreateThreadId(context, address))
             }
-        val uri = runCatching { resolver.insert(Sms.Outbox.CONTENT_URI, values) }.getOrNull() ?: return null
+        // Inside runCatching: finding the thread can throw, and a scheduled text must be marked not sent, not crash.
+        val uri =
+            runCatching {
+                values.put(Sms.THREAD_ID, threadId(address))
+                resolver.insert(Sms.Outbox.CONTENT_URI, values)
+            }.getOrNull() ?: return null
         transmit(uri, address, body, subId, deliveryReports)
         return uri
     }
+
+    /** The conversation a text to [address] belongs to, creating it if needed. */
+    fun threadId(address: String) = Telephony.Threads.getOrCreateThreadId(context, address)
 
     /** Re-sends a failed message from its stored row. */
     fun retry(messageId: Long) {
