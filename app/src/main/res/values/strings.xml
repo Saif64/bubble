@@ -170,8 +170,6 @@
     <string name="settings_send_from_ask">Ask</string>
     <string name="settings_delivery_reports">Delivery reports</string>
     <string name="settings_smart_inbox">Smart inbox</string>
-    <string name="settings_privacy">Privacy</string>
-    <string name="settings_backup">Backup &amp; restore</string>
     <string name="swipe_off">Off</string>
     <string name="swipe_right">Swipe right</string>
     <string name="swipe_left">Swipe left</string>
@@ -209,15 +207,10 @@
     </plurals>
 
     <string name="block_title">Block</string>
-    <string name="block_number">Number</string>
-    <string name="block_word">Word</string>
     <string name="block_number_hint">Phone number</string>
-    <string name="block_word_hint">Word or phrase</string>
     <string name="block_pick_contact">Pick a contact</string>
     <string name="block_number_note">Texts from this number go silently into Spam &amp; blocked. They aren\'t deleted.</string>
-    <string name="block_word_note">Texts containing this go silently into Spam &amp; blocked. Bangla words work too. They aren\'t deleted.</string>
     <string name="block_number_action">Block number</string>
-    <string name="block_word_action">Block word</string>
 
     <string name="channel_messages">Messages</string>
     <string name="channel_codes">Codes</string>

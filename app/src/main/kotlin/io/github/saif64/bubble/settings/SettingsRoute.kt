@@ -45,5 +45,5 @@ fun SettingsRoute(
     }
 }
 
-// shortcut: Appearance, Notifications, Send from, Privacy and Backup open once their slices land.
+// shortcut: Appearance, Notifications and Send from open once their slices land.
 private val Built = setOf(SettingsPageId.Swipe, SettingsPageId.Reactions, SettingsPageId.SmartInbox)

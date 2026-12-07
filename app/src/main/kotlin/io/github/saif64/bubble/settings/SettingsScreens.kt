@@ -54,8 +54,6 @@ enum class SettingsPageId(
     Reactions("reactions"),
     SendFrom("sendfrom"),
     SmartInbox("smart"),
-    Privacy("privacy"),
-    Backup("backup"),
 }
 
 /** The approved "Settings" screen: a grouped list whose rows open the pages below it. */
@@ -119,20 +117,8 @@ fun SettingsScreen(
                 stringResource(R.string.settings_smart_inbox),
                 onClick = { onOpen(SettingsPageId.SmartInbox) },
                 chevron = true,
-                leading = { RowIcon(BubbleIcons.Sparkles, BubbleColors.Accent) },
-            )
-            GroupRow(
-                stringResource(R.string.settings_privacy),
-                onClick = { onOpen(SettingsPageId.Privacy) },
-                chevron = true,
-                leading = { RowIcon(BubbleIcons.Lock, BubbleColors.TextTertiary) },
-            )
-            GroupRow(
-                stringResource(R.string.settings_backup),
-                onClick = { onOpen(SettingsPageId.Backup) },
-                chevron = true,
                 last = true,
-                leading = { RowIcon(BubbleIcons.Backup, BubbleColors.TextSecondary) },
+                leading = { RowIcon(BubbleIcons.Sparkles, BubbleColors.Accent) },
             )
         }
     }
