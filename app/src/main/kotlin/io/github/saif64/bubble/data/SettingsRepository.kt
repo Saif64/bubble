@@ -50,7 +50,16 @@ data class AppSettings(
     val wallpaper: Int = 0,
     val wallpaperDim: Float = 0.3f,
     val appIcon: Int = 0,
+    val quickReplies: List<String> = DEFAULT_REPLIES,
+    /** The SIM new messages go from; -1 follows the thread's last one, else the phone's default. */
+    val sendFrom: Int = -1,
+    val codeCopyButton: Boolean = true,
+    val silentPromos: Boolean = true,
+    val silentUnknown: Boolean = false,
 )
+
+/** Screen 20's starting list. */
+val DEFAULT_REPLIES = listOf("On my way 🚗", "Call you back in 5 minutes", "Can't talk now, text me", "পৌঁছে গেছি, ধন্যবাদ!")
 
 enum class ThemeMode { Light, Dark, Black, Auto }
 
@@ -88,6 +97,11 @@ class SettingsRepository(
                 wallpaper = p[WALLPAPER] ?: 0,
                 wallpaperDim = p[WALLPAPER_DIM] ?: 0.3f,
                 appIcon = p[APP_ICON] ?: 0,
+                quickReplies = p[QUICK_REPLIES]?.split('\n')?.filter(String::isNotEmpty) ?: DEFAULT_REPLIES,
+                sendFrom = p[SEND_FROM] ?: -1,
+                codeCopyButton = p[CODE_COPY] ?: true,
+                silentPromos = p[SILENT_PROMOS] ?: true,
+                silentUnknown = p[SILENT_UNKNOWN] ?: false,
             )
         }
 
@@ -118,6 +132,11 @@ class SettingsRepository(
             p[WALLPAPER] = now.wallpaper
             p[WALLPAPER_DIM] = now.wallpaperDim
             p[APP_ICON] = now.appIcon
+            p[QUICK_REPLIES] = now.quickReplies.joinToString("\n") { it.replace('\n', ' ') }
+            p[SEND_FROM] = now.sendFrom
+            p[CODE_COPY] = now.codeCopyButton
+            p[SILENT_PROMOS] = now.silentPromos
+            p[SILENT_UNKNOWN] = now.silentUnknown
         }
 
     suspend fun setSwipe(
@@ -154,6 +173,11 @@ class SettingsRepository(
         val WALLPAPER = intPreferencesKey("wallpaper")
         val WALLPAPER_DIM = floatPreferencesKey("wallpaper_dim")
         val APP_ICON = intPreferencesKey("app_icon")
+        val QUICK_REPLIES = stringPreferencesKey("quick_replies")
+        val SEND_FROM = intPreferencesKey("send_from")
+        val CODE_COPY = booleanPreferencesKey("code_copy_button")
+        val SILENT_PROMOS = booleanPreferencesKey("silent_promos")
+        val SILENT_UNKNOWN = booleanPreferencesKey("silent_unknown")
         const val LOG_SIZE = 50
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the cache's MMS folder: PDUs on their way to or from the system, and camera shots to attach. -->
+<paths>
+    <cache-path
+        name="mms"
+        path="mms/" />
+</paths>

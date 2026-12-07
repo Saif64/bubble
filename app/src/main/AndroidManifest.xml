@@ -146,6 +146,21 @@
             android:exported="false" />
 
         <receiver
+            android:name=".sms.mms.MmsResultReceiver"
+            android:exported="false" />
+
+        <!-- Hands MMS files to the system and the camera, one grant at a time; not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <receiver
             android:name=".schedule.ScheduleReceiver"
             android:exported="false">
             <intent-filter>

@@ -2,6 +2,7 @@ package io.github.saif64.bubble
 
 import android.app.Application
 import android.provider.Telephony
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
@@ -10,6 +11,7 @@ import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.MmsStore
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
@@ -24,6 +26,7 @@ import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
+import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -53,6 +56,7 @@ class AppGraph(
     val messages = MessageRepository(app.contentResolver, io)
     val sender = SmsSender(app)
     val sims = Sims(app)
+    val mms = MmsService(app, MmsStore(app.contentResolver), onReceived = { sms, thread -> onSmsReceived(sms, true, thread) })
     val notifier = Notifier(app, contacts, messages)
     private val db = BubbleDatabase.open(app)
     val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
@@ -130,14 +134,16 @@ class AppGraph(
     suspend fun onSmsReceived(
         sms: IncomingSms,
         saved: Boolean,
+        knownThread: Long? = null,
     ) {
-        val threadId = runCatching { Telephony.Threads.getOrCreateThreadId(context, sms.address) }.getOrDefault(-1L)
+        val threadId = knownThread ?: runCatching { Telephony.Threads.getOrCreateThreadId(context, sms.address) }.getOrDefault(-1L)
         if (runCatching { blocks.isBlocked(sms.address, sms.body) || threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
         val smart =
             runCatching {
                 SmartClassifier.classify(sms.address, sms.body, contacts.find(sms.address).name != null, messages.hasOutgoing(threadId))
             }.getOrDefault(SmartResult(SmartCategory.People))
-        notifier.onReceived(sms, threadId, saved, smart)
+        val options = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
+        notifier.onReceived(sms, threadId, saved, smart, options)
     }
 }
 

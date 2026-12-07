@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.database.ContentObserver
 import android.net.Uri
 import androidx.core.net.toUri
+import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -58,7 +59,7 @@ class ConversationRepository(
                         threadId = c.getLong(0),
                         addresses = recipients,
                         title = titleFor(recipients),
-                        snippet = c.getString(3).orEmpty(),
+                        snippet = c.getString(3).orEmpty().ifEmpty { MmsService.PHOTO },
                         date = c.getLong(1),
                         unread = c.getInt(4) == 0,
                         photoUri = if (recipients.size == 1) first.photoUri else null,

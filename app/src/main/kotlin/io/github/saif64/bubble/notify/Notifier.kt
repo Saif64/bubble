@@ -33,6 +33,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import io.github.saif64.bubble.MainActivity
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
@@ -46,6 +47,7 @@ import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.sms.IncomingSms
+import io.github.saif64.bubble.sms.mms.MmsService
 
 /**
  * Posts Bubble's notifications (spec §8, screen 13): one conversation notification per thread on the channel its
@@ -80,11 +82,15 @@ class Notifier(
         threadId: Long,
         saved: Boolean,
         smart: SmartResult,
+        /** The Notifications page's switches and the quick replies. */
+        options: AppSettings = AppSettings(),
     ) {
         if (saved && threadId == visibleThread) return
         val contact = contacts.find(sms.address)
         val name = contact.name ?: sms.address
-        val channel = channelFor(smart.category)
+        // "Silent promos" off lets them ring like messages.
+        val channel = if (smart.category == SmartCategory.Promos && !options.silentPromos) MESSAGES else channelFor(smart.category)
+        val code = smart.code?.takeIf { options.codeCopyButton }
         if (!saved) {
             val text = context.getString(R.string.notify_not_saved_text, name, sms.body)
             val builder =
@@ -92,7 +98,7 @@ class Notifier(
                     .setContentTitle(context.getString(R.string.notify_not_saved_title))
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            smart.code?.let { builder.addAction(copyAction(threadId, it)) }
+            code?.let { builder.addAction(copyAction(threadId, it)) }
             post(TAG_UNSAVED, sms.receivedAt.toInt(), builder.build())
             return
         }
@@ -107,7 +113,8 @@ class Notifier(
         val unread = messages.unreadIncoming(threadId).ifEmpty { listOf(sms.asMessage(threadId)) }.takeLast(MAX_MESSAGES)
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.notify_you)).build())
         unread.forEachIndexed { i, m ->
-            val text = if (i == unread.lastIndex) highlight(m.body, smart) else m.body
+            val body = m.body.ifEmpty { MmsService.PHOTO }
+            val text = if (i == unread.lastIndex) highlight(body, smart) else body
             style.addMessage(text, m.date, person)
         }
         val shortcut = pushShortcut(threadId, name, person, icon)
@@ -117,10 +124,17 @@ class Notifier(
                 .setShortcutId(shortcut)
                 .setWhen(sms.receivedAt)
                 .setPublicVersion(publicVersion(channel, unread.size))
+        if (smart.category == SmartCategory.Unknown && options.silentUnknown) builder.setSilent(true)
         when (smart.category) {
-            SmartCategory.Codes -> smart.code?.let { builder.addAction(copyAction(threadId, it)) }
-            SmartCategory.People, SmartCategory.Unknown -> builder.addAction(replyAction(threadId, sms.address, name))
-            else -> Unit
+            SmartCategory.Codes -> {
+                code?.let { builder.addAction(copyAction(threadId, it)) }
+            }
+
+            SmartCategory.People, SmartCategory.Unknown -> {
+                builder.addAction(replyAction(threadId, sms.address, name, options.quickReplies))
+            }
+
+            else -> {}
         }
         builder.addAction(markReadAction(threadId))
         post(TAG_THREAD, threadId.toInt(), builder.build())
@@ -253,11 +267,13 @@ class Notifier(
         threadId: Long,
         address: String,
         name: String,
+        choices: List<String>,
     ): NotificationCompat.Action {
         val input =
             RemoteInput
                 .Builder(NotificationActionReceiver.KEY_REPLY)
                 .setLabel(context.getString(R.string.notify_reply_hint, name))
+                .setChoices(choices.toTypedArray<CharSequence>())
                 .build()
         // Mutable so Android can add the typed reply; the intent is explicit, so nothing else can receive it.
         val intent =

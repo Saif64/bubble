@@ -41,22 +41,38 @@ fun statusOf(
         }
     }
 
-/** SMS in one thread, read from and written to Android's message store (ADR-002). */
+/**
+ * Messages read from and written to Android's message store (ADR-002): SMS, with MMS merged into threads.
+ * The smart inbox and search index below work on SMS only.
+ */
 class MessageRepository(
     private val resolver: ContentResolver,
     private val io: CoroutineDispatcher,
+    private val mms: MmsStore = MmsStore(resolver),
 ) {
     fun messages(threadId: Long): Flow<List<Message>> =
         resolver
-            .changes(Sms.CONTENT_URI)
+            .changes(ConversationRepository.MMS_SMS)
             .map { load(threadId) }
             .flowOn(io)
 
-    fun load(threadId: Long): List<Message> = query("${Sms.THREAD_ID} = ?", arrayOf(threadId.toString()))
+    fun load(threadId: Long): List<Message> =
+        merge(
+            query("${Sms.THREAD_ID} = ?", arrayOf(threadId.toString())),
+            mms.load("thread_id = ?", arrayOf(threadId.toString())),
+        )
+
+    private fun merge(
+        sms: List<Message>,
+        other: List<Message>,
+    ) = if (other.isEmpty()) sms else (sms + other).sortedBy { it.date }
 
     /** Received messages in a thread not read yet, oldest first: what a notification shows. */
     fun unreadIncoming(threadId: Long): List<Message> =
-        query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString()))
+        merge(
+            query("${Sms.THREAD_ID} = ? AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0", arrayOf(threadId.toString())),
+            mms.load("thread_id = ? AND msg_box = 1 AND read = 0", arrayOf(threadId.toString())),
+        )
 
     /** Threads the user has sent something in (the smart inbox's "Unknown" rule), in one query. */
     fun threadsWithOutgoing(): Set<Long> {
@@ -97,11 +113,14 @@ class MessageRepository(
     fun byIds(ids: Collection<Long>): List<Message> =
         if (ids.isEmpty()) emptyList() else query("${Sms._ID} IN (${ids.joinToString(",")})", emptyArray())
 
-    /** Deletes one SMS from Android's message store. */
-    suspend fun delete(id: Long) = withContext(io) { resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null) }
+    /** Deletes one message from Android's message store. Negative ids are MMS. */
+    suspend fun delete(id: Long) =
+        withContext(io) {
+            if (id < 0) mms.delete(id) else resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+        }
 
     /** One message by id, or null if it's gone. */
-    fun find(id: Long): Message? = query("${Sms._ID} = ?", arrayOf(id.toString())).firstOrNull()
+    fun find(id: Long): Message? = if (id < 0) mms.find(id) else query("${Sms._ID} = ?", arrayOf(id.toString())).firstOrNull()
 
     /** True when the user has ever sent something in this thread (the smart inbox's "Unknown" rule). */
     fun hasOutgoing(threadId: Long): Boolean =
@@ -148,6 +167,7 @@ class MessageRepository(
                     put(Sms.READ, 1)
                     put(Sms.SEEN, 1)
                 }
+            runCatching { mms.markRead(threadId) }
             runCatching {
                 resolver.update(
                     Sms.CONTENT_URI,

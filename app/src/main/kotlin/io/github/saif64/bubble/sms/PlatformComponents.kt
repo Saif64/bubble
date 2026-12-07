@@ -6,12 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import io.github.saif64.bubble.BubbleApp
+import kotlinx.coroutines.launch
 
 /**
  * Android only lets an app become the default SMS app if it declares these components (see the manifest).
- * MMS download arrives in slice 12.
+ * This one is told about each incoming MMS, which [io.github.saif64.bubble.sms.mms.MmsService] then downloads.
  */
 class MmsWapPushReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -19,7 +21,17 @@ class MmsWapPushReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
-        // shortcut: MMS is ignored until slice 12 adds download and storage.
+        val pdu = intent.getByteArrayExtra("data") ?: return
+        val subId = intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        val graph = (context.applicationContext as BubbleApp).graph
+        val pending = goAsync()
+        graph.scope.launch {
+            try {
+                graph.mms.onPush(pdu, subId)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
