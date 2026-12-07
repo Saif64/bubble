@@ -93,15 +93,6 @@ data class InboxUiState(
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
     val filters: List<FilterEntry> = emptyList(),
-    /** Auto-deletion waiting for the one-time yes (spec §12). */
-    val cleanup: Cleanup? = null,
-)
-
-/** "Delete 6 codes older than 24 h?": [kind] is Codes or Promos, [window] the deletion window as text. */
-data class Cleanup(
-    val kind: String,
-    val count: Int,
-    val window: String,
 )
 
 sealed interface InboxEvent {
@@ -155,8 +146,6 @@ sealed interface InboxEvent {
 
     data object CloseFilter : InboxEvent
 
-    data object ConfirmCleanup : InboxEvent
-
     /** "Move to People" for the chosen chats (in select mode while filtered). */
     data object MoveToPeople : InboxEvent
 }
@@ -202,17 +191,6 @@ fun InboxScreen(
                 state.filter,
                 { onEvent(InboxEvent.PickFilter(it)) },
                 { onEvent(InboxEvent.CloseFilter) },
-            )
-        }
-        val cleanup = state.cleanup
-        if (cleanup != null) {
-            val plurals = if (cleanup.kind == SmartCategory.Codes.name) R.plurals.cleanup_codes else R.plurals.cleanup_promos
-            val actions = if (cleanup.kind == SmartCategory.Codes.name) R.plurals.cleanup_codes_action else R.plurals.cleanup_promos_action
-            ConfirmSheet(
-                message = pluralStringResource(plurals, cleanup.count, cleanup.count, cleanup.window),
-                action = pluralStringResource(actions, cleanup.count, cleanup.count),
-                onConfirm = { onEvent(InboxEvent.ConfirmCleanup) },
-                onDismiss = { onEvent(InboxEvent.Dismiss) },
             )
         }
         if (state.deleting.isNotEmpty()) {

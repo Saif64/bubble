@@ -113,22 +113,6 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
-    <plurals name="cleanup_codes">
-        <item quantity="one">Delete %1$d code older than %2$s? Codes will keep deleting themselves after that. It can\'t be undone.</item>
-        <item quantity="other">Delete %1$d codes older than %2$s? Codes will keep deleting themselves after that. It can\'t be undone.</item>
-    </plurals>
-    <plurals name="cleanup_codes_action">
-        <item quantity="one">Delete %d code</item>
-        <item quantity="other">Delete %d codes</item>
-    </plurals>
-    <plurals name="cleanup_promos">
-        <item quantity="one">Delete %1$d promo older than %2$s? Promos will keep deleting themselves after that. It can\'t be undone.</item>
-        <item quantity="other">Delete %1$d promos older than %2$s? Promos will keep deleting themselves after that. It can\'t be undone.</item>
-    </plurals>
-    <plurals name="cleanup_promos_action">
-        <item quantity="one">Delete %d promo</item>
-        <item quantity="other">Delete %d promos</item>
-    </plurals>
     <plurals name="log_codes">
         <item quantity="one">%1$s · %2$d code</item>
         <item quantity="other">%1$s · %2$d codes</item>

@@ -30,14 +30,6 @@ private data class Selection(
     val deleting: Set<Long> = emptySet(),
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
-    val cleanup: PendingCleanup? = null,
-)
-
-/** Old codes or promos waiting for the one-time yes before the first cleanup of their kind. */
-private data class PendingCleanup(
-    val kind: SmartCategory,
-    val ids: List<Long>,
-    val window: String,
 )
 
 class InboxViewModel(
@@ -48,8 +40,6 @@ class InboxViewModel(
     private val smart: SmartRepository,
     scheduled: Flow<Int>,
     private val yesterday: String,
-    private val hours: (Int) -> String,
-    private val days: (Int) -> String,
     private val logLine: (SmartCategory, Int) -> String,
 ) : ViewModel() {
     private val selection = MutableStateFlow(Selection())
@@ -88,7 +78,6 @@ class InboxViewModel(
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
                 filters = filters(items.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, waiting),
-                cleanup = sel.cleanup?.let { Cleanup(it.kind.name, it.ids.size, it.window) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
@@ -150,7 +139,7 @@ class InboxViewModel(
             }
 
             InboxEvent.Dismiss -> {
-                selection.update { it.copy(deleting = emptySet(), cleanup = null) }
+                selection.update { it.copy(deleting = emptySet()) }
             }
 
             InboxEvent.Filter -> {
@@ -163,10 +152,6 @@ class InboxViewModel(
 
             is InboxEvent.PickFilter -> {
                 selection.update { it.copy(filter = event.key, filterOpen = false) }
-            }
-
-            InboxEvent.ConfirmCleanup -> {
-                confirmCleanup()
             }
 
             InboxEvent.MoveToPeople -> {
@@ -185,41 +170,10 @@ class InboxViewModel(
         viewModelScope.launch { cleanUp() }
     }
 
-    /**
-     * Auto-deletion (spec §12): removes codes and promos past their window. The first time for each kind it asks
-     * with the delete sheet instead, and stays paused until the user says yes.
-     */
+    /** Auto-deletion (spec §12): removes codes and promos past the windows the user turned on in Smart inbox settings. */
     private suspend fun cleanUp() {
-        val s = settings.settings.first()
-        val expired = smart.expired(s, System.currentTimeMillis())
-        for ((kind, ids) in expired) {
-            val agreed = if (kind == SmartCategory.Codes) s.codeCleanupAgreed else s.promoCleanupAgreed
-            if (agreed) {
-                delete(kind, ids)
-            } else {
-                val window = if (kind == SmartCategory.Codes) hours(s.codeHours) else days(s.promoDays)
-                selection.update { it.copy(cleanup = PendingCleanup(kind, ids, window)) }
-                return
-            }
-        }
-    }
-
-    private fun confirmCleanup() {
-        val pending = selection.value.cleanup ?: return
-        selection.update { it.copy(cleanup = null) }
-        viewModelScope.launch {
-            settings.update {
-                if (pending.kind ==
-                    SmartCategory.Codes
-                ) {
-                    it.copy(codeCleanupAgreed = true)
-                } else {
-                    it.copy(promoCleanupAgreed = true)
-                }
-            }
-            delete(pending.kind, pending.ids)
-            cleanUp()
-        }
+        val expired = smart.expired(settings.settings.first(), System.currentTimeMillis())
+        for ((kind, ids) in expired) delete(kind, ids)
     }
 
     private suspend fun delete(

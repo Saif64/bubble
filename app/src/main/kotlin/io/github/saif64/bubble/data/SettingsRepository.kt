@@ -28,14 +28,11 @@ data class AppSettings(
     val smartMoney: Boolean = true,
     val smartPromos: Boolean = true,
     val smartUnknown: Boolean = true,
-    /** Codes delete themselves this long after arriving; 0 = never (spec §17: 24 h by default). */
-    val codeHours: Int = 24,
-    /** Promos delete themselves after this many days; 0 = never (30 by default). */
-    val promoDays: Int = 30,
+    /** Codes delete themselves this long after arriving; 0 = never, the default: only the user turns it on. */
+    val codeHours: Int = 0,
+    /** Promos delete themselves after this many days; 0 = never, the default. */
+    val promoDays: Int = 0,
     val promosOutOfInbox: Boolean = true,
-    /** Cleanups stay paused until the user agrees once per kind (spec §12). */
-    val codeCleanupAgreed: Boolean = false,
-    val promoCleanupAgreed: Boolean = false,
     /** What auto-deletion removed, newest first: "6 Dec · 6 codes". */
     val deletionLog: List<String> = emptyList(),
     // Appearance.
@@ -57,6 +54,17 @@ data class AppSettings(
     val silentPromos: Boolean = true,
     val silentUnknown: Boolean = false,
 )
+
+/**
+ * A deletion window, 0 meaning never. v1.0.0 stored 24 h and 30 days but deleted only after a one-time yes
+ * ([legacyAgreed]): a window the user agreed to keeps working, one they never agreed to becomes never.
+ */
+fun deletionWindow(
+    stored: Int?,
+    legacy: Int?,
+    legacyAgreed: Boolean?,
+    legacyDefault: Int,
+): Int = stored ?: if (legacyAgreed == true) legacy ?: legacyDefault else 0
 
 /** Screen 20's starting list. */
 val DEFAULT_REPLIES = listOf("On my way 🚗", "Call you back in 5 minutes", "Can't talk now, text me", "পৌঁছে গেছি, ধন্যবাদ!")
@@ -83,11 +91,9 @@ class SettingsRepository(
                 smartMoney = p[SMART_MONEY] ?: true,
                 smartPromos = p[SMART_PROMOS] ?: true,
                 smartUnknown = p[SMART_UNKNOWN] ?: true,
-                codeHours = p[CODE_HOURS] ?: 24,
-                promoDays = p[PROMO_DAYS] ?: 30,
+                codeHours = deletionWindow(p[CODE_WINDOW], p[CODE_HOURS], p[CODE_AGREED], legacyDefault = 24),
+                promoDays = deletionWindow(p[PROMO_WINDOW], p[PROMO_DAYS], p[PROMO_AGREED], legacyDefault = 30),
                 promosOutOfInbox = p[PROMOS_OUT] ?: true,
-                codeCleanupAgreed = p[CODE_AGREED] ?: false,
-                promoCleanupAgreed = p[PROMO_AGREED] ?: false,
                 deletionLog = p[DELETION_LOG]?.split('\n')?.filter(String::isNotEmpty).orEmpty(),
                 theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Black,
                 accent = p[ACCENT],
@@ -117,11 +123,9 @@ class SettingsRepository(
             p[SMART_MONEY] = now.smartMoney
             p[SMART_PROMOS] = now.smartPromos
             p[SMART_UNKNOWN] = now.smartUnknown
-            p[CODE_HOURS] = now.codeHours
-            p[PROMO_DAYS] = now.promoDays
+            p[CODE_WINDOW] = now.codeHours
+            p[PROMO_WINDOW] = now.promoDays
             p[PROMOS_OUT] = now.promosOutOfInbox
-            p[CODE_AGREED] = now.codeCleanupAgreed
-            p[PROMO_AGREED] = now.promoCleanupAgreed
             p[DELETION_LOG] = now.deletionLog.take(LOG_SIZE).joinToString("\n")
             p[THEME] = now.theme.name
             val accent = now.accent
@@ -159,9 +163,13 @@ class SettingsRepository(
         val SMART_MONEY = booleanPreferencesKey("smart_money")
         val SMART_PROMOS = booleanPreferencesKey("smart_promos")
         val SMART_UNKNOWN = booleanPreferencesKey("smart_unknown")
+        val CODE_WINDOW = intPreferencesKey("code_window_hours")
+        val PROMO_WINDOW = intPreferencesKey("promo_window_days")
+        val PROMOS_OUT = booleanPreferencesKey("promos_out_of_inbox")
+
+        // v1.0.0's windows and agreements, read only to carry them over (see deletionWindow).
         val CODE_HOURS = intPreferencesKey("code_hours")
         val PROMO_DAYS = intPreferencesKey("promo_days")
-        val PROMOS_OUT = booleanPreferencesKey("promos_out_of_inbox")
         val CODE_AGREED = booleanPreferencesKey("code_cleanup_agreed")
         val PROMO_AGREED = booleanPreferencesKey("promo_cleanup_agreed")
         val DELETION_LOG = stringPreferencesKey("deletion_log")

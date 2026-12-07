@@ -385,8 +385,6 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.smart,
             graph.scheduler.waiting().map { it.size },
             yesterday,
-            hours = { res.getQuantityString(R.plurals.window_hours, it, it) },
-            days = { res.getQuantityString(R.plurals.window_days, it, it) },
             logLine = { kind, n ->
                 res.getQuantityString(
                     if (kind ==
