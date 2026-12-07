@@ -3,6 +3,7 @@ package io.github.saif64.bubble.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +38,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -92,6 +95,7 @@ import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import kotlinx.coroutines.flow.drop
@@ -226,8 +230,22 @@ fun ChatScreen(
             .filter { !it }
             .collect { following = !list.canScrollForward }
     }
+    // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
+    var shownRows by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.rows.size, headerHeight, composerHeight) {
-        if (following && state.rows.isNotEmpty()) list.scrollToItem(state.rows.lastIndex, Int.MAX_VALUE / 2)
+        if (following && state.rows.isNotEmpty()) {
+            // The new row is laid out behind the composer first; then the list rises by exactly its height.
+            if (state.rows.size > shownRows && shownRows > 0) withFrameNanos { }
+            val info = list.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            val rise = last?.let { it.offset + it.size - info.viewportEndOffset + info.afterContentPadding } ?: 0
+            if (shownRows in 1 until state.rows.size && last?.index == state.rows.lastIndex && rise > 0) {
+                list.animateScrollBy(rise.toFloat(), screenMotion())
+            } else {
+                list.scrollToItem(state.rows.lastIndex, Int.MAX_VALUE / 2)
+            }
+        }
+        shownRows = state.rows.size
     }
     Box(modifier.fillMaxSize().background(BubbleColors.Background).onGloballyPositioned { origin = it.positionInRoot() }) {
         // Everything behind the long-press menu blurs (screen 2).
