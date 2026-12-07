@@ -8,11 +8,14 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -111,6 +114,11 @@ private val InterTypography =
         )
     }
 
+private const val MOCKUP_WIDTH_DP = 300f
+
+/** Owner's iPhone sizing: every size is mockup px × 1.3, as on a 390pt screen. */
+private const val IPHONE_SCALE = 1.3f
+
 /** Bubble is always black (the designed theme); Material components inherit the same tokens. */
 @Composable
 fun BubbleTheme(content: @Composable () -> Unit) {
@@ -127,7 +135,14 @@ fun BubbleTheme(content: @Composable () -> Unit) {
             ),
         typography = InterTypography,
     ) {
-        // Plain Text() gets the mockup's base text (Inter 14, normal line height) rather than Material's bodyLarge.
-        CompositionLocalProvider(LocalTextStyle provides BubbleType.Default, content = content)
+        // Narrower phones scale less, so no screen is ever laid out narrower than the mockup.
+        val scale = (LocalConfiguration.current.smallestScreenWidthDp / MOCKUP_WIDTH_DP).coerceIn(1f, IPHONE_SCALE)
+        val system = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(system.density * scale, system.fontScale),
+            // Plain Text() gets the mockup's base text (Inter 14, normal line height) rather than Material's bodyLarge.
+            LocalTextStyle provides BubbleType.Default,
+            content = content,
+        )
     }
 }

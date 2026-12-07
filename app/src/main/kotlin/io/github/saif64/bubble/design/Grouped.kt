@@ -107,15 +107,25 @@ fun GroupRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             leading?.invoke()
+            // With a value, the title is measured first, so large text shortens the value and never breaks the title.
             Text(
                 title,
                 style = BubbleType.Default,
                 color = color,
-                modifier = Modifier.weight(1f),
+                modifier = if (value == null) Modifier.weight(1f) else Modifier,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (value != null) Text(value, style = ValueText, color = BubbleColors.TextSecondary, maxLines = 1)
+            if (value != null) {
+                Text(
+                    value,
+                    style = ValueText.copy(textAlign = TextAlign.End),
+                    color = BubbleColors.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             trailing?.invoke(this)
             if (chevron) Icon(painterResource(BubbleIcons.Chevron), null, tint = BubbleColors.Muted, modifier = Modifier.size(16.dp))
         }
