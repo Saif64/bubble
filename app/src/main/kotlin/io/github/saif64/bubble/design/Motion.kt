@@ -1,0 +1,34 @@
+package io.github.saif64.bubble.design
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+
+/** 0 to 1 as a sheet, menu or viewer appears: a quick spring with a little give, the way ColorOS opens things. */
+@Composable
+fun rememberEntrance(): State<Float> {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
+    return progress.asState()
+}
+
+/** Rises from below its own height. */
+fun Modifier.slideUpIn(progress: State<Float>): Modifier = graphicsLayer { translationY = (1f - progress.value) * size.height }
+
+/** Grows out of [origin] while fading in. */
+fun Modifier.popIn(
+    progress: State<Float>,
+    origin: TransformOrigin = TransformOrigin.Center,
+): Modifier =
+    graphicsLayer {
+        transformOrigin = origin
+        scaleX = 0.8f + 0.2f * progress.value
+        scaleY = scaleX
+        alpha = progress.value.coerceIn(0f, 1f)
+    }

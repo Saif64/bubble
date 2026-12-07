@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -43,9 +44,11 @@ fun BoxScope.Shade(
     onDismiss: () -> Unit,
     alpha: Float = 0.55f,
 ) {
+    val entrance = rememberEntrance()
     Box(
         Modifier
             .matchParentSize()
+            .graphicsLayer { this.alpha = entrance.value.coerceIn(0f, 1f) }
             .background(Color.Black.copy(alpha = alpha))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     )
@@ -64,9 +67,11 @@ fun BoxScope.BottomSheet(
 ) {
     BackHandler(onBack = onDismiss)
     Shade(onDismiss)
+    val entrance = rememberEntrance()
     Column(
         Modifier
             .align(Alignment.BottomCenter)
+            .slideUpIn(entrance)
             .fillMaxWidth()
             .background(BubbleColors.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -105,9 +110,11 @@ fun BoxScope.ConfirmSheet(
 ) {
     BackHandler(onBack = onDismiss)
     Shade(onDismiss)
+    val entrance = rememberEntrance()
     Column(
         Modifier
             .align(Alignment.BottomCenter)
+            .slideUpIn(entrance)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = 10.dp, end = 10.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

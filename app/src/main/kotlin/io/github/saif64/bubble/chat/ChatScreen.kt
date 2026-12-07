@@ -203,6 +203,7 @@ fun ChatScreen(
     onEvent: (ChatEvent) -> Unit,
     modifier: Modifier = Modifier,
     wallpaper: ChatWallpaper = ChatWallpaper(),
+    avatarModifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     // Over a wallpaper the header and composer fade into a soft shade instead of the background colour.
@@ -237,12 +238,15 @@ fun ChatScreen(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(state.rows, key = { it.key }) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
+            items(state.rows, key = { it.key }) {
+                Box(Modifier.animateItem()) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
+            }
         }
         Header(
             state,
             onEvent,
             fade,
+            avatarModifier,
             Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
         )
         Composer(
@@ -519,6 +523,7 @@ private fun Header(
     state: ChatUiState,
     onEvent: (ChatEvent) -> Unit,
     fade: Color,
+    avatarModifier: Modifier,
     modifier: Modifier,
 ) {
     Row(
@@ -545,7 +550,7 @@ private fun Header(
                     ) { onEvent(ChatEvent.Profile) },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Avatar(state.title, state.photoUri, 42.dp)
+            Avatar(state.title, state.photoUri, 42.dp, avatarModifier)
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.chat_name, state.title),

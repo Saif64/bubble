@@ -128,6 +128,10 @@ class BackStack(
     private val routes = mutableStateListOf<Route>().apply { addAll(routes.ifEmpty { listOf(Route.Inbox) }) }
 
     val top: Route get() = routes.last()
+
+    /** True while [route] is still underneath the top screen, so leaving it was a step forward. */
+    fun holds(route: Route) = route != top && route in routes
+
     val canPop: Boolean get() = routes.size > 1
 
     fun push(route: Route) {

@@ -45,6 +45,8 @@ import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.Shade
+import io.github.saif64.bubble.design.popIn
+import io.github.saif64.bubble.design.rememberEntrance
 import kotlin.math.roundToInt
 
 /** The long-press menu's message. [code] and [amount] add "Copy code" / "Copy amount" when the smart parser found one. */
@@ -76,9 +78,12 @@ fun BoxScope.MessageMenuOverlay(
     if (bubble == null) return
     val top = WindowInsets.statusBars
     val bottom = WindowInsets.navigationBars
+    // The reactions and the actions spring out of the bubble's own side.
+    val entrance = rememberEntrance()
+    val side = if (menu.outgoing) 1f else 0f
     Layout(
         content = {
-            ReactionBar(menu, onEvent)
+            Box(Modifier.popIn(entrance, TransformOrigin(side, 1f))) { ReactionBar(menu, onEvent) }
             Box(
                 Modifier.graphicsLayer(
                     scaleX = LIFT,
@@ -88,7 +93,7 @@ fun BoxScope.MessageMenuOverlay(
             ) {
                 MessageBubble(menu.text, menu.outgoing)
             }
-            Actions(menu, onEvent, onReply)
+            Box(Modifier.popIn(entrance, TransformOrigin(side, 0f))) { Actions(menu, onEvent, onReply) }
         },
         modifier = Modifier.matchParentSize(),
     ) { (bar, lifted, actions), constraints ->

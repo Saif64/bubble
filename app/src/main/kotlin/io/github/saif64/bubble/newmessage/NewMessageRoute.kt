@@ -22,6 +22,7 @@ import io.github.saif64.bubble.chat.AttachOverlay
 import io.github.saif64.bubble.chat.rememberAttachState
 import io.github.saif64.bubble.chat.rememberVoiceInput
 import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
@@ -65,7 +66,7 @@ fun NewMessageRoute(
             result.data?.data?.let { uri -> graph.contacts.picked(uri)?.let(vm::pick) }
         }
     Box(Modifier.fillMaxSize()) {
-        NewMessageScreen(state, vm.query, vm.draft, onEvent = { event ->
+        NewMessageScreen(state, vm.query, vm.draft, modifier = Modifier.heroContainer("compose"), onEvent = { event ->
             when (event) {
                 NewMessageEvent.Close -> {
                     onClose()

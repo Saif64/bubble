@@ -62,7 +62,10 @@ import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
+import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.design.hero
+import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
@@ -178,7 +181,10 @@ fun InboxScreen(
             item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
             item(key = "title") { Title(state.selecting, state.filter, onEvent) }
             if (state.pinned.isNotEmpty() && !state.selecting) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
-            items(state.conversations, key = { it.threadId }) { ConversationRow(it, state, onEvent) }
+            items(state.conversations, key = { it.threadId }) {
+                // Rows slide to their new place when a message reorders the list.
+                Box(Modifier.animateItem()) { ConversationRow(it, state, onEvent) }
+            }
             if (!state.loading && state.conversations.isEmpty() && state.pinned.isEmpty()) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }
@@ -358,7 +364,7 @@ private fun PinnedGrid(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box {
-                            Avatar(item.title, item.photoUri, 68.dp)
+                            Avatar(item.title, item.photoUri, 68.dp, Modifier.hero(avatarHeroKey(item.threadId)))
                             if (item.unread) {
                                 Box(
                                     Modifier
@@ -417,7 +423,9 @@ private fun ConversationRow(
                 Check(selected)
                 Spacer(Modifier.width(10.dp))
             }
-            Avatar(item.title, item.photoUri, 40.dp)
+            // A pinned chat's picture flies from the pinned circle instead: two with one key would fight.
+            val pinnedAbove = !state.selecting && state.pinned.any { it.threadId == item.threadId }
+            Avatar(item.title, item.photoUri, 40.dp, if (pinnedAbove) Modifier else Modifier.hero(avatarHeroKey(item.threadId)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row {
@@ -527,7 +535,12 @@ private fun BottomBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FloatingPill(onClick = { onEvent(InboxEvent.Search) }, height = 48.dp, contentPadding = 16.dp, modifier = Modifier.weight(1f)) {
+            FloatingPill(
+                onClick = { onEvent(InboxEvent.Search) },
+                height = 48.dp,
+                contentPadding = 16.dp,
+                modifier = Modifier.weight(1f).heroContainer("search"),
+            ) {
                 Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
                 Text(
                     stringResource(R.string.inbox_search),
@@ -537,9 +550,14 @@ private fun BottomBar(
                 )
                 Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
             }
-            FloatingCircleButton(BubbleIcons.Compose, stringResource(R.string.inbox_compose), {
-                onEvent(InboxEvent.NewMessage)
-            }, size = 48.dp, iconSize = 20.dp)
+            FloatingCircleButton(
+                BubbleIcons.Compose,
+                stringResource(R.string.inbox_compose),
+                { onEvent(InboxEvent.NewMessage) },
+                modifier = Modifier.heroContainer("compose"),
+                size = 48.dp,
+                iconSize = 20.dp,
+            )
         }
     }
 }

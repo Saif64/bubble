@@ -83,6 +83,7 @@ fun SearchScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     focus: FocusRequester = FocusRequester(),
+    fieldModifier: Modifier = Modifier,
 ) {
     Column(
         modifier
@@ -97,7 +98,7 @@ fun SearchScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier
+                fieldModifier
                     .weight(1f)
                     .height(42.dp)
                     .floatingSurface(RoundedCornerShape(21.dp))

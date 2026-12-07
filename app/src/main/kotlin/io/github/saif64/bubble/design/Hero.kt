@@ -1,0 +1,30 @@
+package io.github.saif64.bubble.design
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+
+/** Set around the app's screens; null in previews and screenshot tests, where the hero modifiers do nothing. */
+val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+val LocalHeroVisibility = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** The same picture on two screens flies from one to the other, as a Flutter `Hero` does. */
+@Composable
+fun Modifier.hero(key: String): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val visibility = LocalHeroVisibility.current ?: return this
+    return with(shared) { this@hero.sharedElement(rememberSharedContentState(key), visibility) }
+}
+
+/** A control that grows into the screen it opens: the two share their bounds and cross-fade inside them. */
+@Composable
+fun Modifier.heroContainer(key: String): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val visibility = LocalHeroVisibility.current ?: return this
+    return with(shared) { this@heroContainer.sharedBounds(rememberSharedContentState(key), visibility) }
+}
+
+fun avatarHeroKey(threadId: Long) = "avatar/$threadId"

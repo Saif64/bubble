@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,8 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.Shade
+import io.github.saif64.bubble.design.popIn
+import io.github.saif64.bubble.design.rememberEntrance
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One line of the filter menu: a smart inbox category and how many chats it holds. */
@@ -87,12 +90,15 @@ fun BoxScope.FilterMenu(
     BackHandler(onBack = onDismiss)
     Shade(onDismiss, alpha = 0.5f)
     val shape = RoundedCornerShape(16.dp)
+    val entrance = rememberEntrance()
     Column(
         Modifier
             .align(Alignment.TopEnd)
             .windowInsetsPadding(WindowInsets.statusBars)
             // 100dp from the top of the mockup's phone, less its 28dp status bar.
             .padding(top = 72.dp, end = 12.dp)
+            // Grows out of the filter button above its right edge.
+            .popIn(entrance, TransformOrigin(1f, 0f))
             .width(IntrinsicSize.Max)
             .widthIn(min = 220.dp)
             .dropShadow(shape, Shadow(radius = 30.dp, color = Color.Black, offset = DpOffset(0.dp, 12.dp), alpha = 0.8f))

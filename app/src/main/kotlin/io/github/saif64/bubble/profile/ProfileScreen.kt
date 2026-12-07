@@ -113,6 +113,7 @@ fun ProfileScreen(
     blockValue: TextFieldState,
     onEvent: (ProfileEvent) -> Unit,
     modifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
         Column(
@@ -137,7 +138,7 @@ fun ProfileScreen(
                     )
                 }
             }
-            Header(state)
+            Header(state, avatarModifier)
             Actions(state, onEvent)
             SectionHeader(stringResource(R.string.profile_just_for, state.title), top = 2.dp)
             Group {
@@ -206,10 +207,13 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun Header(state: ProfileUiState) {
+private fun Header(
+    state: ProfileUiState,
+    avatarModifier: Modifier,
+) {
     // 12dp under the header in the mockup, less the action buttons' 5dp touch margin.
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Avatar(state.title, state.photoUri, 92.dp)
+        Avatar(state.title, state.photoUri, 92.dp, avatarModifier)
         Spacer(Modifier.height(8.dp))
         Text(
             state.title,

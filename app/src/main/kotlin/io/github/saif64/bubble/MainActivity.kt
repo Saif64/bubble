@@ -13,7 +13,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -30,8 +43,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.design.LocalHeroVisibility
 import io.github.saif64.bubble.design.LocalPalette
+import io.github.saif64.bubble.design.LocalSharedScope
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -176,109 +192,165 @@ private fun AppScreens(
         stack.pop()
     }
     BackHandler(enabled = stack.canPop, onBack = back)
-    val route = stack.top
-    saved.SaveableStateProvider(route.key) {
-        when (route) {
-            Route.Inbox -> {
-                val inbox = inboxViewModel(graph)
-                val state by inbox.state.collectAsStateWithLifecycle()
-                InboxScreen(state, onEvent = { event ->
-                    when (event) {
-                        is InboxEvent.Open -> {
-                            stack.push(Route.Chat(event.threadId))
+    SharedTransitionLayout(Modifier.background(BubbleColors.Background)) {
+        AnimatedContent(
+            targetState = stack.top,
+            transitionSpec = { screenTransition(forward = stack.holds(initialState), initialState, targetState) },
+            contentKey = { it.key },
+            label = "screen",
+        ) { route ->
+            CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalHeroVisibility provides this) {
+                saved.SaveableStateProvider(route.key) {
+                    when (route) {
+                        Route.Inbox -> {
+                            val inbox = inboxViewModel(graph)
+                            val state by inbox.state.collectAsStateWithLifecycle()
+                            InboxScreen(state, onEvent = { event ->
+                                when (event) {
+                                    is InboxEvent.Open -> {
+                                        stack.push(Route.Chat(event.threadId))
+                                    }
+
+                                    InboxEvent.NewMessage -> {
+                                        stack.push(Route.NewMessage())
+                                    }
+
+                                    InboxEvent.Settings -> {
+                                        stack.push(Route.Settings())
+                                    }
+
+                                    is InboxEvent.PickFilter -> {
+                                        when (event.key) {
+                                            SmartCategory.Codes.name -> {
+                                                stack
+                                                    .push(
+                                                        Route.Codes,
+                                                    ).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                            }
+
+                                            SmartCategory.Money.name -> {
+                                                stack
+                                                    .push(
+                                                        Route.Money,
+                                                    ).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                            }
+
+                                            Filters.SCHEDULED -> {
+                                                stack.push(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                            }
+
+                                            else -> {
+                                                inbox.onEvent(event)
+                                            }
+                                        }
+                                    }
+
+                                    InboxEvent.Search -> {
+                                        stack.push(Route.Search())
+                                    }
+
+                                    else -> {
+                                        inbox.onEvent(event)
+                                    }
+                                }
+                            })
                         }
 
-                        InboxEvent.NewMessage -> {
-                            stack.push(Route.NewMessage())
+                        is Route.Chat -> {
+                            ChatRoute(
+                                graph,
+                                route.threadId,
+                                onBack = back,
+                                onProfile = { stack.push(Route.Profile(route.threadId)) },
+                                onForward = { stack.push(Route.NewMessage(body = it)) },
+                                onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
+                            )
                         }
 
-                        InboxEvent.Settings -> {
-                            stack.push(Route.Settings())
-                        }
-
-                        is InboxEvent.PickFilter -> {
-                            when (event.key) {
-                                SmartCategory.Codes.name -> stack.push(Route.Codes).also { inbox.onEvent(InboxEvent.CloseFilter) }
-                                SmartCategory.Money.name -> stack.push(Route.Money).also { inbox.onEvent(InboxEvent.CloseFilter) }
-                                Filters.SCHEDULED -> stack.push(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
-                                else -> inbox.onEvent(event)
+                        Route.Codes, Route.Money -> {
+                            val inbox = inboxViewModel(graph)
+                            // The filter button goes back to the inbox with its menu open.
+                            val filter = {
+                                back()
+                                inbox.onEvent(InboxEvent.Filter)
                             }
+                            val open = { id: Long -> stack.push(Route.Chat(id)) }
+                            if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
                         }
 
-                        InboxEvent.Search -> {
-                            stack.push(Route.Search())
+                        Route.Scheduled -> {
+                            ScheduledRoute(graph, onBack = back)
                         }
 
-                        else -> {
-                            inbox.onEvent(event)
+                        is Route.Search -> {
+                            SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { stack.push(Route.Chat(it)) }, onCancel = back)
+                        }
+
+                        is Route.Settings -> {
+                            SettingsRoute(graph, route.page, onOpen = { stack.push(Route.Settings(it)) }, onBack = back)
+                        }
+
+                        is Route.Profile -> {
+                            ProfileRoute(
+                                graph,
+                                route.threadId,
+                                onBack = back,
+                                onSearch = { stack.push(Route.Search(route.threadId)) },
+                                onDeleted = { stack.popToRoot() },
+                                onMedia = { stack.push(Route.Media(route.threadId)) },
+                            )
+                        }
+
+                        is Route.Media -> {
+                            MediaRoute(graph, route.threadId, onBack = back)
+                        }
+
+                        is Route.NewMessage -> {
+                            NewMessageRoute(
+                                graph,
+                                route.key,
+                                route.to,
+                                route.body,
+                                onClose = back,
+                                onSent = { threadId ->
+                                    saved.removeState(route.key)
+                                    stack.replaceTop(Route.Chat(threadId))
+                                },
+                                onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
+                            )
                         }
                     }
-                })
-            }
-
-            is Route.Chat -> {
-                ChatRoute(
-                    graph,
-                    route.threadId,
-                    onBack = back,
-                    onProfile = { stack.push(Route.Profile(route.threadId)) },
-                    onForward = { stack.push(Route.NewMessage(body = it)) },
-                    onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
-                )
-            }
-
-            Route.Codes, Route.Money -> {
-                val inbox = inboxViewModel(graph)
-                // The filter button goes back to the inbox with its menu open.
-                val filter = {
-                    back()
-                    inbox.onEvent(InboxEvent.Filter)
                 }
-                val open = { id: Long -> stack.push(Route.Chat(id)) }
-                if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
             }
+        }
+    }
+}
 
-            Route.Scheduled -> {
-                ScheduledRoute(graph, onBack = back)
-            }
+private const val SLIDE_MS = 380
 
-            is Route.Search -> {
-                SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { stack.push(Route.Chat(it)) }, onCancel = back)
-            }
+/**
+ * Screens that grow out of what was tapped (New message, Search) cross-fade while their bounds move; the rest slide
+ * over each other as on iOS, with the one underneath moving a quarter as far.
+ */
+private fun screenTransition(
+    forward: Boolean,
+    from: Route,
+    to: Route,
+): ContentTransform {
+    fun <T> motion() = tween<T>(SLIDE_MS, easing = FastOutSlowInEasing)
+    val grows = listOf(from, to).any { it is Route.NewMessage || it is Route.Search }
+    return when {
+        grows -> {
+            fadeIn(motion()) togetherWith fadeOut(motion())
+        }
 
-            is Route.Settings -> {
-                SettingsRoute(graph, route.page, onOpen = { stack.push(Route.Settings(it)) }, onBack = back)
-            }
+        forward -> {
+            slideInHorizontally(motion()) { it } togetherWith slideOutHorizontally(motion()) { -it / 4 } + fadeOut(motion())
+        }
 
-            is Route.Profile -> {
-                ProfileRoute(
-                    graph,
-                    route.threadId,
-                    onBack = back,
-                    onSearch = { stack.push(Route.Search(route.threadId)) },
-                    onDeleted = { stack.popToRoot() },
-                    onMedia = { stack.push(Route.Media(route.threadId)) },
-                )
-            }
-
-            is Route.Media -> {
-                MediaRoute(graph, route.threadId, onBack = back)
-            }
-
-            is Route.NewMessage -> {
-                NewMessageRoute(
-                    graph,
-                    route.key,
-                    route.to,
-                    route.body,
-                    onClose = back,
-                    onSent = { threadId ->
-                        saved.removeState(route.key)
-                        stack.replaceTop(Route.Chat(threadId))
-                    },
-                    onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
-                )
-            }
+        else -> {
+            (slideInHorizontally(motion()) { -it / 4 } + fadeIn(motion()) togetherWith slideOutHorizontally(motion()) { it })
+                .apply { targetContentZIndex = -1f }
         }
     }
 }

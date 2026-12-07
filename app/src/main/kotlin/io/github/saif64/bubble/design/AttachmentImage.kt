@@ -72,7 +72,14 @@ fun PhotoViewer(
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
-    Box(Modifier.fillMaxSize().background(Color.Black).clickable(onClick = {})) {
+    val entrance = rememberEntrance()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .popIn(entrance)
+            .background(Color.Black)
+            .clickable(onClick = {}),
+    ) {
         UriImage(uri, Modifier.fillMaxSize(), width = 1600, scale = ContentScale.Fit)
         Box(Modifier.safeDrawingPadding().padding(8.dp)) {
             FloatingCircleButton(BubbleIcons.Close, stringResource(R.string.colour_close), onClose)
