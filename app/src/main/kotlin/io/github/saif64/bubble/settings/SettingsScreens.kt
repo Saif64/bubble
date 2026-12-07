@@ -54,6 +54,8 @@ enum class SettingsPageId(
     Reactions("reactions"),
     SendFrom("sendfrom"),
     SmartInbox("smart"),
+    Wallpaper("wallpaper"),
+    Icon("icon"),
 }
 
 /** The approved "Settings" screen: a grouped list whose rows open the pages below it. */
@@ -69,7 +71,7 @@ fun SettingsScreen(
             GroupRow(
                 stringResource(R.string.settings_appearance),
                 onClick = { onOpen(SettingsPageId.Appearance) },
-                value = stringResource(R.string.settings_appearance_value),
+                value = appearanceSummary(settings),
                 chevron = true,
                 leading = { RowIcon(BubbleIcons.Palette, BubbleColors.Accent) },
             )

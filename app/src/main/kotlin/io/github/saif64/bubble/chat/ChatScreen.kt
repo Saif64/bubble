@@ -80,9 +80,11 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleLook
 import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
+import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
@@ -180,8 +182,11 @@ fun ChatScreen(
     draft: TextFieldState,
     onEvent: (ChatEvent) -> Unit,
     modifier: Modifier = Modifier,
+    wallpaper: ChatWallpaper = ChatWallpaper(),
 ) {
     val density = LocalDensity.current
+    // Over a wallpaper the header and composer fade into a soft shade instead of the background colour.
+    val fade = if (wallpaper.choice == 0) BubbleColors.Background else Color.Black.copy(alpha = 0.45f)
     var headerHeight by remember { mutableStateOf(0.dp) }
     var composerHeight by remember { mutableStateOf(0.dp) }
     val list = rememberLazyListState()
@@ -197,6 +202,7 @@ fun ChatScreen(
     Box(modifier.fillMaxSize().background(BubbleColors.Background).onGloballyPositioned { origin = it.positionInRoot() }) {
         // Everything behind the long-press menu blurs (screen 2).
         val behind = if (menu != null) Modifier.blur(3.dp) else Modifier
+        Wallpaper(wallpaper, Modifier.matchParentSize().then(behind))
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().then(behind),
@@ -208,6 +214,7 @@ fun ChatScreen(
         Header(
             state,
             onEvent,
+            fade,
             Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
         )
         Composer(
@@ -221,6 +228,7 @@ fun ChatScreen(
             onSend = { onEvent(ChatEvent.Send) },
             onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
             focus = focus,
+            fade = fade,
             onSendLater = { onEvent(ChatEvent.SendLater) },
             modifier =
                 Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
@@ -438,6 +446,7 @@ private val InfoField.label
 private fun Header(
     state: ChatUiState,
     onEvent: (ChatEvent) -> Unit,
+    fade: Color,
     modifier: Modifier,
 ) {
     Row(
@@ -445,7 +454,7 @@ private fun Header(
             modifier
                 .fillMaxWidth()
                 // Messages fade out as they scroll up under the header.
-                .background(Brush.verticalGradient(0.8f to BubbleColors.Background, 1f to Color.Transparent))
+                .background(Brush.verticalGradient(0.8f to fade, 1f to Color.Transparent))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 // The buttons' 48dp touch targets add 5dp round each 38dp circle; the mockup pads 6/12/10.
                 .padding(start = 7.dp, end = 7.dp, top = 1.dp, bottom = 10.dp),

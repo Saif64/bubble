@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -66,6 +67,9 @@ class AppGraph(
         })
     val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), ::classify)
     val smart = SmartRepository(db.messageMeta(), db.categoryOverrides(), messages, settings, io)
+
+    /** Bumped when a new wallpaper photo is saved, so open screens reload it. */
+    val wallpaperVersion = MutableStateFlow(0)
 
     /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
     val scope = CoroutineScope(SupervisorJob() + io)

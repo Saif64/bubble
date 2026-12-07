@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThreadPrefs
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.LocalOwnBubble
@@ -31,6 +32,7 @@ import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
 import io.github.saif64.bubble.schedule.rememberScheduleWords
+import io.github.saif64.bubble.settings.rememberWallpaper
 import kotlinx.coroutines.launch
 
 /** Connects [ChatScreen] to its ViewModel, the system dialer and speech input. */
@@ -80,9 +82,11 @@ fun ChatRoute(
 
     val label = stringResource(R.string.app_name)
     val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    val wallpaper = rememberWallpaper(graph, settings)
     CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
         Box(Modifier.fillMaxSize()) {
-            ChatScreen(state, chat.draft, onEvent = { event ->
+            ChatScreen(state, chat.draft, wallpaper = wallpaper, onEvent = { event ->
                 when (event) {
                     ChatEvent.SendLater -> {
                         later = SendLater(sendAt = quickTimes().first())

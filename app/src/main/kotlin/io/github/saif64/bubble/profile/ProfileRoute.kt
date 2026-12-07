@@ -8,15 +8,26 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.chat.dial
+import io.github.saif64.bubble.design.BubbleColors
+import io.github.saif64.bubble.design.ColorSheet
+import kotlinx.coroutines.launch
 
 /** Connects [ProfileScreen] to its ViewModel and to Android's contact editor, picker and conversation settings. */
 @Composable
@@ -42,64 +53,85 @@ fun ProfileRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             result.data?.data?.let { uri -> graph.contacts.picked(uri)?.let { vm.blockValue.setTextAndPlaceCursorAtEnd(it.number) } }
         }
-    ProfileScreen(state, vm.blockValue, onEvent = { event ->
-        when (event) {
-            ProfileEvent.Back -> {
-                onBack()
-            }
+    var picking by remember { mutableStateOf(false) }
 
-            ProfileEvent.Call -> {
-                state.callNumber?.let { dial(context, it) }
-            }
+    fun colour(argb: Int?) {
+        graph.scope.launch { graph.threadPrefs.setBubbleColor(threadId, argb) }
+        picking = false
+    }
+    Box(Modifier.fillMaxSize()) {
+        ProfileScreen(state, vm.blockValue, onEvent = { event ->
+            when (event) {
+                ProfileEvent.Back -> {
+                    onBack()
+                }
 
-            ProfileEvent.Edit -> {
-                vm.address?.let { context.launch(editContact(vm.contactUri, it)) }
-            }
+                ProfileEvent.Call -> {
+                    state.callNumber?.let { dial(context, it) }
+                }
 
-            ProfileEvent.Sound -> {
-                vm.address?.let { context.launch(graph.notifier.conversationSettings(threadId, vm.title, it)) }
-            }
+                ProfileEvent.Edit -> {
+                    vm.address?.let { context.launch(editContact(vm.contactUri, it)) }
+                }
 
-            ProfileEvent.ToggleMute -> {
-                vm.toggleMute()
-            }
+                ProfileEvent.Sound -> {
+                    vm.address?.let { context.launch(graph.notifier.conversationSettings(threadId, vm.title, it)) }
+                }
 
-            ProfileEvent.TogglePin -> {
-                vm.togglePin()
-            }
+                ProfileEvent.ToggleMute -> {
+                    vm.toggleMute()
+                }
 
-            ProfileEvent.Block -> {
-                vm.block()
-            }
+                ProfileEvent.TogglePin -> {
+                    vm.togglePin()
+                }
 
-            is ProfileEvent.ConfirmBlock -> {
-                vm.confirmBlock(event.type, event.value)
-            }
+                ProfileEvent.Block -> {
+                    vm.block()
+                }
 
-            ProfileEvent.PickContact -> {
-                context.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), picker::launch)
-            }
+                is ProfileEvent.ConfirmBlock -> {
+                    vm.confirmBlock(event.type, event.value)
+                }
 
-            ProfileEvent.Delete -> {
-                vm.askDelete()
-            }
+                ProfileEvent.PickContact -> {
+                    context.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), picker::launch)
+                }
 
-            ProfileEvent.ConfirmDelete -> {
-                vm.confirmDelete(onDeleted)
-            }
+                ProfileEvent.Delete -> {
+                    vm.askDelete()
+                }
 
-            ProfileEvent.DismissSheet -> {
-                vm.dismissSheet()
-            }
+                ProfileEvent.ConfirmDelete -> {
+                    vm.confirmDelete(onDeleted)
+                }
 
-            ProfileEvent.Search -> {
-                onSearch()
-            }
+                ProfileEvent.DismissSheet -> {
+                    vm.dismissSheet()
+                }
 
-            // shortcut: bubble colour (screen 24, slice 11) and photos & links (screen 21, slice 12b).
-            ProfileEvent.BubbleColour, ProfileEvent.PhotosAndLinks -> {}
+                ProfileEvent.Search -> {
+                    onSearch()
+                }
+
+                // shortcut: bubble colour (screen 24, slice 11) and photos & links (screen 21, slice 12b).
+                ProfileEvent.BubbleColour -> {
+                    picking = true
+                }
+
+                ProfileEvent.PhotosAndLinks -> {}
+            }
+        })
+        if (picking) {
+            ColorSheet(
+                stringResource(R.string.colour_title_theirs),
+                state.bubbleColor ?: BubbleColors.Accent,
+                onDone = ::colour,
+                onDismiss = { picking = false },
+                onDefault = if (state.bubbleColor != null) ({ colour(null) }) else null,
+            )
         }
-    })
+    }
 }
 
 /** Android's contact editor: the saved contact, or a new one with this number filled in. Bubble never writes contacts. */
