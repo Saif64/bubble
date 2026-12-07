@@ -147,7 +147,6 @@ private fun BubbleRoot(
     LifecycleResumeEffect(Unit) {
         isDefault = SmsRole.isHeld(context)
         if (isDefault) prefs.edit { putBoolean(KEY_WAS_DEFAULT, true) }
-        graph.contacts.clear()
         onPauseOrDispose { }
     }
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }

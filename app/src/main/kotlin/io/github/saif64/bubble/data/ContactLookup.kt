@@ -4,12 +4,17 @@ import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.PhoneLookup
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ContactInfo(
     val name: String?,
@@ -34,13 +39,33 @@ class ContactLookup(
     private val resolver: ContentResolver = context.contentResolver,
 ) {
     private val cache = ConcurrentHashMap<String, ContactInfo>()
+    private val changed = MutableStateFlow(0)
+
+    /** Bumped whenever looked-up names and photos are dropped, so lists showing them can reload. */
+    val version: StateFlow<Int> = changed
+
+    private val watching = AtomicBoolean(false)
+    private val observer =
+        object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) = clear()
+        }
 
     fun find(address: String): ContactInfo {
         if (!hasPermission()) return ContactInfo(null, null)
+        // Watched only once the permission is held: the contacts provider refuses observers without it.
+        if (watching.compareAndSet(false, true)) resolver.registerContentObserver(Contacts.CONTENT_URI, true, observer)
         return cache.getOrPut(address) { query(address) }
     }
 
-    fun clear() = cache.clear()
+    fun clear() {
+        cache.clear()
+        changed.update { it + 1 }
+    }
+
+    /** Looks [address] up again next time, after it was edited in Android's contact editor. */
+    fun forget(address: String) {
+        cache.remove(address)
+    }
 
     /**
      * Contacts whose name or number matches [query] (all of them for a blank query), one row per number,

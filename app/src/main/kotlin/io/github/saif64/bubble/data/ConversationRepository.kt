@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -66,8 +67,8 @@ class ConversationRepository(
     private val mms: MmsStore = MmsStore(resolver),
 ) {
     fun conversations(): Flow<List<Conversation>> =
-        resolver
-            .changes(MMS_SMS)
+        combine(resolver.changes(MMS_SMS), contacts.version) { _, _ -> }
+            .conflate()
             .map { loadConversations() }
             .flowOn(io)
 

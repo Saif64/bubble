@@ -52,8 +52,8 @@ class ProfileViewModel(
     fun refresh() {
         viewModelScope.launch {
             withContext(io) {
+                address?.let(contacts::forget)
                 conversation.value = conversations.conversation(threadId)
-                contacts.clear()
                 address?.let { contact.value = contacts.find(it) }
                 sound.value = notifier.soundName(threadId)
             }
