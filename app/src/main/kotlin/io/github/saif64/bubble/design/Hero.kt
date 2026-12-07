@@ -1,11 +1,14 @@
 package io.github.saif64.bubble.design
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 
 /** Set around the app's screens; null in previews and screenshot tests, where the hero modifiers do nothing. */
 val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
@@ -16,7 +19,7 @@ val LocalHeroVisibility = compositionLocalOf<AnimatedVisibilityScope?> { null }
 fun Modifier.hero(key: String): Modifier {
     val shared = LocalSharedScope.current ?: return this
     val visibility = LocalHeroVisibility.current ?: return this
-    return with(shared) { this@hero.sharedElement(rememberSharedContentState(key), visibility) }
+    return with(shared) { this@hero.sharedElement(rememberSharedContentState(key), visibility, boundsTransform = ScreenBounds) }
 }
 
 /** A control that grows into the screen it opens: the two share their bounds and cross-fade inside them. */
@@ -24,7 +27,10 @@ fun Modifier.hero(key: String): Modifier {
 fun Modifier.heroContainer(key: String): Modifier {
     val shared = LocalSharedScope.current ?: return this
     val visibility = LocalHeroVisibility.current ?: return this
-    return with(shared) { this@heroContainer.sharedBounds(rememberSharedContentState(key), visibility) }
+    return with(shared) { this@heroContainer.sharedBounds(rememberSharedContentState(key), visibility, boundsTransform = ScreenBounds) }
 }
+
+/** Flights move on the screen's own clock, so a picture lands as its screen settles. */
+private val ScreenBounds = BoundsTransform { _, _ -> screenMotion(Rect.VisibilityThreshold) }
 
 fun avatarHeroKey(threadId: Long) = "avatar/$threadId"

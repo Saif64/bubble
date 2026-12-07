@@ -1,6 +1,8 @@
 package io.github.saif64.bubble.design
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +11,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+
+/**
+ * The one motion for screen changes and everything that flies between screens (ADR-007): no bounce, settled in
+ * about 400 ms. Slides, cross-fades and shared bounds all use it, so they move as one.
+ */
+fun <T> screenMotion(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = SCREEN_STIFFNESS, visibilityThreshold = visibilityThreshold)
+
+private const val SCREEN_STIFFNESS = 300f
 
 /** 0 to 1 as a sheet, menu or viewer appears: a quick spring with a little give, the way ColorOS opens things. */
 @Composable

@@ -16,8 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +48,7 @@ import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.design.LocalHeroVisibility
 import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.LocalSharedScope
+import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -325,8 +326,6 @@ private fun AppScreens(
     }
 }
 
-private const val SLIDE_MS = 380
-
 /**
  * Screens that grow out of what was tapped (New message, Search) cross-fade while their bounds move; the rest slide
  * over each other as on iOS, with the one underneath moving a quarter as far.
@@ -336,19 +335,20 @@ private fun screenTransition(
     from: Route,
     to: Route,
 ): ContentTransform {
-    fun <T> motion() = tween<T>(SLIDE_MS, easing = FastOutSlowInEasing)
+    val slide = screenMotion(IntOffset.VisibilityThreshold)
+    val fade = screenMotion<Float>()
     val grows = listOf(from, to).any { it is Route.NewMessage || it is Route.Search }
     return when {
         grows -> {
-            fadeIn(motion()) togetherWith fadeOut(motion())
+            fadeIn(fade) togetherWith fadeOut(fade)
         }
 
         forward -> {
-            slideInHorizontally(motion()) { it } togetherWith slideOutHorizontally(motion()) { -it / 4 } + fadeOut(motion())
+            slideInHorizontally(slide) { it } togetherWith slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade)
         }
 
         else -> {
-            (slideInHorizontally(motion()) { -it / 4 } + fadeIn(motion()) togetherWith slideOutHorizontally(motion()) { it })
+            (slideInHorizontally(slide) { -it / 4 } + fadeIn(fade) togetherWith slideOutHorizontally(slide) { it })
                 .apply { targetContentZIndex = -1f }
         }
     }
