@@ -110,6 +110,9 @@ sealed interface NewMessageEvent {
     data object Send : NewMessageEvent
 
     data object SwitchSim : NewMessageEvent
+
+    /** Long-press on send. */
+    data object SendLater : NewMessageEvent
 }
 
 private val TitleText = BubbleType.Default.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -185,6 +188,7 @@ fun NewMessageScreen(
             onVoice = { onEvent(NewMessageEvent.Voice) },
             onSend = { onEvent(NewMessageEvent.Send) },
             onSwitchSim = { onEvent(NewMessageEvent.SwitchSim) },
+            onSendLater = { onEvent(NewMessageEvent.SendLater) },
             fade = BubbleColors.Sheet,
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } },
         )

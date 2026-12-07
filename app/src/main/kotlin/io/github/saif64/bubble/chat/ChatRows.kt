@@ -52,6 +52,7 @@ sealed interface ChatRow {
         val id: Long,
         val text: String,
         val time: String,
+        val failed: Boolean = false,
     ) : ChatRow {
         override val key = "s$id"
     }

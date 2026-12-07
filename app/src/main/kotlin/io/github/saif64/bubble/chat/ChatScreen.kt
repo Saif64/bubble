@@ -153,6 +153,14 @@ sealed interface ChatEvent {
 
     /** Closes the menu or the delete sheet. */
     data object Dismiss : ChatEvent
+
+    /** Long-press on send: the Send later sheet. */
+    data object SendLater : ChatEvent
+
+    /** Tap on a scheduled (dashed) bubble. */
+    data class EditScheduled(
+        val id: Long,
+    ) : ChatEvent
 }
 
 /** Text inside the thread uses the mockup's 1.3 line height. */
@@ -213,6 +221,7 @@ fun ChatScreen(
             onSend = { onEvent(ChatEvent.Send) },
             onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
             focus = focus,
+            onSendLater = { onEvent(ChatEvent.SendLater) },
             modifier =
                 Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
                     composerHeight =
@@ -272,10 +281,17 @@ private fun ThreadRow(
         }
 
         is ChatRow.Scheduled -> {
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.End) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp).clickable(role = Role.Button) { onEvent(ChatEvent.EditScheduled(row.id)) },
+                horizontalAlignment = Alignment.End,
+            ) {
                 MessageBubble(row.text, outgoing = true, look = BubbleLook.Scheduled)
                 Spacer(Modifier.height(2.dp))
-                Meta(stringResource(R.string.chat_scheduled, row.time), BubbleColors.TextSecondary, icon = BubbleIcons.Clock)
+                if (row.failed) {
+                    Meta(stringResource(R.string.chat_scheduled_failed), BubbleColors.Destructive, icon = BubbleIcons.Clock)
+                } else {
+                    Meta(stringResource(R.string.chat_scheduled, row.time), BubbleColors.TextSecondary, icon = BubbleIcons.Clock)
+                }
             }
         }
 

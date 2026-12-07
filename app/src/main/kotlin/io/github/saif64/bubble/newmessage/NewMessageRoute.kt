@@ -5,12 +5,21 @@ import android.content.Intent
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.chat.rememberVoiceInput
+import io.github.saif64.bubble.schedule.SendLater
+import io.github.saif64.bubble.schedule.SendLaterOverlay
+import io.github.saif64.bubble.schedule.quickTimes
 
 /** Connects [NewMessageScreen] to its ViewModel, the system contact picker and speech input. */
 @Composable
@@ -22,7 +31,11 @@ fun NewMessageRoute(
     onClose: () -> Unit,
     onSent: (threadId: Long) -> Unit,
 ) {
-    val vm = viewModel(key = key) { NewMessageViewModel(graph.contacts, graph.messages, graph.sender, graph.sims, graph.io, to, body) }
+    val vm =
+        viewModel(key = key) {
+            NewMessageViewModel(graph.contacts, graph.messages, graph.sender, graph.sims, graph.scheduler, graph.io, to, body)
+        }
+    var later by remember { mutableStateOf<SendLater?>(null) }
     val state by vm.state.collectAsStateWithLifecycle()
     val voice = rememberVoiceInput(vm.draft)
     // The picker grants read access to the one number chosen, so no contacts permission is needed for it.
@@ -30,47 +43,56 @@ fun NewMessageRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             result.data?.data?.let { uri -> graph.contacts.picked(uri)?.let(vm::pick) }
         }
-    NewMessageScreen(state, vm.query, vm.draft, onEvent = { event ->
-        when (event) {
-            NewMessageEvent.Close -> {
-                onClose()
-            }
+    Box(Modifier.fillMaxSize()) {
+        NewMessageScreen(state, vm.query, vm.draft, onEvent = { event ->
+            when (event) {
+                NewMessageEvent.Close -> {
+                    onClose()
+                }
 
-            is NewMessageEvent.Pick -> {
-                vm.pick(event.contact)
-            }
+                is NewMessageEvent.Pick -> {
+                    vm.pick(event.contact)
+                }
 
-            is NewMessageEvent.Remove -> {
-                vm.remove(event.recipient)
-            }
+                is NewMessageEvent.Remove -> {
+                    vm.remove(event.recipient)
+                }
 
-            NewMessageEvent.AddTyped -> {
-                vm.addTyped()
-            }
+                NewMessageEvent.AddTyped -> {
+                    vm.addTyped()
+                }
 
-            NewMessageEvent.PickContact -> {
-                try {
-                    picker.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI))
-                } catch (e: ActivityNotFoundException) {
-                    // No contacts app: typing a number still works.
+                NewMessageEvent.PickContact -> {
+                    try {
+                        picker.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI))
+                    } catch (e: ActivityNotFoundException) {
+                        // No contacts app: typing a number still works.
+                    }
+                }
+
+                NewMessageEvent.Voice -> {
+                    voice()
+                }
+
+                NewMessageEvent.Send -> {
+                    vm.send(onSent)
+                }
+
+                NewMessageEvent.SwitchSim -> {
+                    vm.switchSim()
+                }
+
+                NewMessageEvent.SendLater -> {
+                    later = SendLater(sendAt = quickTimes().first())
+                }
+
+                NewMessageEvent.Attach -> {
+                    // shortcut: the + sheet (screen 3) arrives with slice 12b.
                 }
             }
-
-            NewMessageEvent.Voice -> {
-                voice()
-            }
-
-            NewMessageEvent.Send -> {
-                vm.send(onSent)
-            }
-
-            NewMessageEvent.SwitchSim -> {
-                vm.switchSim()
-            }
-
-            NewMessageEvent.Attach -> {
-                // shortcut: the + sheet (screen 3) arrives with slice 12b.
-            }
+        })
+        later?.let { chosen ->
+            SendLaterOverlay(chosen, onChange = { later = it }, onSave = { vm.schedule(it, onSent) })
         }
-    })
+    }
 }

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.ContactHit
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.ScheduledMessage
+import io.github.saif64.bubble.schedule.Scheduler
+import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -35,6 +38,7 @@ class NewMessageViewModel(
     private val messages: MessageRepository,
     private val sender: SmsSender,
     private val sims: Sims,
+    private val scheduler: Scheduler,
     private val io: CoroutineDispatcher,
     to: List<String>,
     body: String,
@@ -127,6 +131,33 @@ class NewMessageViewModel(
                 draft.clearText()
                 onSent(threadId)
             }
+        }
+    }
+
+    /** Send later: queues the text and opens its chat, where it shows as a dashed bubble. */
+    fun schedule(
+        later: SendLater,
+        onScheduled: (threadId: Long) -> Unit,
+    ) {
+        val sendAt = later.sendAt ?: return
+        if (!state.value.canSend) return
+        val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
+        val body = draft.text.toString().trim()
+        val subId = state.value.sim?.subId ?: defaultSubId
+        viewModelScope.launch {
+            val threadId = withContext(io) { sender.threadId(address) }
+            scheduler.schedule(
+                ScheduledMessage(
+                    recipients = address,
+                    body = body,
+                    subId = subId,
+                    sendAt = sendAt,
+                    repeat = later.repeat,
+                    threadId = threadId,
+                ),
+            )
+            draft.clearText()
+            onScheduled(threadId)
         }
     }
 

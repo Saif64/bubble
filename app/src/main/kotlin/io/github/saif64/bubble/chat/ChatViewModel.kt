@@ -11,7 +11,13 @@ import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.ScheduleStatus
+import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.schedule.ScheduleWords
+import io.github.saif64.bubble.schedule.Scheduler
+import io.github.saif64.bubble.schedule.SendLater
+import io.github.saif64.bubble.schedule.scheduleLabel
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
@@ -36,6 +42,8 @@ class ChatViewModel(
     private val sims: Sims,
     private val settings: SettingsRepository,
     private val meta: MessageMetaRepository,
+    private val scheduler: Scheduler,
+    private val words: ScheduleWords,
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
@@ -66,9 +74,13 @@ class ChatViewModel(
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(messages.messages(threadId), simSettings, meta.localReactions()) { list, s, local ->
+        combine(messages.messages(threadId), simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+            val waiting =
+                queued.filter { it.threadId == threadId }.map {
+                    ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
+                }
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local),
+                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
                 simFor(s.sims, list, s.chosen, s.default),
             )
         }.flowOn(io)
@@ -167,6 +179,43 @@ class ChatViewModel(
         viewModelScope.launch {
             if (withContext(io) { sender.send(address, body, subId, prefs.value.deliveryReports) } == null) onNotStored()
         }
+    }
+
+    /** Schedules the draft for [sendAt] (Send later), or reschedules the text being edited. */
+    fun schedule(later: SendLater) {
+        val sendAt = later.sendAt ?: return
+        val editing = later.editing
+        viewModelScope.launch {
+            if (editing != null) {
+                scheduler.get(editing)?.let { scheduler.update(it.copy(sendAt = sendAt, repeat = later.repeat)) }
+                return@launch
+            }
+            val address = conversation.value?.addresses?.singleOrNull() ?: return@launch
+            val body = draft.text.toString().trim()
+            if (body.isEmpty()) return@launch
+            draft.clearText()
+            scheduler.schedule(
+                ScheduledMessage(
+                    recipients = address,
+                    body = body,
+                    subId = state.value.sim?.subId ?: defaultSubId.value,
+                    sendAt = sendAt,
+                    repeat = later.repeat,
+                    threadId = threadId,
+                ),
+            )
+        }
+    }
+
+    /** The scheduled text's current time and repeat, to open the sheet on. */
+    suspend fun scheduled(id: Long) = scheduler.get(id)
+
+    fun sendScheduledNow(id: Long) {
+        viewModelScope.launch { scheduler.sendNow(id) }
+    }
+
+    fun cancelScheduled(id: Long) {
+        viewModelScope.launch { scheduler.get(id)?.let { scheduler.cancel(it) } }
     }
 
     /** Screen 2's menu, with Copy code / Copy amount when the smart parser finds one in the message. */

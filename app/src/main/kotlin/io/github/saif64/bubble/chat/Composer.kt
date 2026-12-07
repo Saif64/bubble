@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +102,7 @@ fun Composer(
     modifier: Modifier = Modifier,
     fade: Color = BubbleColors.Background,
     focus: FocusRequester? = null,
+    onSendLater: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -132,7 +134,7 @@ fun Composer(
                 tint = BubbleColors.IconSoft,
             )
             Spacer(Modifier.width(3.dp))
-            Field(draft, placeholder, canSend, onVoice, onSend, Modifier.weight(1f), focus)
+            Field(draft, placeholder, canSend, onVoice, onSend, onSendLater, Modifier.weight(1f), focus)
         }
     }
 }
@@ -144,6 +146,7 @@ private fun Field(
     canSend: Boolean,
     onVoice: () -> Unit,
     onSend: () -> Unit,
+    onSendLater: () -> Unit,
     modifier: Modifier,
     focus: FocusRequester?,
 ) {
@@ -187,10 +190,13 @@ private fun Field(
                     .padding(bottom = 5.dp)
                     .size(28.dp)
                     .background(BubbleColors.Accent, CircleShape)
-                    .clickable(
+                    // A long press schedules instead (spec §7).
+                    .combinedClickable(
                         enabled = canSend,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.chat_send),
+                        onLongClickLabel = stringResource(R.string.schedule_title),
+                        onLongClick = onSendLater,
                     ) { onSend() },
                 contentAlignment = Alignment.Center,
             ) {
