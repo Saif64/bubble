@@ -10,3 +10,4 @@
 **Features**
 - [bubble-sms-app](bubble-sms-app.md)
 - [Motion v1.1](bubble-motion.md)
+- [Sender merge](sender-merge.md)
