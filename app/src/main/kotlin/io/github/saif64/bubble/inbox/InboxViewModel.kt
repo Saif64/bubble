@@ -67,10 +67,13 @@ class InboxViewModel(
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
+            val pinnedChats = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct()
+
             fun shown(id: Long) = if (sel.filter == Filters.ALL) inAll(id) else (cats[id] ?: SmartCategory.People.name) == sel.filter
             InboxUiState(
-                pinned = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct().map { it.toItem() },
-                conversations = items.filter { shown(it.threadId) },
+                pinned = pinnedChats.map { it.toItem() },
+                // As on iOS, a pinned chat lives only in the grid above; select mode hides the grid and lists it again.
+                conversations = items.filter { shown(it.threadId) && (sel.on || pinnedChats.none { p -> p.threadId == it.threadId }) },
                 loading = false,
                 selecting = sel.on,
                 selected = sel.ids,
