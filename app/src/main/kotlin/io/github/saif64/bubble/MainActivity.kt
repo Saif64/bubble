@@ -28,11 +28,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.profile.ProfileRoute
+import io.github.saif64.bubble.schedule.ScheduledRoute
 import io.github.saif64.bubble.search.SearchRoute
 import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.smart.SmartCategory
@@ -41,6 +43,7 @@ import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -187,6 +190,7 @@ private fun AppScreens(
                             when (event.key) {
                                 SmartCategory.Codes.name -> stack.push(Route.Codes).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                 SmartCategory.Money.name -> stack.push(Route.Money).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                Filters.SCHEDULED -> stack.push(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                 else -> inbox.onEvent(event)
                             }
                         }
@@ -224,6 +228,10 @@ private fun AppScreens(
                 }
                 val open = { id: Long -> stack.push(Route.Chat(id)) }
                 if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
+            }
+
+            Route.Scheduled -> {
+                ScheduledRoute(graph, onBack = back)
             }
 
             is Route.Search -> {
@@ -265,6 +273,7 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.messages,
             graph.settings,
             graph.smart,
+            graph.scheduler.waiting().map { it.size },
             yesterday,
             hours = { res.getQuantityString(R.plurals.window_hours, it, it) },
             days = { res.getQuantityString(R.plurals.window_days, it, it) },

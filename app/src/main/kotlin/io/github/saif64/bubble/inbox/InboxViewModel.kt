@@ -12,6 +12,7 @@ import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.smart.SmartCategory
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ class InboxViewModel(
     private val messages: MessageRepository,
     private val settings: SettingsRepository,
     private val smart: SmartRepository,
+    scheduled: Flow<Int>,
     private val yesterday: String,
     private val hours: (Int) -> String,
     private val days: (Int) -> String,
@@ -59,8 +61,8 @@ class InboxViewModel(
             pinned,
             settings.settings,
             selection,
-            smart.threadCategories(),
-        ) { list, pins, s: AppSettings, sel, cats ->
+            combine(smart.threadCategories(), scheduled, ::Pair),
+        ) { list, pins, s: AppSettings, sel, (cats, waiting) ->
             val items = list.map { it.toItem() }
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
@@ -77,7 +79,7 @@ class InboxViewModel(
                 deleting = sel.deleting,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
-                filters = filters(items.map { it.threadId }, cats, s, ::inAll),
+                filters = filters(items.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, waiting),
                 cleanup = sel.cleanup?.let { Cleanup(it.kind.name, it.ids.size, it.window) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())

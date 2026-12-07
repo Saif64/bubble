@@ -39,6 +39,11 @@ sealed interface Route {
         override val key = "codes"
     }
 
+    /** Screen 14. */
+    data object Scheduled : Route {
+        override val key = "scheduled"
+    }
+
     /** Screen 8. */
     data object Money : Route {
         override val key = "money"
@@ -71,6 +76,10 @@ sealed interface Route {
 
                 key == Money.key -> {
                     Money
+                }
+
+                key == Scheduled.key -> {
+                    Scheduled
                 }
 
                 key.startsWith("chat/") -> {
