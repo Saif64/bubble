@@ -179,7 +179,7 @@ class Notifier(
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(BubbleColors.Accent.toArgb())
+        .setColor(BubbleColors.Green.toArgb())
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
@@ -202,7 +202,7 @@ class Notifier(
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(BubbleColors.Accent.toArgb())
+        .setColor(BubbleColors.Green.toArgb())
         .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
         .build()
 

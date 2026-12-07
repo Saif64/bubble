@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,7 +108,7 @@ fun BoxScope.BlockSheet(
             Text(
                 stringResource(R.string.block_number_action),
                 style = BubbleType.Default.copy(fontWeight = FontWeight.ExtraBold),
-                color = BubbleColors.TextPrimary,
+                color = Color.White,
             )
         }
     }

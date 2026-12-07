@@ -1,12 +1,15 @@
 package io.github.saif64.bubble.design
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -19,27 +22,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.AppSettings
 
-/** Colour tokens from the approved mockups (spec §6, `design/screens.html`). */
+/** Colour tokens (spec §6, `design/screens.html`). Themed ones come from [LocalPalette]; the rest never change. */
 object BubbleColors {
-    val Background = Color(0xFF000000)
-    val Surface = Color(0xFF1C1C1E)
-    val Surface2 = Color(0xFF2C2C2E)
-    val Surface3 = Color(0xFF3A3A3C)
-    val Sheet = Color(0xFF0C0C0D)
-    val Muted = Color(0xFF48484A)
-    val ChipFill = Color(0xFF173D24)
-    val Border = Color(0x1AFFFFFF)
-    val Separator = Color(0xFF2C2C2E)
-    val TextPrimary = Color(0xFFFFFFFF)
-    val TextBright = Color(0xFFE5E5EA)
-    val TextSoft = Color(0xFFC7C7CC)
-    val IconSoft = Color(0xFFAEAEB2)
-    val TextSecondary = Color(0xFF8E8E93)
-    val TextTertiary = Color(0xFF636366)
-    val Accent = Color(0xFF30D158)
-    val OnAccent = Color(0xFF00210C)
-    val IncomingBubble = Color(0xFF262628)
+    val Green = Color(0xFF30D158)
     val Destructive = Color(0xFFFF453A)
     val Blue = Color(0xFF0A84FF)
     val Indigo = Color(0xFF5E5CE6)
@@ -48,7 +35,82 @@ object BubbleColors {
     val Teal = Color(0xFF64D2FF)
     val Purple = Color(0xFFBF5AF2)
     val Magenta = Color(0xFFE2136E)
-    val ToggleOff = Color(0xFF39393D)
+
+    val Background: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.background
+
+    val Surface: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.surface
+
+    val Surface2: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.surface2
+
+    val Surface3: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.surface3
+
+    val Sheet: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.sheet
+
+    val Muted: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.muted
+
+    val ChipFill: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.chipFill
+
+    val Border: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.border
+
+    val Separator: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.separator
+
+    val TextPrimary: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textPrimary
+
+    val TextBright: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textBright
+
+    val TextSoft: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textSoft
+
+    val IconSoft: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.iconSoft
+
+    val TextSecondary: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textSecondary
+
+    val TextTertiary: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textTertiary
+
+    val Accent: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.accent
+
+    val OnAccent: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onAccent
+
+    val IncomingBubble: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.incomingBubble
+
+    val ToggleOff: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.toggleOff
 }
 
 object BubbleShapes {
@@ -119,18 +181,23 @@ private const val MOCKUP_WIDTH_DP = 300f
 /** Owner's iPhone sizing: every size is mockup px × 1.3, as on a 390pt screen. */
 private const val IPHONE_SCALE = 1.3f
 
-/** Bubble is always black (the designed theme); Material components inherit the same tokens. */
+/** Applies the chosen theme, colours and text size. The default is the designed black theme. */
 @Composable
-fun BubbleTheme(content: @Composable () -> Unit) {
+fun BubbleTheme(
+    settings: AppSettings = AppSettings(),
+    content: @Composable () -> Unit,
+) {
+    val palette = paletteOf(settings, isSystemInDarkTheme())
+    val scheme = if (palette.light) lightColorScheme() else darkColorScheme()
     MaterialTheme(
         colorScheme =
-            darkColorScheme(
-                primary = BubbleColors.Accent,
-                onPrimary = BubbleColors.OnAccent,
-                background = BubbleColors.Background,
-                onBackground = BubbleColors.TextPrimary,
-                surface = BubbleColors.Surface,
-                onSurface = BubbleColors.TextPrimary,
+            scheme.copy(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                background = palette.background,
+                onBackground = palette.textPrimary,
+                surface = palette.surface,
+                onSurface = palette.textPrimary,
                 error = BubbleColors.Destructive,
             ),
         typography = InterTypography,
@@ -139,7 +206,9 @@ fun BubbleTheme(content: @Composable () -> Unit) {
         val scale = (LocalConfiguration.current.smallestScreenWidthDp / MOCKUP_WIDTH_DP).coerceIn(1f, IPHONE_SCALE)
         val system = LocalDensity.current
         CompositionLocalProvider(
-            LocalDensity provides Density(system.density * scale, system.fontScale),
+            LocalPalette provides palette,
+            LocalOwnBubble provides palette.accent,
+            LocalDensity provides Density(system.density * scale, system.fontScale * settings.textScale),
             // Plain Text() gets the mockup's base text (Inter 14, normal line height) rather than Material's bodyLarge.
             LocalTextStyle provides BubbleType.Default,
             content = content,

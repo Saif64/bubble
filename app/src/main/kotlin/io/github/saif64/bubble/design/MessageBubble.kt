@@ -40,14 +40,20 @@ import androidx.compose.ui.unit.sp
  * The colour of your own bubbles here: the theme's by default, or a person's own colour inside their chat
  * (spec §6: per-person colours override through a CompositionLocal).
  */
-val LocalOwnBubble = staticCompositionLocalOf { BubbleColors.Accent }
+val LocalOwnBubble = staticCompositionLocalOf { BubbleColors.Green }
 
 /**
  * Text on your own bubble: white on the approved green (spec §17), otherwise white only while it stays readable
  * (4.5:1), else black.
  */
 fun textOnBubble(fill: Color): Color =
-    if (fill == BubbleColors.Accent || 1.05f / (fill.luminance() + 0.05f) >= 4.5f) BubbleColors.TextPrimary else Color.Black
+    if (fill == BubbleColors.Green ||
+        1.05f / (fill.luminance() + 0.05f) >= 4.5f
+    ) {
+        Color.White
+    } else {
+        Color.Black
+    }
 
 /** How a bubble is drawn: sent or received, waiting to send (dimmed, like a failed one), or scheduled (dashed). */
 enum class BubbleLook { Normal, Dimmed, Scheduled }
@@ -69,7 +75,8 @@ fun MessageBubble(
     look: BubbleLook = BubbleLook.Normal,
 ) {
     val shape = BubbleShape(outgoing, tail)
-    val fill = if (outgoing) LocalOwnBubble.current else BubbleColors.IncomingBubble
+    val own = LocalOwnBubble.current.let { if (LocalPalette.current.highContrast) it.readableUnderWhite() else it }
+    val fill = if (outgoing) own else BubbleColors.IncomingBubble
     Box(modifier.padding(top = if (reaction != null) 14.dp else 0.dp)) {
         Box(
             Modifier

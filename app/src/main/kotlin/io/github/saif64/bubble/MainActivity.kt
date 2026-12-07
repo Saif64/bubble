@@ -3,9 +3,11 @@ package io.github.saif64.bubble
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -27,7 +29,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -59,7 +63,11 @@ class MainActivity : ComponentActivity() {
         // After a restore the back stack already holds that screen; don't open it again.
         if (savedInstanceState == null) pending = routeOf(intent)
         setContent {
-            BubbleTheme { BubbleRoot(graph, pending, onOpened = { pending = null }) }
+            val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+            BubbleTheme(settings) {
+                SystemBarsFor(LocalPalette.current.light)
+                BubbleRoot(graph, pending, onOpened = { pending = null })
+            }
         }
     }
 
@@ -255,6 +263,20 @@ private fun AppScreens(
                 })
             }
         }
+    }
+}
+
+/** Status and navigation bar icons that stay visible on the chosen theme, whatever the system's is. */
+@Composable
+private fun ComponentActivity.SystemBarsFor(light: Boolean) {
+    LaunchedEffect(light) {
+        val style =
+            if (light) {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -49,6 +50,8 @@ data class SwipeLook(
     val label: Int,
 )
 
+@Composable
+@ReadOnlyComposable
 fun SwipeAction.look(): SwipeLook? =
     when (this) {
         SwipeAction.Pin -> SwipeLook(BubbleColors.Accent, BubbleColors.OnAccent, BubbleIcons.Pin, R.string.select_pin)

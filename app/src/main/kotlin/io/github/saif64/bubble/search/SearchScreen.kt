@@ -178,6 +178,7 @@ private fun Result(
     }
 }
 
+@Composable
 private fun highlight(
     text: String,
     match: IntRange?,

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,7 +38,23 @@ data class AppSettings(
     val promoCleanupAgreed: Boolean = false,
     /** What auto-deletion removed, newest first: "6 Dec · 6 codes". */
     val deletionLog: List<String> = emptyList(),
+    // Appearance.
+    val theme: ThemeMode = ThemeMode.Black,
+    /** Accent and own-bubble colour as ARGB; null is Bubble's green. */
+    val accent: Int? = null,
+    /** Index into the "Their bubbles" swatches. */
+    val theirBubble: Int = 0,
+    val textScale: Float = 1f,
+    val highContrast: Boolean = false,
+    /** 0 none, 1–4 the gradient presets, [WALLPAPER_PHOTO] the picked photo. */
+    val wallpaper: Int = 0,
+    val wallpaperDim: Float = 0.3f,
+    val appIcon: Int = 0,
 )
+
+enum class ThemeMode { Light, Dark, Black, Auto }
+
+const val WALLPAPER_PHOTO = 5
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore("settings")
 
@@ -63,6 +80,14 @@ class SettingsRepository(
                 codeCleanupAgreed = p[CODE_AGREED] ?: false,
                 promoCleanupAgreed = p[PROMO_AGREED] ?: false,
                 deletionLog = p[DELETION_LOG]?.split('\n')?.filter(String::isNotEmpty).orEmpty(),
+                theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Black,
+                accent = p[ACCENT],
+                theirBubble = p[THEIR_BUBBLE] ?: 0,
+                textScale = p[TEXT_SCALE] ?: 1f,
+                highContrast = p[HIGH_CONTRAST] ?: false,
+                wallpaper = p[WALLPAPER] ?: 0,
+                wallpaperDim = p[WALLPAPER_DIM] ?: 0.3f,
+                appIcon = p[APP_ICON] ?: 0,
             )
         }
 
@@ -84,6 +109,15 @@ class SettingsRepository(
             p[CODE_AGREED] = now.codeCleanupAgreed
             p[PROMO_AGREED] = now.promoCleanupAgreed
             p[DELETION_LOG] = now.deletionLog.take(LOG_SIZE).joinToString("\n")
+            p[THEME] = now.theme.name
+            val accent = now.accent
+            if (accent == null) p.remove(ACCENT) else p[ACCENT] = accent
+            p[THEIR_BUBBLE] = now.theirBubble
+            p[TEXT_SCALE] = now.textScale
+            p[HIGH_CONTRAST] = now.highContrast
+            p[WALLPAPER] = now.wallpaper
+            p[WALLPAPER_DIM] = now.wallpaperDim
+            p[APP_ICON] = now.appIcon
         }
 
     suspend fun setSwipe(
@@ -112,6 +146,14 @@ class SettingsRepository(
         val CODE_AGREED = booleanPreferencesKey("code_cleanup_agreed")
         val PROMO_AGREED = booleanPreferencesKey("promo_cleanup_agreed")
         val DELETION_LOG = stringPreferencesKey("deletion_log")
+        val THEME = stringPreferencesKey("theme")
+        val ACCENT = intPreferencesKey("accent")
+        val THEIR_BUBBLE = intPreferencesKey("their_bubble")
+        val TEXT_SCALE = floatPreferencesKey("text_scale")
+        val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+        val WALLPAPER = intPreferencesKey("wallpaper")
+        val WALLPAPER_DIM = floatPreferencesKey("wallpaper_dim")
+        val APP_ICON = intPreferencesKey("app_icon")
         const val LOG_SIZE = 50
     }
 }

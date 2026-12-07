@@ -57,8 +57,8 @@ class ProfileScreenScreenshotTest {
         }
 
     @Test fun bubbleText_staysWhiteOnTheApprovedGreen_andFlipsWhenUnreadable() {
-        assertEquals(BubbleColors.TextPrimary, textOnBubble(BubbleColors.Accent))
-        assertEquals(BubbleColors.TextPrimary, textOnBubble(Color(0xFF0A60D0)))
+        assertEquals(Color.White, textOnBubble(BubbleColors.Green))
+        assertEquals(Color.White, textOnBubble(Color(0xFF0A60D0)))
         assertEquals(Color.Black, textOnBubble(Color(0xFFFFD60A)))
     }
 }

@@ -293,6 +293,7 @@ private fun ContactRow(
 }
 
 /** The part of [name] that matches what was typed, in the accent colour (the mockup's `<mark>`). */
+@Composable
 private fun highlight(
     name: String,
     query: String,

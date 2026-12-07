@@ -55,7 +55,7 @@ import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 
 private val PillText = BubbleType.Default.copy(fontSize = 12.sp)
-private val FieldText = BubbleType.Default.copy(color = BubbleColors.TextPrimary)
+private val FieldText = BubbleType.Default
 
 /** Returns a tap handler that dictates into [draft] with the system speech recogniser, at the cursor. */
 @Composable
@@ -167,7 +167,7 @@ private fun Field(
                     .align(Alignment.CenterVertically)
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .padding(vertical = 9.dp),
-            textStyle = FieldText,
+            textStyle = FieldText.copy(color = BubbleColors.TextPrimary),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             cursorBrush = SolidColor(BubbleColors.Accent),
             decorator = { field ->
