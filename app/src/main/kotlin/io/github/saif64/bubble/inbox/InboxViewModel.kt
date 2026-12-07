@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -55,13 +56,20 @@ class InboxViewModel(
     private val pinned = prefs.pinned().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val muted = prefs.muted().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // The slow sources keep their last value while the inbox is off screen. Coming back shows it at once and
+    // reloads behind it, instead of holding back the filter menu and every other tap until the reload ends.
+    private val threads = conversations.conversations().keepLast()
+    private val categories = smart.threadCategories().keepLast()
+
+    private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
+
     val state: StateFlow<InboxUiState> =
         combine(
-            conversations.conversations(),
+            threads,
             pinned,
             settings.settings,
             selection,
-            combine(smart.threadCategories(), scheduled, ::Pair),
+            combine(categories, scheduled, ::Pair),
         ) { list, pins, s: AppSettings, sel, (cats, waiting) ->
             val items = list.map { it.toItem() }
 
