@@ -159,7 +159,7 @@ fun Composer(
                 tint = BubbleColors.IconSoft,
             )
             Spacer(Modifier.width(3.dp))
-            Field(draft, placeholder, canSend, onVoice, onSend, onSendLater, Modifier.weight(1f), focus)
+            Field(draft, placeholder, canSend, attachment != null, onVoice, onSend, onSendLater, Modifier.weight(1f), focus)
         }
     }
 }
@@ -169,13 +169,15 @@ private fun Field(
     draft: TextFieldState,
     placeholder: String,
     canSend: Boolean,
+    attached: Boolean,
     onVoice: () -> Unit,
     onSend: () -> Unit,
     onSendLater: () -> Unit,
     modifier: Modifier,
     focus: FocusRequester?,
 ) {
-    val typing = draft.text.isNotEmpty()
+    // A photo on its own can be sent too.
+    val typing = draft.text.isNotEmpty() || attached
     Row(
         modifier
             .heightIn(min = 38.dp)
@@ -197,7 +199,7 @@ private fun Field(
             cursorBrush = SolidColor(BubbleColors.Accent),
             decorator = { field ->
                 Box {
-                    if (!typing) {
+                    if (draft.text.isEmpty()) {
                         Text(
                             placeholder,
                             style = FieldText,
