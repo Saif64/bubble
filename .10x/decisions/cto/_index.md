@@ -7,3 +7,4 @@
 
 **Features**
 - [bubble-sms-app](bubble-sms-app.md): the app as a whole (v1 = spec slices 0–14). Status: building in 3 parallel tracks.
+- [Motion v1.1](bubble-motion.md)

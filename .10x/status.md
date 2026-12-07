@@ -1,7 +1,9 @@
 # Bubble · status
 
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
-**Updated:** 2026-12-06
+**Updated:** 2026-12-07
+
+**v1.1 motion slice** (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007): design approved, implementation in progress.
 
 | Phase | State |
 |---|---|

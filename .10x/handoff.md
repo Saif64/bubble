@@ -1,5 +1,7 @@
 # Handoff
 
+**v1.1 motion (2026-12-07):** SDE builds `specs/2026-12-07-bubble-motion-design.md` per ADR-007; commit order in `decisions/engineering-manager/bubble-motion.md`. Commit to `main`, don't push.
+
 **From:** CTO (v1 delivery decision, 2026-12-06) · **To:** three parallel build tracks (UI, Logic, Release), each a fresh Sonnet session in its own git worktree.
 
 Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".

@@ -6,3 +6,4 @@
 
 **Features**
 - [bubble-sms-app](bubble-sms-app.md): implementation approach and gotchas.
+- [Motion v1.1](bubble-motion.md)

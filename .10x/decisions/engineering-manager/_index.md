@@ -7,3 +7,4 @@
 
 **Features**
 - [bubble-sms-app](bubble-sms-app.md): slice table, sequencing, known unknowns.
+- [Motion v1.1](bubble-motion.md)

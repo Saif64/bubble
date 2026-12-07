@@ -7,3 +7,4 @@
 
 **Features**
 - [bubble-sms-app](bubble-sms-app.md): v1 scope, user stories, success criteria.
+- [Motion v1.1](bubble-motion.md)
