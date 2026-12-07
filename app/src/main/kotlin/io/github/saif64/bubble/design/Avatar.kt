@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.design
 
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,14 @@ fun avatarColor(key: String): Color {
     return AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
 }
 
+/** Decoded contact photos by URI, up to 8 MB, so a picture flying to the next screen is already there when it lands. */
+private object Photos : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
+    override fun sizeOf(
+        key: String,
+        value: ImageBitmap,
+    ) = value.width * value.height * 4
+}
+
 /** Contact photo when there is one, otherwise a coloured circle with the first letter. */
 @Composable
 fun Avatar(
@@ -45,14 +54,14 @@ fun Avatar(
     initialSize: TextUnit = (size.value * 0.45f).sp,
 ) {
     val context = LocalContext.current
-    val photo by produceState<ImageBitmap?>(null, photoUri) {
+    val photo by produceState(photoUri?.let(Photos::get), photoUri) {
         value =
             photoUri?.let { uri ->
-                withContext(Dispatchers.IO) {
+                Photos.get(uri) ?: withContext(Dispatchers.IO) {
                     runCatching {
                         context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
                     }.getOrNull()
-                }
+                }?.also { Photos.put(uri, it) }
             }
     }
     Box(modifier.size(size).clip(CircleShape).background(avatarColor(title)), contentAlignment = Alignment.Center) {

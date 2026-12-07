@@ -60,7 +60,8 @@ class ChatViewModel(
     /** The composer's text. Kept here so a draft survives rotation. */
     val draft = TextFieldState()
 
-    private val conversation = MutableStateFlow<Conversation?>(null)
+    private val known = conversations.known(threadId)
+    private val conversation = MutableStateFlow(known)
 
     private val attachment = MutableStateFlow<Attachment?>(null)
     private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
@@ -104,7 +105,7 @@ class ChatViewModel(
             ChatUiState(
                 title = c?.title.orEmpty(),
                 photoUri = c?.photoUri,
-                callNumber = address?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) },
+                callNumber = callNumberOf(c),
                 rows = t.rows,
                 sim = t.sim,
                 parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
@@ -114,7 +115,15 @@ class ChatViewModel(
                 group = c != null && c.addresses.size > 1,
                 attachment = attached,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            // The header is there on the first frame, so the picture flying in lands on it.
+            ChatUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri, callNumber = callNumberOf(known)),
+        )
+
+    private fun callNumberOf(c: Conversation?) =
+        c?.addresses?.singleOrNull()?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) }
 
     fun attach(item: Attachment) {
         attachment.value = item

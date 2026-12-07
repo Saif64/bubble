@@ -10,7 +10,6 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BlockType
 import io.github.saif64.bubble.data.ContactInfo
 import io.github.saif64.bubble.data.ContactLookup
-import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.isBlocked
@@ -38,7 +37,8 @@ class ProfileViewModel(
     /** What the Block sheet will block; prefilled with this person's number. */
     val blockValue = TextFieldState()
 
-    private val conversation = MutableStateFlow<Conversation?>(null)
+    private val known = conversations.known(threadId)
+    private val conversation = MutableStateFlow(known)
     private val contact = MutableStateFlow(ContactInfo(null, null))
     private val sound = MutableStateFlow<String?>(null)
     private val sheet = MutableStateFlow<ProfileSheet?>(null)
@@ -83,7 +83,11 @@ class ProfileViewModel(
                 sound = s,
                 sheet = open,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            ProfileUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri),
+        )
 
     fun toggleMute() = launch { prefs.setMuted(threadId, !state.value.muted) }
 

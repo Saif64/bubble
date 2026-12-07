@@ -72,6 +72,12 @@ class ConversationRepository(
             .map { loadConversations() }
             .flowOn(io)
 
+    /** The list as last loaded, so a chat or profile can show its name and picture on its first frame. */
+    @Volatile
+    private var latest: List<Conversation> = emptyList()
+
+    fun known(threadId: Long): Conversation? = latest.firstOrNull { it.threadId == threadId }
+
     fun loadConversations(): List<Conversation> {
         val addresses = canonicalAddresses(resolver)
         val result = mutableListOf<Conversation>()
@@ -99,10 +105,11 @@ class ConversationRepository(
         }
         // Android keeps no preview for a conversation whose newest message is an MMS.
         val texts = mms.latestTexts(result.filter { it.snippet.isEmpty() }.mapTo(HashSet()) { it.threadId })
-        return result.map {
-            val snippet = it.snippet.ifEmpty { texts[it.threadId].orEmpty().ifEmpty { MmsService.PHOTO } }
-            it.copy(snippet = snippet.replace('\n', ' '))
-        }
+        return result
+            .map {
+                val snippet = it.snippet.ifEmpty { texts[it.threadId].orEmpty().ifEmpty { MmsService.PHOTO } }
+                it.copy(snippet = snippet.replace('\n', ' '))
+            }.also { latest = it }
     }
 
     /** One thread by id, for opening a chat directly (notification, inbox tap). */
