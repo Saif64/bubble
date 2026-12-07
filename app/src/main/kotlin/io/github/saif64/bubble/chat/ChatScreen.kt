@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -74,16 +75,19 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleLook
+import io.github.saif64.bubble.design.BubbleShapes
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
+import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.sms.Sim
@@ -104,6 +108,10 @@ data class ChatUiState(
     val menu: MessageMenu? = null,
     /** A message waiting for the delete confirmation (screen 27). */
     val deleting: Long? = null,
+    /** A group chat made elsewhere: readable, but replying waits for v1.1. */
+    val group: Boolean = false,
+    /** A photo or contact waiting in the composer. */
+    val attachment: Attachment? = null,
 )
 
 sealed interface ChatEvent {
@@ -158,6 +166,14 @@ sealed interface ChatEvent {
 
     /** Long-press on send: the Send later sheet. */
     data object SendLater : ChatEvent
+
+    /** Tap on a photo or file in a message. */
+    data class OpenAttachment(
+        val attachment: Attachment,
+    ) : ChatEvent
+
+    /** The × on a photo waiting in the composer. */
+    data object RemoveAttachment : ChatEvent
 
     /** Tap on a scheduled (dashed) bubble. */
     data class EditScheduled(
@@ -219,7 +235,16 @@ fun ChatScreen(
         )
         Composer(
             draft = draft,
-            placeholder = stringResource(R.string.chat_field_sms),
+            placeholder =
+                stringResource(
+                    when {
+                        state.group -> R.string.chat_field_group
+                        state.attachment != null -> R.string.chat_field_mms
+                        else -> R.string.chat_field_sms
+                    },
+                ),
+            attachment = state.attachment,
+            onRemoveAttachment = { onEvent(ChatEvent.RemoveAttachment) },
             sim = state.sim,
             parts = state.parts,
             canSend = state.canSend,
@@ -309,6 +334,49 @@ private fun ThreadRow(
     }
 }
 
+/** A message's photos and files, then its text; or the download prompt for an MMS not fetched yet. */
+@Composable
+private fun MessageContent(
+    row: ChatRow.Bubble,
+    onEvent: (ChatEvent) -> Unit,
+    modifier: Modifier,
+) {
+    val dimmed = row.status == MessageStatus.Failed || row.status == MessageStatus.Pending
+    val look = if (dimmed) BubbleLook.Dimmed else BubbleLook.Normal
+    Column(modifier, horizontalAlignment = if (row.outgoing) Alignment.End else Alignment.Start) {
+        row.attachments.forEach { attachment ->
+            if (attachment.isImage) {
+                UriImage(
+                    attachment.uri,
+                    Modifier
+                        .padding(bottom = 2.dp)
+                        .size(170.dp, 120.dp)
+                        .clip(BubbleShapes.Bubble)
+                        .clickable { onEvent(ChatEvent.OpenAttachment(attachment)) },
+                )
+            } else {
+                val card = attachment.type.contains("vcard", ignoreCase = true)
+                MessageBubble(
+                    stringResource(if (card) R.string.chat_contact_card else R.string.chat_file),
+                    row.outgoing,
+                    modifier = Modifier.clickable { onEvent(ChatEvent.OpenAttachment(attachment)) },
+                    look = look,
+                )
+            }
+        }
+        if (row.downloadable) {
+            MessageBubble(
+                stringResource(R.string.chat_mms_download),
+                row.outgoing,
+                tail = row.tail,
+                modifier = Modifier.clickable { onEvent(ChatEvent.Retry(row.id)) },
+            )
+        } else if (row.text.isNotEmpty() || row.attachments.isEmpty()) {
+            MessageBubble(row.text, row.outgoing, tail = row.tail, reaction = row.reaction, look = look)
+        }
+    }
+}
+
 @Composable
 private fun BubbleRow(
     row: ChatRow.Bubble,
@@ -358,15 +426,7 @@ private fun BubbleRow(
                 ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val dimmed = failed || row.status == MessageStatus.Pending
-            MessageBubble(
-                row.text,
-                row.outgoing,
-                tail = row.tail,
-                reaction = row.reaction,
-                look = if (dimmed) BubbleLook.Dimmed else BubbleLook.Normal,
-                modifier = Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) },
-            )
+            MessageContent(row, onEvent, Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) })
             if (failed) {
                 Spacer(Modifier.width(6.dp))
                 Box(

@@ -44,6 +44,7 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleShapes
 import io.github.saif64.bubble.design.BubbleType
+import io.github.saif64.bubble.design.EmptyState
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.Note
 
@@ -124,7 +125,10 @@ fun CodesScreen(
     onBack: () -> Unit,
     onFilter: () -> Unit,
 ) {
+    val emptyTitle = stringResource(R.string.codes_empty_title)
+    val emptyBody = stringResource(R.string.codes_empty_body)
     SmartPage(stringResource(R.string.filter_codes), onBack, onFilter) {
+        if (cards.isEmpty()) item(key = "empty") { EmptyState(BubbleIcons.Key, emptyTitle, emptyBody) }
         items(cards, key = { it.id }) { card ->
             Column(
                 Modifier

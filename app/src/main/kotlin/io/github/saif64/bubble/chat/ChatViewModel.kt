@@ -1,12 +1,15 @@
 package io.github.saif64.bubble.chat
 
+import android.content.ContentResolver
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.MessageMetaRepository
@@ -22,6 +25,10 @@ import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
+import io.github.saif64.bubble.sms.mms.MmsPart
+import io.github.saif64.bubble.sms.mms.MmsService
+import io.github.saif64.bubble.sms.mms.contactPart
+import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +51,8 @@ class ChatViewModel(
     private val meta: MessageMetaRepository,
     private val scheduler: Scheduler,
     private val words: ScheduleWords,
+    private val mms: MmsService,
+    private val resolver: ContentResolver,
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
@@ -52,6 +61,8 @@ class ChatViewModel(
     val draft = TextFieldState()
 
     private val conversation = MutableStateFlow<Conversation?>(null)
+
+    private val attachment = MutableStateFlow<Attachment?>(null)
     private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
     private val defaultSubId = MutableStateFlow(-1)
     private val chosenSubId = MutableStateFlow<Int?>(null)
@@ -81,12 +92,14 @@ class ChatViewModel(
                 }
             ThreadRows(
                 chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
-                simFor(s.sims, list, s.chosen, s.default),
+                simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
             )
         }.flowOn(io)
 
+    private val composing = combine(snapshotFlow { draft.text.toString() }, attachment, ::Pair)
+
     val state: StateFlow<ChatUiState> =
-        combine(conversation, thread, snapshotFlow { draft.text.toString() }, menu, deleting) { c, t, text, open, delete ->
+        combine(conversation, thread, composing, menu, deleting) { c, t, (text, attached), open, delete ->
             val address = c?.addresses?.singleOrNull()
             ChatUiState(
                 title = c?.title.orEmpty(),
@@ -94,12 +107,18 @@ class ChatViewModel(
                 callNumber = address?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) },
                 rows = t.rows,
                 sim = t.sim,
-                parts = smsParts(text).takeIf { it.parts > 1 },
-                canSend = address != null && text.isNotBlank(),
+                parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
+                canSend = address != null && (text.isNotBlank() || attached != null),
                 menu = open,
                 deleting = delete,
+                group = c != null && c.addresses.size > 1,
+                attachment = attached,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
+
+    fun attach(item: Attachment) {
+        attachment.value = item
+    }
 
     /** Called while the chat is on screen: when it opens and whenever a new text arrives in it. */
     fun markRead() {
@@ -117,7 +136,12 @@ class ChatViewModel(
             }
 
             is ChatEvent.Retry -> {
-                viewModelScope.launch(io) { sender.retry(event.id) }
+                // Negative ids are MMS: a failed send, or a download to try again.
+                viewModelScope.launch(io) { if (event.id < 0) mms.retry(event.id) else sender.retry(event.id) }
+            }
+
+            ChatEvent.RemoveAttachment -> {
+                attachment.value = null
             }
 
             is ChatEvent.ToggleInfo -> {
@@ -157,17 +181,48 @@ class ChatViewModel(
             }
 
             else -> {
-                // shortcut: the + sheet (Attach) opens in slice 12b; until then the tap does nothing.
+                // The route handles the rest (navigation, pickers, sheets).
             }
         }
     }
 
     private fun send() {
         val body = draft.text.toString().trim()
-        if (body.isEmpty() || conversation.value?.addresses?.size != 1) return
+        val recipient = conversation.value?.addresses?.singleOrNull() ?: return
+        val attached = attachment.value
+        if (body.isEmpty() && attached == null) return
         draft.clearText()
-        // Nothing was stored, so give the text back rather than lose it.
-        send(body) { draft.setTextAndPlaceCursorAtEnd(body) }
+        attachment.value = null
+        // Nothing was stored, so give the draft back rather than lose it.
+        val giveBack = {
+            draft.setTextAndPlaceCursorAtEnd(body)
+            attachment.value = attached
+        }
+        if (attached == null) {
+            send(body) { giveBack() }
+        } else {
+            sendMms(recipient, body, attached, giveBack)
+        }
+    }
+
+    /** Anything with an attachment goes as MMS. */
+    private fun sendMms(
+        recipient: String,
+        body: String,
+        attached: Attachment,
+        onNotStored: () -> Unit,
+    ) {
+        val subId = state.value.sim?.subId ?: defaultSubId.value
+        viewModelScope.launch {
+            val sent =
+                withContext(io) {
+                    val uri = attached.uri.toUri()
+                    val part = if (attached.isImage) imagePart(resolver, uri, mms.sizeLimit(subId)) else contactPart(resolver, uri)
+                    // An attachment that couldn't be read mustn't send the text alone.
+                    part?.let { mms.send(recipient, listOfNotNull(it, body.takeIf(String::isNotEmpty)?.let(MmsPart::text)), subId) }
+                }
+            if (sent == null) onNotStored()
+        }
     }
 
     private fun send(

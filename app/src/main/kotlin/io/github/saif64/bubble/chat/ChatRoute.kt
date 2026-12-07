@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -18,15 +19,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ThreadPrefs
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.LocalOwnBubble
+import io.github.saif64.bubble.design.PhotoViewer
 import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
@@ -34,6 +39,8 @@ import io.github.saif64.bubble.schedule.quickTimes
 import io.github.saif64.bubble.schedule.rememberScheduleWords
 import io.github.saif64.bubble.settings.rememberWallpaper
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
 
 /** Connects [ChatScreen] to its ViewModel, the system dialer and speech input. */
 @Composable
@@ -43,7 +50,11 @@ fun ChatRoute(
     onBack: () -> Unit,
     onProfile: () -> Unit,
     onForward: (String) -> Unit,
+    onEditReplies: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val attach = rememberAttachState()
+    var viewing by remember { mutableStateOf<String?>(null) }
     val today = stringResource(R.string.time_today)
     val yesterday = stringResource(R.string.time_yesterday)
     val words = rememberScheduleWords(lowercase = true)
@@ -62,13 +73,14 @@ fun ChatRoute(
                 graph.meta,
                 graph.scheduler,
                 words,
+                graph.mms,
+                context.applicationContext.contentResolver,
                 graph.io,
                 today,
                 yesterday,
             )
         }
     val state by chat.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val voice = rememberVoiceInput(chat.draft)
     // The state only updates while the chat is on screen, so this reads what the user actually sees.
     val newestIncoming = state.rows.lastOrNull { it is ChatRow.Bubble && !it.outgoing }?.key
@@ -88,6 +100,14 @@ fun ChatRoute(
         Box(Modifier.fillMaxSize()) {
             ChatScreen(state, chat.draft, wallpaper = wallpaper, onEvent = { event ->
                 when (event) {
+                    ChatEvent.Attach -> {
+                        attach.open()
+                    }
+
+                    is ChatEvent.OpenAttachment -> {
+                        if (event.attachment.isImage) viewing = event.attachment.uri else openFile(context, event.attachment)
+                    }
+
                     ChatEvent.SendLater -> {
                         later = SendLater(sendAt = quickTimes().first())
                     }
@@ -129,6 +149,21 @@ fun ChatRoute(
                     }
                 }
             })
+            AttachOverlay(
+                attach,
+                settings.quickReplies,
+                onAttach = chat::attach,
+                onQuickReply = { chat.draft.setTextAndPlaceCursorAtEnd(it) },
+                onEditReplies = onEditReplies,
+                // Scheduled texts are plain SMS.
+                onSendLater =
+                    if (state.canSend && state.attachment == null) {
+                        { later = SendLater(sendAt = quickTimes().first()) }
+                    } else {
+                        null
+                    },
+            )
+            viewing?.let { PhotoViewer(it) { viewing = null } }
             later?.let { chosen ->
                 SendLaterOverlay(
                     chosen,
@@ -139,6 +174,26 @@ fun ChatRoute(
                 )
             }
         }
+    }
+}
+
+/** Hands a contact card or other file to the app that opens it, as a copy in the shared cache folder. */
+private fun openFile(
+    context: Context,
+    attachment: Attachment,
+) {
+    try {
+        val name = if (attachment.type.contains("vcard", ignoreCase = true)) "contact.vcf" else "attachment"
+        val file = File(context.cacheDir, "mms").apply { mkdirs() }.resolve(name)
+        context.contentResolver.openInputStream(attachment.uri.toUri())?.use { input -> file.outputStream().use { input.copyTo(it) } }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    } catch (e: ActivityNotFoundException) {
+        // Nothing on this phone opens that kind of file.
+    } catch (e: IOException) {
+        // The part couldn't be read.
     }
 }
 

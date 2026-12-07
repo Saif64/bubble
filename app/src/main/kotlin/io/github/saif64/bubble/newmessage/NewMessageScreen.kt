@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.chat.Composer
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
@@ -84,6 +85,7 @@ data class NewMessageUiState(
     val sim: Sim? = null,
     val parts: SmsParts? = null,
     val canSend: Boolean = false,
+    val attachment: Attachment? = null,
 )
 
 sealed interface NewMessageEvent {
@@ -110,6 +112,8 @@ sealed interface NewMessageEvent {
     data object Send : NewMessageEvent
 
     data object SwitchSim : NewMessageEvent
+
+    data object RemoveAttachment : NewMessageEvent
 
     /** Long-press on send. */
     data object SendLater : NewMessageEvent
@@ -180,7 +184,9 @@ fun NewMessageScreen(
         }
         Composer(
             draft = draft,
-            placeholder = stringResource(R.string.chat_field_sms),
+            placeholder = stringResource(if (state.attachment != null) R.string.chat_field_mms else R.string.chat_field_sms),
+            attachment = state.attachment,
+            onRemoveAttachment = { onEvent(NewMessageEvent.RemoveAttachment) },
             sim = state.sim,
             parts = state.parts,
             canSend = state.canSend,

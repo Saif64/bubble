@@ -7,16 +7,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
+import io.github.saif64.bubble.chat.AttachOverlay
+import io.github.saif64.bubble.chat.rememberAttachState
 import io.github.saif64.bubble.chat.rememberVoiceInput
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
@@ -30,10 +35,26 @@ fun NewMessageRoute(
     body: String,
     onClose: () -> Unit,
     onSent: (threadId: Long) -> Unit,
+    onEditReplies: () -> Unit = {},
 ) {
+    val resolver = LocalContext.current.applicationContext.contentResolver
+    val attach = rememberAttachState()
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
     val vm =
         viewModel(key = key) {
-            NewMessageViewModel(graph.contacts, graph.messages, graph.sender, graph.sims, graph.scheduler, graph.io, to, body)
+            NewMessageViewModel(
+                graph.contacts,
+                graph.messages,
+                graph.sender,
+                graph.sims,
+                graph.scheduler,
+                graph.mms,
+                resolver,
+                graph.settings,
+                graph.io,
+                to,
+                body,
+            )
         }
     var later by remember { mutableStateOf<SendLater?>(null) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -87,10 +108,21 @@ fun NewMessageRoute(
                 }
 
                 NewMessageEvent.Attach -> {
-                    // shortcut: the + sheet (screen 3) arrives with slice 12b.
+                    attach.open()
+                }
+
+                NewMessageEvent.RemoveAttachment -> {
+                    vm.attach(null)
                 }
             }
         })
+        AttachOverlay(
+            attach,
+            settings.quickReplies,
+            onAttach = vm::attach,
+            onQuickReply = { vm.draft.setTextAndPlaceCursorAtEnd(it) },
+            onEditReplies = onEditReplies,
+        )
         later?.let { chosen ->
             SendLaterOverlay(chosen, onChange = { later = it }, onSave = { vm.schedule(it, onSent) })
         }

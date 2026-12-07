@@ -37,9 +37,11 @@ import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
+import io.github.saif64.bubble.profile.MediaRoute
 import io.github.saif64.bubble.profile.ProfileRoute
 import io.github.saif64.bubble.schedule.ScheduledRoute
 import io.github.saif64.bubble.search.SearchRoute
+import io.github.saif64.bubble.settings.SettingsPageId
 import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.CodesRoute
@@ -224,6 +226,7 @@ private fun AppScreens(
                     onBack = back,
                     onProfile = { stack.push(Route.Profile(route.threadId)) },
                     onForward = { stack.push(Route.NewMessage(body = it)) },
+                    onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
                 )
             }
 
@@ -251,16 +254,33 @@ private fun AppScreens(
             }
 
             is Route.Profile -> {
-                ProfileRoute(graph, route.threadId, onBack = back, onSearch = { stack.push(Route.Search(route.threadId)) }, onDeleted = {
-                    stack.popToRoot()
-                })
+                ProfileRoute(
+                    graph,
+                    route.threadId,
+                    onBack = back,
+                    onSearch = { stack.push(Route.Search(route.threadId)) },
+                    onDeleted = { stack.popToRoot() },
+                    onMedia = { stack.push(Route.Media(route.threadId)) },
+                )
+            }
+
+            is Route.Media -> {
+                MediaRoute(graph, route.threadId, onBack = back)
             }
 
             is Route.NewMessage -> {
-                NewMessageRoute(graph, route.key, route.to, route.body, onClose = back, onSent = { threadId ->
-                    saved.removeState(route.key)
-                    stack.replaceTop(Route.Chat(threadId))
-                })
+                NewMessageRoute(
+                    graph,
+                    route.key,
+                    route.to,
+                    route.body,
+                    onClose = back,
+                    onSent = { threadId ->
+                        saved.removeState(route.key)
+                        stack.replaceTop(Route.Chat(threadId))
+                    },
+                    onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
+                )
             }
         }
     }

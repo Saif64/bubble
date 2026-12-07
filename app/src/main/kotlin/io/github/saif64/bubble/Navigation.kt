@@ -49,6 +49,13 @@ sealed interface Route {
         override val key = "money"
     }
 
+    /** Screen 21: a chat's photos and links. */
+    data class Media(
+        val threadId: Long,
+    ) : Route {
+        override val key = "media/$threadId"
+    }
+
     data class Profile(
         val threadId: Long,
     ) : Route {
@@ -92,6 +99,10 @@ sealed interface Route {
 
                 key.startsWith("search/") -> {
                     key.removePrefix("search/").toLongOrNull()?.let(::Search)
+                }
+
+                key.startsWith("media/") -> {
+                    key.removePrefix("media/").toLongOrNull()?.let(::Media)
                 }
 
                 key.startsWith("profile/") -> {

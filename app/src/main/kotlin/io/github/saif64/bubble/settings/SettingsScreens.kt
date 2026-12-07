@@ -56,6 +56,7 @@ enum class SettingsPageId(
     SmartInbox("smart"),
     Wallpaper("wallpaper"),
     Icon("icon"),
+    QuickReplies("replies"),
 }
 
 /** The approved "Settings" screen: a grouped list whose rows open the pages below it. */
@@ -102,7 +103,7 @@ fun SettingsScreen(
             GroupRow(
                 stringResource(R.string.settings_send_from),
                 onClick = { onOpen(SettingsPageId.SendFrom) },
-                value = stringResource(R.string.settings_send_from_ask),
+                value = stringResource(if (settings.sendFrom < 0) R.string.settings_send_from_ask else R.string.settings_send_from_fixed),
                 chevron = true,
                 leading = { RowIcon(BubbleIcons.Sim, BubbleColors.Indigo) },
             )

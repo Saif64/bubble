@@ -1,5 +1,6 @@
 package io.github.saif64.bubble.chat
 
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.chatStamp
@@ -28,6 +29,9 @@ sealed interface ChatRow {
         val gap: Boolean,
         val status: MessageStatus,
         val reaction: String? = null,
+        val attachments: List<Attachment> = emptyList(),
+        /** An MMS still to be downloaded. */
+        val downloadable: Boolean = false,
     ) : ChatRow {
         override val key = "m$id"
     }
@@ -126,6 +130,8 @@ fun chatRows(
                 gap = startsRun && !newStamp,
                 status = m.status,
                 reaction = reactions[m.id],
+                attachments = m.attachments,
+                downloadable = m.downloadable,
             )
         when {
             m.status == MessageStatus.Failed -> rows += ChatRow.Failed(m.id)
@@ -146,7 +152,7 @@ private fun infoEntries(
         add(InfoEntry(if (m.outgoing) InfoField.Sent else InfoField.Received, time(m.date)))
         if (m.outgoing && m.status == MessageStatus.Delivered && m.dateSent > 0) add(InfoEntry(InfoField.Delivered, time(m.dateSent)))
         if (sim != null) add(InfoEntry(if (m.outgoing) InfoField.From else InfoField.To, sim))
-        add(InfoEntry(InfoField.Parts, smsParts(m.body).parts.toString()))
+        if (m.id > 0) add(InfoEntry(InfoField.Parts, smsParts(m.body).parts.toString()))
     }
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -46,10 +47,12 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.FloatingCircleButton
+import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
@@ -103,6 +106,8 @@ fun Composer(
     fade: Color = BubbleColors.Background,
     focus: FocusRequester? = null,
     onSendLater: () -> Unit = {},
+    attachment: Attachment? = null,
+    onRemoveAttachment: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -124,6 +129,26 @@ fun Composer(
                     Spacer(Modifier)
                 }
                 parts?.let { SmallPill(stringResource(R.string.chat_parts, it.used, it.capacity, it.parts)) }
+            }
+        }
+        if (attachment != null) {
+            Row(
+                Modifier.padding(start = 58.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (attachment.isImage) {
+                    UriImage(attachment.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
+                } else {
+                    SmallPill(stringResource(R.string.chat_contact_card), icon = BubbleIcons.Contact)
+                }
+                FloatingCircleButton(
+                    BubbleIcons.Close,
+                    stringResource(R.string.chat_remove_attachment),
+                    onRemoveAttachment,
+                    size = 28.dp,
+                    iconSize = 14.dp,
+                )
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 7.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {

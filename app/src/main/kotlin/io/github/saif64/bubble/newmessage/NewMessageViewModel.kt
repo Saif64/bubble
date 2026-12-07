@@ -1,20 +1,28 @@
 package io.github.saif64.bubble.newmessage
 
+import android.content.ContentResolver
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ContactHit
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.ScheduledMessage
+import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
 import io.github.saif64.bubble.sms.carrierOf
+import io.github.saif64.bubble.sms.mms.MmsPart
+import io.github.saif64.bubble.sms.mms.MmsService
+import io.github.saif64.bubble.sms.mms.contactPart
+import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.FlowPreview
@@ -23,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -39,6 +48,9 @@ class NewMessageViewModel(
     private val sender: SmsSender,
     private val sims: Sims,
     private val scheduler: Scheduler,
+    private val mms: MmsService,
+    private val resolver: ContentResolver,
+    private val settings: SettingsRepository,
     private val io: CoroutineDispatcher,
     to: List<String>,
     body: String,
@@ -50,13 +62,17 @@ class NewMessageViewModel(
     private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
     private val chosenSubId = MutableStateFlow<Int?>(null)
     private var defaultSubId = -1
+    private val attachment = MutableStateFlow<Attachment?>(null)
 
     init {
         viewModelScope.launch {
             withContext(io) {
                 recipients.value = to.map { Recipient(contacts.find(it).name ?: it, it) }
                 activeSims.value = sims.active()
-                defaultSubId = sims.defaultSubId()
+                defaultSubId = settings.settings
+                    .first()
+                    .sendFrom
+                    .takeIf { it >= 0 } ?: sims.defaultSubId()
             }
         }
     }
@@ -81,19 +97,26 @@ class NewMessageViewModel(
             }
         }
 
+    private val composing = combine(snapshotFlow { draft.text.toString() }, attachment, ::Pair)
+
     val state: StateFlow<NewMessageUiState> =
-        combine(recipients, results, queryText, sim, snapshotFlow { draft.text.toString() }) { to, found, q, s, text ->
+        combine(recipients, results, queryText, sim, composing) { to, found, q, s, (text, attached) ->
             val all = to.map { it.address } + listOfNotNull(q.trim().takeIf(::isPhoneNumber))
             NewMessageUiState(
                 recipients = to,
                 contacts = found,
                 query = q,
                 sim = s,
-                parts = smsParts(text).takeIf { it.parts > 1 },
-                // shortcut: two or more recipients make a group MMS, which arrives with slice 12b.
-                canSend = all.size == 1 && text.isNotBlank(),
+                parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
+                // Another app can prefill several numbers; sending to a group arrives in v1.1.
+                canSend = all.size == 1 && (text.isNotBlank() || attached != null),
+                attachment = attached,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NewMessageUiState())
+
+    fun attach(item: Attachment?) {
+        attachment.value = item
+    }
 
     fun pick(contact: ContactItem) = add(Recipient(contact.name, contact.number))
 
@@ -118,17 +141,25 @@ class NewMessageViewModel(
         val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
         val body = draft.text.toString().trim()
         val subId = state.value.sim?.subId ?: defaultSubId
+        val attached = attachment.value
         viewModelScope.launch {
             val threadId =
                 withContext(io) {
-                    sender
-                        .send(address, body, subId)
-                        ?.lastPathSegment
-                        ?.toLongOrNull()
-                        ?.let { messages.find(it)?.threadId }
+                    if (attached == null) {
+                        sender
+                            .send(address, body, subId)
+                            ?.lastPathSegment
+                            ?.toLongOrNull()
+                            ?.let { messages.find(it)?.threadId }
+                    } else {
+                        val uri = attached.uri.toUri()
+                        val part = if (attached.isImage) imagePart(resolver, uri, mms.sizeLimit(subId)) else contactPart(resolver, uri)
+                        part?.let { mms.send(address, listOfNotNull(it, body.takeIf(String::isNotEmpty)?.let(MmsPart::text)), subId) }
+                    }
                 }
             if (threadId != null) {
                 draft.clearText()
+                attachment.value = null
                 onSent(threadId)
             }
         }
@@ -162,7 +193,8 @@ class NewMessageViewModel(
     }
 
     private fun add(recipient: Recipient) {
-        recipients.update { list -> if (list.any { it.address == recipient.address }) list else list + recipient }
+        // One person at a time until group chats arrive (v1.1): a new pick replaces the last.
+        recipients.value = listOf(recipient)
         query.clearText()
     }
 

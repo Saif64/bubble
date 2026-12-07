@@ -15,6 +15,7 @@ import io.github.saif64.bubble.data.WALLPAPER_PHOTO
 import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.loadWallpaperPhoto
 import io.github.saif64.bubble.design.wallpaperFile
+import io.github.saif64.bubble.sms.Sim
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +51,19 @@ fun SettingsRoute(
             WallpaperRoute(graph, settings, change, onBack)
         }
 
+        SettingsPageId.QuickReplies -> {
+            QuickRepliesScreen(settings.quickReplies, { replies -> change { it.copy(quickReplies = replies) } }, onBack)
+        }
+
+        SettingsPageId.Notifications -> {
+            NotificationsRoute(graph, settings, change, onBack)
+        }
+
+        SettingsPageId.SendFrom -> {
+            val sims by produceState(emptyList<Sim>()) { value = withContext(graph.io) { graph.sims.active() } }
+            SendFromScreen(settings.sendFrom, sims, { subId -> change { it.copy(sendFrom = subId) } }, onBack)
+        }
+
         SettingsPageId.Icon -> {
             val context = LocalContext.current
             AppIconScreen(settings.appIcon, { icon ->
@@ -73,16 +87,13 @@ fun SettingsRoute(
         else -> {
             SettingsScreen(
                 settings,
-                onOpen = { if (it in Built) onOpen(it.key) },
+                onOpen = { onOpen(it.key) },
                 onDeliveryReports = { on -> save { store.setDeliveryReports(on) } },
                 onBack = onBack,
             )
         }
     }
 }
-
-// shortcut: Notifications and Send from open once their pages land.
-private val Built = setOf(SettingsPageId.Appearance, SettingsPageId.Swipe, SettingsPageId.Reactions, SettingsPageId.SmartInbox)
 
 /** Screen 25, with the system photo picker; the chosen photo is copied into the app. */
 @Composable

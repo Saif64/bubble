@@ -37,6 +37,7 @@ fun ProfileRoute(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onDeleted: () -> Unit,
+    onMedia: () -> Unit = {},
 ) {
     val vm =
         viewModel(key = "profile/$threadId") {
@@ -119,7 +120,9 @@ fun ProfileRoute(
                     picking = true
                 }
 
-                ProfileEvent.PhotosAndLinks -> {}
+                ProfileEvent.PhotosAndLinks -> {
+                    onMedia()
+                }
             }
         })
         if (picking) {
