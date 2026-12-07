@@ -80,7 +80,9 @@ jobs:
             exit 1
           fi
           certs=$("$build_tools/apksigner" verify --print-certs "$apk")
-          cert_sha256=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certs")
+          # Newer build-tools word the line "Signer (minSdkVersion=…) certificate …" rather than "Signer #1 certificate …".
+          cert_sha256=$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
+          [ -n "$cert_sha256" ] || cert_sha256=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
           [ -n "$cert_sha256" ] || { echo "::error::Could not read the signing certificate"; exit 1; }
 
           mkdir dist
