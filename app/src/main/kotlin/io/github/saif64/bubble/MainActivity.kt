@@ -191,7 +191,9 @@ private fun AppScreens(
     val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOf(Route.Inbox)) }
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
-        if (stack.top != pending) stack.push(pending)
+        // A notification names one Android thread; it opens the chat that thread is shown in (ADR-008).
+        val route = (pending as? Route.Chat)?.let { Route.Chat(graph.conversations.primary(it.threadId)) } ?: pending
+        if (stack.top != route) stack.push(route)
         onOpened()
     }
     val saved = rememberSaveableStateHolder()
@@ -313,7 +315,7 @@ private fun AppScreens(
                                 back()
                                 inbox.onEvent(InboxEvent.Filter)
                             }
-                            val open = { id: Long -> stack.push(Route.Chat(id)) }
+                            val open = { id: Long -> stack.push(Route.Chat(graph.conversations.primary(id))) }
                             if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
                         }
 

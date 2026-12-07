@@ -39,12 +39,15 @@ class SearchViewModel(
 
     private suspend fun search(q: String): SearchUiState {
         if (q.isEmpty()) return SearchUiState()
-        val threads = conversations.loadConversations().associateBy { it.threadId }
+        val all = conversations.loadConversations()
+        // Every Android thread to its chat: a merged chat (ADR-008) spans several.
+        val threads = all.flatMap { c -> c.threadIds.map { it to c } }.toMap()
+        val scope = threadId?.let { threads[it]?.threadIds ?: listOf(it) }
         val chats =
             if (threadId != null) {
                 emptyList()
             } else {
-                threads.values
+                all
                     .filter { c -> c.title.contains(q, ignoreCase = true) || c.addresses.any { it.contains(q) } }
                     .map {
                         SearchHit(
@@ -60,13 +63,13 @@ class SearchViewModel(
         val found =
             messages
                 .byIds(index.search(q))
-                .filter { threadId == null || it.threadId == threadId }
+                .filter { scope == null || it.threadId in scope }
                 .sortedByDescending { it.date }
                 .map { m ->
                     val thread = threads[m.threadId]
                     val (text, match) = snippet(m.body, q)
                     SearchHit(
-                        m.threadId,
+                        thread?.threadId ?: m.threadId,
                         "m${m.id}",
                         thread?.title ?: m.address,
                         listTime(m.date, yesterday = yesterday),
