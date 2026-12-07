@@ -134,6 +134,9 @@ class BackStack(
 
     val canPop: Boolean get() = routes.size > 1
 
+    /** The screen Back goes to, shown under the top one while a back swipe is in progress. */
+    val previous: Route? get() = routes.getOrNull(routes.lastIndex - 1)
+
     fun push(route: Route) {
         routes += route
     }

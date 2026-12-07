@@ -2,8 +2,10 @@ package io.github.saif64.bubble.design
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -20,6 +22,14 @@ fun <T> screenMotion(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
     spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = SCREEN_STIFFNESS, visibilityThreshold = visibilityThreshold)
 
 private const val SCREEN_STIFFNESS = 300f
+
+/**
+ * While a back swipe drives a screen change, everything moves in step with the finger: a spring would run ahead of
+ * it. As long as [screenMotion] takes to settle.
+ */
+fun <T> swipeMotion(): FiniteAnimationSpec<T> = tween(SWIPE_MS, easing = LinearEasing)
+
+const val SWIPE_MS = 400
 
 /** 0 to 1 as a sheet, menu or viewer appears: a quick spring with a little give, the way ColorOS opens things. */
 @Composable

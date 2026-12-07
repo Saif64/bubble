@@ -19,6 +19,14 @@ class BackStackTest {
         assertEquals(Route.Inbox, stack.top)
     }
 
+    @Test fun previous_isWhereBackGoes() {
+        val stack = BackStack(listOf(Route.Inbox))
+        assertEquals(null, stack.previous)
+        stack.push(Route.Chat(42))
+        stack.push(Route.Profile(42))
+        assertEquals(Route.Chat(42), stack.previous)
+    }
+
     @Test fun saver_restoresTheSameStack() {
         val stack = BackStack(listOf(Route.Inbox, Route.Chat(7)))
         val saved = with(BackStack.Saver) { SaverScope { true }.save(stack) }!!

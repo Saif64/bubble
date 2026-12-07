@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,7 +16,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -45,10 +49,12 @@ import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.design.LocalBackSwipe
 import io.github.saif64.bubble.design.LocalHeroVisibility
 import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.LocalSharedScope
 import io.github.saif64.bubble.design.screenMotion
+import io.github.saif64.bubble.design.swipeMotion
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -66,7 +72,9 @@ import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -191,15 +199,46 @@ private fun AppScreens(
         saved.removeState(stack.top.key)
         stack.pop()
     }
-    BackHandler(enabled = stack.canPop, onBack = back)
+    // Back follows the finger (ADR-007): the swipe seeks the screen transition, letting go finishes or undoes it.
+    val screens = remember { SeekableTransitionState(stack.top) }
+    val transition = rememberTransition(screens, label = "screen")
+    var swipe by remember { mutableStateOf<Float?>(null) }
+    PredictiveBackHandler(enabled = stack.canPop) { events ->
+        try {
+            events.collect { swipe = it.progress }
+            swipe = null
+            back()
+        } catch (e: CancellationException) {
+            swipe = null
+            throw e
+        }
+    }
+    val progress = swipe
+    if (progress != null) {
+        LaunchedEffect(progress) { stack.previous?.let { screens.seekTo(progress, it) } }
+    } else {
+        LaunchedEffect(stack.top) {
+            if (screens.currentState != stack.top) {
+                screens.animateTo(stack.top)
+            } else if (screens.targetState != stack.top) {
+                // A swipe let go of: play it back to where it started, then settle on the screen that stayed.
+                val ms = (screens.fraction * transition.totalDurationNanos / 1_000_000).toInt()
+                animate(screens.fraction, 0f, animationSpec = tween(ms)) { value, _ ->
+                    launch { if (value > 0f) screens.seekTo(value) else screens.snapTo(stack.top) }
+                }
+            }
+        }
+    }
     SharedTransitionLayout(Modifier.background(BubbleColors.Background)) {
-        AnimatedContent(
-            targetState = stack.top,
-            transitionSpec = { screenTransition(forward = stack.holds(initialState), initialState, targetState) },
+        transition.AnimatedContent(
+            transitionSpec = { screenTransition(forward = stack.holds(initialState), initialState, targetState, swiping = swipe != null) },
             contentKey = { it.key },
-            label = "screen",
         ) { route ->
-            CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalHeroVisibility provides this) {
+            CompositionLocalProvider(
+                LocalSharedScope provides this@SharedTransitionLayout,
+                LocalHeroVisibility provides this,
+                LocalBackSwipe provides { swipe != null },
+            ) {
                 saved.SaveableStateProvider(route.key) {
                     when (route) {
                         Route.Inbox -> {
@@ -334,9 +373,10 @@ private fun screenTransition(
     forward: Boolean,
     from: Route,
     to: Route,
+    swiping: Boolean,
 ): ContentTransform {
-    val slide = screenMotion(IntOffset.VisibilityThreshold)
-    val fade = screenMotion<Float>()
+    val slide = if (swiping) swipeMotion() else screenMotion(IntOffset.VisibilityThreshold)
+    val fade = if (swiping) swipeMotion() else screenMotion<Float>()
     val grows = listOf(from, to).any { it is Route.NewMessage || it is Route.Search }
     return when {
         grows -> {
