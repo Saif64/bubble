@@ -1,11 +1,13 @@
 package io.github.saif64.bubble
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.PredictiveBackHandler
@@ -55,12 +57,12 @@ import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.LocalSharedScope
 import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.design.swipeMotion
-import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
+import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.profile.MediaRoute
 import io.github.saif64.bubble.profile.ProfileRoute
 import io.github.saif64.bubble.schedule.ScheduledRoute
@@ -73,12 +75,12 @@ import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** A screen asked for from outside: a chat (notification, shortcut) or a prefilled new message (another app). */
@@ -160,9 +162,13 @@ private fun BubbleRoot(
         onPauseOrDispose { }
     }
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }
+    // Android 13+ blocks the SMS role for apps installed from a file until "Allow restricted settings" is on.
+    // The request then just comes back without the role, so after one, the welcome screen explains the way out.
+    var blocked by rememberSaveable { mutableStateOf(false) }
     val askRole =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             isDefault = SmsRole.isHeld(context)
+            blocked = !isDefault
             if (isDefault) askPermissions.launch(RuntimePermissions)
         }
     val requestRole = { askRole.launch(SmsRole.requestIntent(context)) }
@@ -173,7 +179,7 @@ private fun BubbleRoot(
         }
 
         !isDefault -> {
-            WelcomeScreen(onSetDefault = requestRole)
+            WelcomeScreen(onSetDefault = requestRole, blocked = blocked, onOpenAppInfo = { openAppInfo(context) })
         }
 
         else -> {
@@ -419,6 +425,15 @@ private fun ComponentActivity.SystemBarsFor(light: Boolean) {
 }
 
 private const val KEY_WAS_DEFAULT = "was_default"
+
+/** Bubble's App info page, where the ⋮ menu has "Allow restricted settings". */
+private fun openAppInfo(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    } catch (e: ActivityNotFoundException) {
+        // No settings app: nothing to open.
+    }
+}
 
 /** The inbox's ViewModel, shared by the inbox and the Codes and Money screens (their filter button reopens its menu). */
 @Composable

@@ -52,6 +52,7 @@ Needs Android 13 or newer.
 1. On your phone, open the [latest release](https://github.com/Saif64/bubble/releases/latest) and download `bubble-vX.Y.Z.apk`.
 2. Open the file. Android asks you to allow installs from your browser or Files app: allow it, then install.
 3. Open Bubble and set it as your default SMS app.
+4. If Android says the setting is restricted: open App info for Bubble, tap ⋮ at the top right, then **Allow restricted settings**, and set it as default again. Android asks this once for apps installed from a file; Bubble's welcome screen walks you through it.
 
 Each release's notes list the APK's SHA-256 and the signing certificate's SHA-256, so you can check what you downloaded.
 
