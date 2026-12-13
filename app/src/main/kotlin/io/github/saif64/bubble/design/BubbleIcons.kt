@@ -34,6 +34,8 @@ object BubbleIcons {
     val Fingerprint = Lucide.drawable.lucide_ic_fingerprint_pattern
     val Key = Lucide.drawable.lucide_ic_key_round
     val Money = Lucide.drawable.lucide_ic_banknote
+    val MoneyIn = Lucide.drawable.lucide_ic_arrow_down_left
+    val MoneyOut = Lucide.drawable.lucide_ic_arrow_up_right
     val Tag = Lucide.drawable.lucide_ic_tag
     val Unknown = Lucide.drawable.lucide_ic_circle_question_mark
     val Block = Lucide.drawable.lucide_ic_ban

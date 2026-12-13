@@ -72,6 +72,16 @@
     <string name="chat_subtitle_group">Group</string>
     <string name="chat_copy_amount">Copy %1$s</string>
     <string name="chat_copied_amount">Copied %1$s</string>
+    <string name="receipts_tab">Receipts</string>
+    <string name="receipts_original">Original SMS</string>
+    <string name="receipt_from">From</string>
+    <string name="receipt_to">To</string>
+    <string name="receipt_fee">Fee</string>
+    <string name="receipt_balance">Balance after</string>
+    <string name="receipt_trx">TrxID</string>
+    <string name="receipt_copy_trx">Copy TrxID</string>
+    <string name="receipt_copied">Copied</string>
+    <string name="receipt_see_sms">See the SMS</string>
     <string name="chat_open_profile">Open profile</string>
     <string name="chat_stamp_first">SMS · %1$s</string>
     <string name="chat_delivered">Delivered</string>
