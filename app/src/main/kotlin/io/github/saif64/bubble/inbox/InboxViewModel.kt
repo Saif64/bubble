@@ -12,7 +12,17 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.design.listTime
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smartinbox.monthTotals
+import io.github.saif64.bubble.smartinbox.signedTaka
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -47,6 +57,7 @@ class InboxViewModel(
     scheduled: Flow<Int>,
     private val contacts: (String) -> String,
     private val yesterday: String,
+    private val monthSoFar: (String) -> String,
     private val logLine: (SmartCategory, Int) -> String,
 ) : ViewModel() {
     private val selection = MutableStateFlow(Selection())
@@ -59,6 +70,8 @@ class InboxViewModel(
     private val categories = smart.threadCategories().keepLast()
 
     private val codes = smart.codes().keepLast()
+    private val payments = smart.money().keepLast()
+    private val unread = messages.unreadCounts().keepLast()
     private val copied = MutableStateFlow(emptySet<Long>())
     private val pendingDelete = PendingDelete(viewModelScope) { smart.delete(listOf(it)) }
 
@@ -66,39 +79,42 @@ class InboxViewModel(
 
     // Ticks once a second, and only while a ticket shows.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val ticket: Flow<CodeTicketState?> =
+    private val ticket: Flow<Fresh> =
         combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
             Tickets(if (s.smartCodes) list else emptyList(), done, hidden)
         }.transformLatest { t ->
             do {
                 val now = System.currentTimeMillis()
                 val state = freshCode(t.codes, now, t.hidden)?.toTicket(now, t.copied)
-                emit(state)
+                val count = t.codes.count { it.message.id > 0 && it.message.id != t.hidden && now - it.message.date < FRESH_CODE_MS }
+                emit(Fresh(state, count))
                 if (state != null) delay(1_000)
             } while (state != null)
         }.flowOn(Dispatchers.Default)
 
+    private val smartData = combine(categories, scheduled, unread, payments, ::SmartData)
+
     private val inbox: Flow<InboxUiState> =
-        combine(
-            threads,
-            pinned,
-            settings.settings,
-            selection,
-            combine(categories, scheduled, ::Pair),
-        ) { list, pins, s: AppSettings, sel, (threadCats, waiting) ->
-            val items = list.map { it.toItem() }
+        combine(threads, pinned, settings.settings, selection, smartData) { list, pins, s: AppSettings, sel, data ->
             // A merged chat (ADR-008) takes the category of its newest thread that has one.
-            val cats = list.mapNotNull { c -> c.threadIds.firstNotNullOfOrNull(threadCats::get)?.let { c.threadId to it } }.toMap()
+            val cats = list.mapNotNull { c -> c.threadIds.firstNotNullOfOrNull(data.categories::get)?.let { c.threadId to it } }.toMap()
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
             val pinnedChats = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct()
+            val pinnedIds = pinnedChats.map { it.threadId }
 
             fun shown(id: Long) = if (sel.filter == Filters.ALL) inAll(id) else (cats[id] ?: SmartCategory.People.name) == sel.filter
+            val home = sel.filter == Filters.ALL && !sel.on
             InboxUiState(
-                pinned = pinnedChats.map { it.toItem() },
-                // As on iOS, a pinned chat lives only in the grid above; select mode hides the grid and lists it again.
-                conversations = items.filter { shown(it.threadId) && (sel.on || pinnedChats.none { p -> p.threadId == it.threadId }) },
+                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data) else null,
+                conversations =
+                    list
+                        .filter { shown(it.threadId) }
+                        // Pinned chats lead a filtered or selecting list.
+                        .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+                        .map { it.toItem() },
+                pinnedIds = pinnedIds.toSet(),
                 loading = false,
                 selecting = sel.on,
                 selected = sel.ids,
@@ -107,13 +123,55 @@ class InboxViewModel(
                 deleting = sel.deleting,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
-                filters = filters(items.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, waiting),
+                filters =
+                    filters(list.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled),
             )
         }
 
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.id) { s, t, hidden -> s.copy(ticket = t, undo = hidden != null) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+        combine(inbox, ticket, pendingDelete.id) { s, fresh, hidden ->
+            s.copy(
+                home = s.home?.let { it.copy(digest = it.digest.copy(codes = fresh.count)) },
+                ticket = fresh.ticket,
+                undo = hidden != null,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+
+    private fun home(
+        list: List<Conversation>,
+        pinnedIds: List<Long>,
+        cats: Map<Long, String>,
+        s: AppSettings,
+        data: SmartData,
+    ): Home {
+        // Newest first, so the first payment seen per thread is its latest.
+        val latestPayment = data.payments.distinctBy { it.message.threadId }.associateBy { it.message.threadId }
+        val now = System.currentTimeMillis()
+        val (moneyIn, moneyOut) = monthTotals(data.payments, now)
+        val month = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).month
+        return homeOf(
+            chats =
+                list.map { c ->
+                    val payment = c.threadIds.firstNotNullOfOrNull(latestPayment::get)
+                    HomeChat(
+                        item = c.toItem(),
+                        category = cats[c.threadId] ?: SmartCategory.People.name,
+                        unreadCount = c.threadIds.sumOf { data.unread[it] ?: 0 },
+                        pinnedAt = pinnedIds.indexOf(c.threadId).takeIf { it >= 0 },
+                        amount = signedTaka(payment?.meta?.amountMinor, payment?.meta?.direction),
+                        incoming = payment?.meta?.direction == MoneyDirection.In.name,
+                    )
+                },
+            promosOutOfInbox = s.promosOutOfInbox,
+            date = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(LocalDate.now()),
+            month =
+                if (moneyIn + moneyOut > 0) {
+                    MonthLine(monthSoFar(month.getDisplayName(TextStyle.FULL, Locale.getDefault())), taka(moneyIn), taka(moneyOut))
+                } else {
+                    null
+                },
+        )
+    }
 
     fun onEvent(event: InboxEvent) {
         when (event) {
@@ -299,8 +357,8 @@ class InboxViewModel(
         viewModelScope.launch { conversations.delete(everyThread(ids)) }
     }
 
-    /** The chats shown pinned, by their [Conversation.threadId]. */
-    private fun pinnedChats() = state.value.pinned.mapTo(HashSet()) { it.threadId }
+    /** The pinned chats, by their [Conversation.threadId]. */
+    private fun pinnedChats() = state.value.pinnedIds
 
     /** Every Android thread behind these chats: a merged chat (ADR-008) acts on all of its spellings. */
     private fun everyThread(ids: Collection<Long>): Set<Long> =
@@ -315,6 +373,19 @@ class InboxViewModel(
         ids: Set<Long>,
         on: Boolean,
     ) = ids.forEach { prefs.setMuted(it, on) }
+
+    private data class SmartData(
+        val categories: Map<Long, String>,
+        val scheduled: Int,
+        val unread: Map<Long, Int>,
+        val payments: List<SmartMessage>,
+    )
+
+    /** The ticket to show, and how many codes are fresh. */
+    private data class Fresh(
+        val ticket: CodeTicketState?,
+        val count: Int,
+    )
 
     private data class Tickets(
         val codes: List<SmartMessage>,

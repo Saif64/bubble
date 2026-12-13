@@ -27,6 +27,39 @@
     </plurals>
     <string name="code_deleted">Code deleted</string>
     <string name="action_undo">Undo</string>
+    <plurals name="digest_codes">
+        <item quantity="one">%d code</item>
+        <item quantity="other">%d codes</item>
+    </plurals>
+    <plurals name="digest_payments">
+        <item quantity="one">%d payment</item>
+        <item quantity="other">%d payments</item>
+    </plurals>
+    <plurals name="digest_texts_from">
+        <item quantity="one">%1$d text from %2$s</item>
+        <item quantity="other">%1$d texts from %2$s</item>
+    </plurals>
+    <plurals name="digest_texts_people">
+        <item quantity="one">%1$d text from %2$d people</item>
+        <item quantity="other">%1$d texts from %2$d people</item>
+    </plurals>
+    <string name="digest_one">%1$s.</string>
+    <string name="digest_two">%1$s and %2$s.</string>
+    <string name="digest_three">%1$s, %2$s and %3$s.</string>
+    <string name="digest_nothing">You\'re all caught up.</string>
+    <string name="inbox_all_count">All %d</string>
+    <string name="inbox_new_count">%d new</string>
+    <string name="inbox_services">Services</string>
+    <plurals name="inbox_promos_folded">
+        <item quantity="one">%d promo tucked away</item>
+        <item quantity="other">%d promos tucked away</item>
+    </plurals>
+    <plurals name="inbox_unknown_folded">
+        <item quantity="one">%d unknown sender</item>
+        <item quantity="other">%d unknown senders</item>
+    </plurals>
+    <string name="month_in">%1$s in</string>
+    <string name="month_out">%1$s out</string>
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>

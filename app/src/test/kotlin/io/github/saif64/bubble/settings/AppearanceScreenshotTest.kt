@@ -16,6 +16,7 @@ import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ColorSheet
 import io.github.saif64.bubble.design.readableUnderWhite
 import io.github.saif64.bubble.inbox.ConversationItem
+import io.github.saif64.bubble.inbox.Home
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxUiState
 import io.github.saif64.bubble.testing.PHONE
@@ -70,7 +71,13 @@ class AppearanceScreenshotTest {
 
     private val inbox =
         InboxUiState(
-            pinned = listOf(ConversationItem(1, "Ammu", "Reached home?", "8:02", unread = true)),
+            home =
+                Home(
+                    date = "Sunday 13 December",
+                    featured = ConversationItem(1, "Ammu", "Reached home?", "8:02", unread = true),
+                    featuredNew = 1,
+                    peopleCount = 1,
+                ),
             conversations =
                 listOf(
                     ConversationItem(10, "bKash", "Cash In Tk 2,500.00 successful.", "9:12", unread = false),

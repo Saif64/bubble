@@ -425,6 +425,7 @@ private const val KEY_WAS_DEFAULT = "was_default"
 private fun inboxViewModel(graph: AppGraph): InboxViewModel {
     val yesterday = stringResource(R.string.time_yesterday)
     val res = LocalResources.current
+    val monthSoFar = stringResource(R.string.money_month, "%s")
     val today = { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(LocalDate.now()) }
     return viewModel {
         InboxViewModel(
@@ -436,6 +437,7 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.scheduler.waiting().map { it.size },
             { graph.contacts.find(it).name ?: it },
             yesterday,
+            { month -> monthSoFar.format(month) },
             logLine = { kind, n ->
                 res.getQuantityString(
                     if (kind ==
