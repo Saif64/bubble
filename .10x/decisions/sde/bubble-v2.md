@@ -17,7 +17,7 @@ All seven slices of the plan, pushed straight to `v2` in small commits (owner: "
 - The accent swatches are now Default (the theme's own), Green, Purple, Orange, Pink, Teal, Custom; a saved Blue shows as Custom.
 
 ## Tech debt
-- The pinned grid and glimpse bubble are gone; pinned chats now lead People, Services and filtered lists.
+- The glimpse bubble above an unread pinned chat is gone; the big card on top shows the newest unread person instead.
 - Screens beyond Inbox, Chat and Receipts have v2 colours only.
 - Heading and month line are computed when the inbox data changes, not at midnight.
 
