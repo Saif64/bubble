@@ -79,7 +79,6 @@ fun ChatRoute(
                 words,
                 graph.mms,
                 context.applicationContext.contentResolver,
-                graph.smart.threadCategories(),
                 graph.io,
                 today,
                 yesterday,

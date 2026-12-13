@@ -40,12 +40,10 @@ import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -66,7 +64,6 @@ class ChatViewModel(
     private val words: ScheduleWords,
     private val mms: MmsService,
     private val resolver: ContentResolver,
-    categories: Flow<Map<Long, String>>,
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
@@ -102,11 +99,6 @@ class ChatViewModel(
         }
     }
 
-    /** Money senders (bKash, banks) open as receipts. A merged chat takes its newest thread's category (ADR-008). */
-    private val money =
-        combine(threadIds, categories) { ids, cats -> ids.firstNotNullOfOrNull(cats::get) == SmartCategory.Money.name }
-            .distinctUntilChanged()
-
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -114,7 +106,7 @@ class ChatViewModel(
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting(), money) { list, s, local, queued, isMoney ->
+        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
@@ -122,7 +114,7 @@ class ChatViewModel(
             ThreadRows(
                 chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
-                if (isMoney) receipts(list) else null,
+                if (isMoneySender(list)) receipts(list) else null,
             )
         }.flowOn(io)
 
@@ -350,6 +342,23 @@ class ChatViewModel(
         val list = activeSims.value
         val current = state.value.sim ?: return
         chosenSubId.value = list[(list.indexOf(current) + 1) % list.size].subId
+    }
+
+    /**
+     * Money senders (bKash, banks) open as receipts. The newest filed text decides, as in the inbox; a few back,
+     * so a text that has just arrived and isn't filed yet doesn't flip the screen.
+     */
+    private suspend fun isMoneySender(list: List<Message>): Boolean {
+        if (!prefs.value.smartMoney) return false
+        val newestFiled =
+            list
+                .asReversed()
+                .asSequence()
+                .filter { !it.outgoing }
+                .take(5)
+                .toList()
+                .firstNotNullOfOrNull { meta.category(it.id) }
+        return newestFiled == SmartCategory.Money.name
     }
 
     /** The received texts as receipts, newest first; null when there are none to show. */
