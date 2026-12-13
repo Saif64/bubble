@@ -16,6 +16,17 @@
     <string name="inbox_compose">New message</string>
     <string name="inbox_search_messages">Search messages</string>
     <string name="inbox_new">New</string>
+    <string name="code_from">Code from %1$s</string>
+    <string name="code_copy">Copy</string>
+    <string name="code_delete">Delete</string>
+    <string name="code_open">Open the message</string>
+    <string name="code_under_minute">Less than a minute</string>
+    <plurals name="code_minutes_left">
+        <item quantity="one">%d min left</item>
+        <item quantity="other">%d min left</item>
+    </plurals>
+    <string name="code_deleted">Code deleted</string>
+    <string name="action_undo">Undo</string>
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>
