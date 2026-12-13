@@ -106,6 +106,7 @@ data class ConversationItem(
     val time: String,
     val unread: Boolean,
     val photoUri: String? = null,
+    val muted: Boolean = false,
 )
 
 data class InboxUiState(
@@ -129,6 +130,8 @@ data class InboxUiState(
     val ticket: CodeTicketState? = null,
     /** A deleted code can still be brought back. */
     val undo: Boolean = false,
+    /** The menu a long press on a home card or row opens. */
+    val menu: ChatMenu? = null,
 )
 
 sealed interface InboxEvent {
@@ -193,6 +196,24 @@ sealed interface InboxEvent {
     ) : InboxEvent
 
     data object UndoDelete : InboxEvent
+
+    /** A long press on the home screen: the chat's menu, instead of select mode. */
+    data class Menu(
+        val threadId: Long,
+    ) : InboxEvent
+
+    data object CloseMenu : InboxEvent
+
+    /** A menu choice; the same actions a swipe can run. */
+    data class Act(
+        val threadId: Long,
+        val action: SwipeAction,
+    ) : InboxEvent
+
+    /** A section's "Mark read". */
+    data class MarkRead(
+        val threadIds: List<Long>,
+    ) : InboxEvent
 
     /** "Move to People" for the chosen chats (in select mode while filtered). */
     data object MoveToPeople : InboxEvent
@@ -260,6 +281,7 @@ fun InboxScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                     .padding(bottom = 18.dp + 68.pt),
         )
+        state.menu?.let { ChatMenuSheet(it, onEvent) }
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,
@@ -279,35 +301,51 @@ fun InboxScreen(
     }
 }
 
-/** The People cards, then the Services card: sender rows, folded promos and unknowns, the month. */
+/** The big card, the pinned grid, then the People and Services cards of rows. */
 private fun LazyListScope.homeItems(
     home: Home,
     state: InboxUiState,
     onEvent: (InboxEvent) -> Unit,
     placement: FiniteAnimationSpec<IntOffset>,
 ) {
-    if (home.peopleCount > 0) {
-        item(key = "people-title") {
-            SectionTitle(stringResource(R.string.filter_people), stringResource(R.string.inbox_all_count, home.peopleCount)) {
-                onEvent(InboxEvent.PickFilter(SmartCategory.People.name))
-            }
-        }
-    }
     home.featured?.let { featured ->
         item(key = featured.threadId) {
             Box(Modifier.animateItem(placementSpec = placement)) { FeaturedCard(featured, home.featuredNew, onEvent) }
         }
     }
-    items(home.people.chunked(2), key = { pair -> "pair-" + pair.joinToString { it.threadId.toString() } }) { pair ->
-        Box(Modifier.animateItem(placementSpec = placement)) { PeoplePair(pair, onEvent) }
+    if (home.pinned.isNotEmpty()) {
+        item(key = "pinned-title") { SectionTitle(stringResource(R.string.inbox_pinned)) }
+        items(home.pinned.chunked(2), key = { pair -> "pair-" + pair.joinToString { it.item.threadId.toString() } }) { pair ->
+            Box(Modifier.animateItem(placementSpec = placement)) { PinPair(pair, onEvent) }
+        }
+    }
+    if (home.people.isNotEmpty()) {
+        item(key = "people-title") { SectionTitle(stringResource(R.string.filter_people), home.peopleUnread, onEvent) }
+        val more = home.peopleCount > home.people.size
+        val rows = home.people.size + if (more) 1 else 0
+        itemsIndexed(home.people, key = { _, row -> row.item.threadId }) { i, row ->
+            Box(Modifier.animateItem(placementSpec = placement)) {
+                HomeRowView(row, cardShape(i == 0, i == rows - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
+            }
+        }
+        if (more) {
+            item(key = "people-all") {
+                FoldedRow(
+                    BubbleIcons.Users,
+                    pluralStringResource(R.plurals.inbox_see_all_people, home.peopleCount, home.peopleCount),
+                    cardShape(false, true, 24.pt),
+                    true,
+                ) { onEvent(InboxEvent.PickFilter(SmartCategory.People.name)) }
+            }
+        }
     }
     val folded = listOfNotNull(home.promos.takeIf { it > 0 }, home.unknown.takeIf { it > 0 }, home.month).size
     val rows = home.services.size + folded
     if (rows == 0) return
-    item(key = "services-title") { SectionTitle(stringResource(R.string.inbox_services)) }
+    item(key = "services-title") { SectionTitle(stringResource(R.string.inbox_services), home.servicesUnread, onEvent) }
     itemsIndexed(home.services, key = { _, row -> row.item.threadId }) { i, row ->
         Box(Modifier.animateItem(placementSpec = placement)) {
-            ServiceRowView(row, cardShape(i == 0, i == rows - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
+            HomeRowView(row, cardShape(i == 0, i == rows - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
         }
     }
     var index = home.services.size
@@ -338,6 +376,20 @@ private fun LazyListScope.homeItems(
         item(key = "month") {
             MonthRow(month, cardShape(i == 0, true, 24.pt), i > 0) { onEvent(InboxEvent.PickFilter(SmartCategory.Money.name)) }
         }
+    }
+}
+
+/** A section title with "Mark read" while any of [unread] is unread. */
+@Composable
+private fun SectionTitle(
+    title: String,
+    unread: List<Long>,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    if (unread.isEmpty()) {
+        SectionTitle(title)
+    } else {
+        SectionTitle(title, stringResource(R.string.inbox_mark_read)) { onEvent(InboxEvent.MarkRead(unread)) }
     }
 }
 
@@ -538,6 +590,9 @@ private fun ConversationRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.heroText(nameHeroKey(item.threadId)),
                         )
+                    }
+                    if (item.muted) {
+                        Box(Modifier.align(Alignment.CenterVertically).padding(end = 6.dp)) { MuteIcon() }
                     }
                     Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
                 }

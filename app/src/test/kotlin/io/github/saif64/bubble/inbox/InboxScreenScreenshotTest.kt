@@ -29,14 +29,20 @@ class InboxScreenScreenshotTest {
             digest = Digest(payments = 1, texts = 2, people = 1, name = "Rafi"),
             featured = rafi,
             featuredNew = 2,
+            pinned =
+                listOf(
+                    HomeRow(ConversationItem(1, "Ammu", "Did you eat breakfast? Call me when you are free", "7:58", unread = false)),
+                    HomeRow(bkash, "+৳2,500", incoming = true),
+                    HomeRow(ConversationItem(3, "Nusrat", "Sent you the photos from Cox's Bazar", "Yesterday", unread = false)),
+                ),
             people =
                 listOf(
-                    ConversationItem(1, "Ammu", "Did you eat breakfast? Call me when you are free", "7:58", unread = false),
-                    ConversationItem(3, "Nusrat", "Sent you the photos from Cox's Bazar", "Yesterday", unread = false),
-                    ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true),
+                    HomeRow(ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true)),
+                    HomeRow(ConversationItem(5, "Mitu", "Party is at 8, do not be late this time", "Sat", unread = false, muted = true)),
                 ),
-            peopleCount = 6,
-            services = listOf(ServiceRow(bkash, "+৳2,500", incoming = true), ServiceRow(amex, "−৳1,820")),
+            peopleCount = 9,
+            peopleUnread = listOf(2, 4),
+            services = listOf(HomeRow(amex, "−৳1,820")),
             promos = 3,
             unknown = 1,
             month = MonthLine("December so far", "৳7,500", "৳6,320"),
@@ -54,7 +60,7 @@ class InboxScreenScreenshotTest {
                     featuredNew = 1,
                     services =
                         listOf(
-                            ServiceRow(
+                            HomeRow(
                                 ConversationItem(
                                     21,
                                     "bKash",
@@ -165,4 +171,11 @@ class InboxScreenScreenshotTest {
     @Config(qualifiers = PHONE)
     fun inbox_412x915_filtered() =
         compose.snap { InboxScreen(InboxUiState(filter = "People", conversations = listOf(rafi), loading = false), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_menu() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
+            InboxScreen(mockup.copy(menu = ChatMenu(rafi, pinned = false)), {})
+        }
 }

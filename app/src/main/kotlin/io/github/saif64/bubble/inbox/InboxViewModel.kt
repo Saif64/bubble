@@ -46,6 +46,8 @@ private data class Selection(
     val deleting: Set<Long> = emptySet(),
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
+    /** The chat whose menu is open. */
+    val menu: Long? = null,
 )
 
 class InboxViewModel(
@@ -92,7 +94,7 @@ class InboxViewModel(
             } while (state != null)
         }.flowOn(Dispatchers.Default)
 
-    private val smartData = combine(categories, scheduled, unread, payments, ::SmartData)
+    private val smartData = combine(categories, scheduled, unread, payments, muted, ::SmartData)
 
     private val inbox: Flow<InboxUiState> =
         combine(threads, pinned, settings.settings, selection, smartData) { list, pins, s: AppSettings, sel, data ->
@@ -106,15 +108,22 @@ class InboxViewModel(
 
             fun shown(id: Long) = if (sel.filter == Filters.ALL) inAll(id) else (cats[id] ?: SmartCategory.People.name) == sel.filter
             val home = sel.filter == Filters.ALL && !sel.on
+            val mutedIds = data.muted.toSet()
+
+            fun Conversation.item() = toItem(mutedIds)
             InboxUiState(
-                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data) else null,
+                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data, mutedIds) else null,
                 conversations =
                     list
                         .filter { shown(it.threadId) }
                         // Pinned chats lead a filtered or selecting list.
                         .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-                        .map { it.toItem() },
+                        .map { it.item() },
                 pinnedIds = pinnedIds.toSet(),
+                menu =
+                    sel.menu?.takeIf { home }?.let { id ->
+                        list.find { it.threadId == id }?.let { ChatMenu(it.item(), id in pinnedIds) }
+                    },
                 loading = false,
                 selecting = sel.on,
                 selected = sel.ids,
@@ -143,6 +152,7 @@ class InboxViewModel(
         cats: Map<Long, String>,
         s: AppSettings,
         data: SmartData,
+        muted: Set<Long>,
     ): Home {
         // Newest first, so the first payment seen per thread is its latest.
         val latestPayment = data.payments.distinctBy { it.message.threadId }.associateBy { it.message.threadId }
@@ -154,7 +164,7 @@ class InboxViewModel(
                 list.map { c ->
                     val payment = c.threadIds.firstNotNullOfOrNull(latestPayment::get)
                     HomeChat(
-                        item = c.toItem(),
+                        item = c.toItem(muted),
                         category = cats[c.threadId] ?: SmartCategory.People.name,
                         unreadCount = c.threadIds.sumOf { data.unread[it] ?: 0 },
                         pinnedAt = pinnedIds.indexOf(c.threadId).takeIf { it >= 0 },
@@ -256,6 +266,23 @@ class InboxViewModel(
 
             InboxEvent.UndoDelete -> {
                 pendingDelete.undo()
+            }
+
+            is InboxEvent.Menu -> {
+                selection.update { it.copy(menu = event.threadId) }
+            }
+
+            InboxEvent.CloseMenu -> {
+                selection.update { it.copy(menu = null) }
+            }
+
+            is InboxEvent.Act -> {
+                selection.update { it.copy(menu = null) }
+                swipe(event.threadId, event.action)
+            }
+
+            is InboxEvent.MarkRead -> {
+                viewModelScope.launch { everyThread(event.threadIds).forEach { messages.markRead(it) } }
             }
 
             InboxEvent.MoveToPeople -> {
@@ -379,6 +406,7 @@ class InboxViewModel(
         val scheduled: Int,
         val unread: Map<Long, Int>,
         val payments: List<SmartMessage>,
+        val muted: List<Long>,
     )
 
     /** The ticket to show, and how many codes are fresh. */
@@ -405,5 +433,7 @@ class InboxViewModel(
         copied = message.id in done,
     )
 
-    private fun Conversation.toItem() = ConversationItem(threadId, title, snippet, listTime(date, yesterday = yesterday), unread, photoUri)
+    /** A chat is muted when every Android thread behind it is (ADR-008), as the mute action reads it. */
+    private fun Conversation.toItem(muted: Set<Long>) =
+        ConversationItem(threadId, title, snippet, listTime(date, yesterday = yesterday), unread, photoUri, threadIds.all { it in muted })
 }

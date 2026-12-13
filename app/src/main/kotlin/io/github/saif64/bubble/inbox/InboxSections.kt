@@ -73,8 +73,8 @@ private fun Modifier.chatCard(
         .combinedClickable(
             interactionSource = source,
             indication = LocalIndication.current,
-            onLongClickLabel = stringResource(R.string.select_title),
-            onLongClick = { onEvent(InboxEvent.LongPress(threadId)) },
+            onLongClickLabel = stringResource(R.string.inbox_more),
+            onLongClick = { onEvent(InboxEvent.Menu(threadId)) },
         ) { onEvent(InboxEvent.Open(threadId)) }
 }
 
@@ -234,27 +234,29 @@ internal fun FeaturedCard(
     }
 }
 
-/** Up to two small people cards side by side, as tall as the taller one. */
+/** Up to two pinned cards side by side, as tall as the taller one. */
 @Composable
-internal fun PeoplePair(
-    pair: List<ConversationItem>,
+internal fun PinPair(
+    pair: List<HomeRow>,
     onEvent: (InboxEvent) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 5.pt).height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.pt),
     ) {
-        pair.forEach { PersonCard(it, onEvent, Modifier.weight(1f).fillMaxHeight()) }
+        pair.forEach { PinCard(it, onEvent, Modifier.weight(1f).fillMaxHeight()) }
         if (pair.size == 1) Spacer(Modifier.weight(1f))
     }
 }
 
+/** A pinned chat: person or service. A service shows its latest payment. */
 @Composable
-private fun PersonCard(
-    item: ConversationItem,
+private fun PinCard(
+    row: HomeRow,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier,
 ) {
+    val item = row.item
     val shape = RoundedCornerShape(22.pt)
     Column(
         modifier
@@ -277,17 +279,42 @@ private fun PersonCard(
                 color = BubbleColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.heroText(nameHeroKey(item.threadId)),
+                modifier = Modifier.weight(1f, fill = false).heroText(nameHeroKey(item.threadId)),
             )
+            if (item.muted) MuteIcon()
         }
+        if (row.amount.isNotEmpty()) Amount(row, 15)
         Text(
             item.snippet,
             style = BubbleType.Default.copy(fontSize = 13.ptSp, lineHeight = 18.ptSp),
             color = BubbleColors.TextSecondary,
-            maxLines = 2,
+            maxLines = if (row.amount.isEmpty()) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun Amount(
+    row: HomeRow,
+    size: Int,
+) {
+    Text(
+        row.amount,
+        style = BubbleType.Default.copy(fontSize = size.ptSp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        color = if (row.incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
+    )
+}
+
+/** Tells why a chat stays quiet. */
+@Composable
+internal fun MuteIcon() {
+    Icon(
+        painterResource(BubbleIcons.Mute),
+        stringResource(R.string.inbox_muted),
+        tint = BubbleColors.TextTertiary,
+        modifier = Modifier.size(14.pt),
+    )
 }
 
 @Composable
@@ -310,9 +337,10 @@ internal fun cardShape(
     )
 }
 
+/** A people or services row: swipes, a long press opens the chat's menu. */
 @Composable
-internal fun ServiceRowView(
-    row: ServiceRow,
+internal fun HomeRowView(
+    row: HomeRow,
     shape: Shape,
     divider: Boolean,
     swipeRight: SwipeAction,
@@ -328,8 +356,8 @@ internal fun ServiceRowView(
                     .fillMaxWidth()
                     .background(BubbleColors.Surface)
                     .combinedClickable(
-                        onLongClickLabel = stringResource(R.string.select_title),
-                        onLongClick = { onEvent(InboxEvent.LongPress(item.threadId)) },
+                        onLongClickLabel = stringResource(R.string.inbox_more),
+                        onLongClick = { onEvent(InboxEvent.Menu(item.threadId)) },
                     ) { onEvent(InboxEvent.Open(item.threadId)) }
                     .padding(horizontal = 16.pt, vertical = 12.pt),
                 verticalAlignment = Alignment.CenterVertically,
@@ -350,6 +378,7 @@ internal fun ServiceRowView(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).heroText(nameHeroKey(item.threadId)),
                         )
+                        if (item.muted) MuteIcon()
                         if (item.unread) UnreadDot()
                     }
                     Text(
@@ -362,13 +391,7 @@ internal fun ServiceRowView(
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    if (row.amount.isNotEmpty()) {
-                        Text(
-                            row.amount,
-                            style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                            color = if (row.incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
-                        )
-                    }
+                    if (row.amount.isNotEmpty()) Amount(row, 15)
                     Text(
                         item.time,
                         style = BubbleType.Default.copy(fontSize = 12.ptSp),

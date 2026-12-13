@@ -20,19 +20,50 @@ class HomeTest {
     ) = homeOf(chats.toList(), promosOut, "Sunday 13 December")
 
     @Test
-    fun theNewestUnreadPersonIsFeatured_andNeverRepeatedBelow() {
-        val home = home(chat(1), chat(2, unread = 2), chat(3, unread = 1))
+    fun theNewestUnreadPersonIsFeatured_pinnedOrNot_andNeverRepeatedBelow() {
+        val home = home(chat(1), chat(2, unread = 2, pinnedAt = 0), chat(3, unread = 1), chat(4, pinnedAt = 1))
         assertEquals(2L, home.featured?.threadId)
         assertEquals(2, home.featuredNew)
-        assertEquals(listOf(1L, 3L), home.people.map { it.threadId })
-        assertEquals(3, home.peopleCount)
+        assertEquals(listOf(4L), home.pinned.map { it.item.threadId })
+        assertEquals(listOf(1L, 3L), home.people.map { it.item.threadId })
+        assertEquals(4, home.peopleCount)
     }
 
     @Test
-    fun pinnedPeopleComeFirstInPinOrder_andOnlyFourFit() {
-        val home = home(chat(1), chat(2), chat(3, pinnedAt = 1), chat(4), chat(5, pinnedAt = 0), chat(6))
-        assertNull(home.featured)
-        assertEquals(listOf(5L, 3L, 1L, 2L), home.people.map { it.threadId })
+    fun anyChatCanBePinned_inPinOrder_andLeavesItsSection() {
+        val home =
+            home(
+                chat(1, category = "Money", pinnedAt = 2),
+                chat(2, category = "Promos", pinnedAt = 0),
+                chat(3, pinnedAt = 1),
+                chat(4, category = "Money"),
+                chat(5, category = "Promos"),
+            )
+        assertEquals(listOf(2L, 3L, 1L), home.pinned.map { it.item.threadId })
+        assertEquals(listOf(4L), home.services.map { it.item.threadId })
+        assertEquals(emptyList<Long>(), home.people.map { it.item.threadId })
+        assertEquals(1, home.promos)
+    }
+
+    @Test
+    fun peopleShowTheNewestFive_andCountEveryone() {
+        val home = home(*Array(8) { chat(it.toLong()) }, chat(9, pinnedAt = 0))
+        assertEquals(listOf(0L, 1L, 2L, 3L, 4L), home.people.map { it.item.threadId })
+        assertEquals(9, home.peopleCount)
+    }
+
+    @Test
+    fun markReadCoversEachSectionsUnreadChats_hiddenOnesIncluded_pinsNever() {
+        val home =
+            home(
+                chat(1, unread = 1),
+                *Array(6) { chat(10L + it, unread = 1) },
+                chat(2, unread = 1, pinnedAt = 0),
+                chat(3, category = "Codes", unread = 1),
+                chat(4, category = "Money"),
+            )
+        assertEquals(listOf(1L, 10L, 11L, 12L, 13L, 14L, 15L), home.peopleUnread)
+        assertEquals(listOf(3L), home.servicesUnread)
     }
 
     @Test
@@ -43,12 +74,13 @@ class HomeTest {
                 chat(2, category = "Money"),
                 chat(3, category = "Promos"),
                 chat(4, category = "Unknown"),
-                chat(5, category = SmartRepository.BLOCKED, unread = 1),
+                chat(5, category = SmartRepository.BLOCKED, unread = 1, pinnedAt = 0),
             )
         assertEquals(listOf(1L, 2L), home.services.map { it.item.threadId })
         assertEquals(1, home.promos)
         assertEquals(1, home.unknown)
-        assertEquals(0, home.peopleCount)
+        assertEquals(emptyList<HomeRow>(), home.pinned)
+        assertNull(home.featured)
         assertEquals(Digest(), home.digest)
     }
 

@@ -53,7 +53,14 @@
     <string name="digest_two">%1$s and %2$s.</string>
     <string name="digest_three">%1$s, %2$s and %3$s.</string>
     <string name="digest_nothing">You\'re all caught up.</string>
-    <string name="inbox_all_count">All %d</string>
+    <string name="inbox_pinned">Pinned</string>
+    <string name="inbox_mark_read">Mark read</string>
+    <string name="inbox_muted">Muted</string>
+    <string name="inbox_more">More actions</string>
+    <plurals name="inbox_see_all_people">
+        <item quantity="one">See %d person</item>
+        <item quantity="other">See all %d people</item>
+    </plurals>
     <string name="inbox_new_count">%d new</string>
     <string name="inbox_services">Services</string>
     <plurals name="inbox_promos_folded">

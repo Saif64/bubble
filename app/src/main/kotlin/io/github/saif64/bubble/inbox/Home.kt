@@ -3,8 +3,8 @@ package io.github.saif64.bubble.inbox
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.smart.SmartCategory
 
-/** At most this many small people cards under the big one. */
-const val SMALL_PEOPLE = 4
+/** The People section lists this many; "See all" opens the rest. */
+const val PEOPLE_SHOWN = 5
 
 /** What's new, for the inbox's headline: fresh codes, unread payments, unread people texts. */
 data class Digest(
@@ -22,7 +22,8 @@ data class MonthLine(
     val moneyOut: String,
 )
 
-data class ServiceRow(
+/** A chat on the home screen: a pinned card or a row. */
+data class HomeRow(
     val item: ConversationItem,
     /** The latest payment, signed; empty when the chat has none. */
     val amount: String = "",
@@ -33,15 +34,22 @@ data class ServiceRow(
 data class Home(
     val date: String,
     val digest: Digest = Digest(),
-    /** The newest unread person, as the big card. */
+    /** The newest unread person, pinned or not, as the big card on top. */
     val featured: ConversationItem? = null,
     val featuredNew: Int = 0,
-    val people: List<ConversationItem> = emptyList(),
+    /** Pinned chats of any kind, in pin order: the card grid. */
+    val pinned: List<HomeRow> = emptyList(),
+    /** The newest unpinned people, up to [PEOPLE_SHOWN]. */
+    val people: List<HomeRow> = emptyList(),
+    /** Every person chat, for "See all". */
     val peopleCount: Int = 0,
-    val services: List<ServiceRow> = emptyList(),
+    val services: List<HomeRow> = emptyList(),
     val promos: Int = 0,
     val unknown: Int = 0,
     val month: MonthLine? = null,
+    /** The unread chats each section's "Mark read" clears, hidden rows included. */
+    val peopleUnread: List<Long> = emptyList(),
+    val servicesUnread: List<Long> = emptyList(),
 )
 
 /** One chat with what the home screen needs to sort it. */
@@ -56,7 +64,10 @@ data class HomeChat(
     val incoming: Boolean = false,
 )
 
-/** Sorts [chats] (newest first) into the home screen's parts. Blocked chats appear nowhere. */
+/**
+ * Sorts [chats] (newest first) into the home screen's parts. A pinned chat, of any kind, leaves its section for the
+ * grid; the featured person is never shown twice. Blocked chats appear nowhere.
+ */
 fun homeOf(
     chats: List<HomeChat>,
     promosOutOfInbox: Boolean,
@@ -66,29 +77,35 @@ fun homeOf(
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
     val people = shown.filter { it.category == SmartCategory.People.name }
     val featured = people.firstOrNull { it.item.unread }
-    val rest = people - setOfNotNull(featured)
-    val small = (rest.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt } + rest.filter { it.pinnedAt == null }).take(SMALL_PEOPLE)
+    val loose = shown.filter { it.pinnedAt == null && it != featured }
+    val listed = loose.filter { it.category == SmartCategory.People.name }
     val services =
-        shown.filter {
+        loose.filter {
             it.category == SmartCategory.Codes.name ||
                 it.category == SmartCategory.Money.name ||
                 (!promosOutOfInbox && it.category == SmartCategory.Promos.name)
         }
+
+    fun unread(list: List<HomeChat>) = list.filter { it.item.unread }.map { it.item.threadId }
     return Home(
         date = date,
         digest = digestOf(shown),
         featured = featured?.item,
         featuredNew = featured?.unreadCount?.coerceAtLeast(1) ?: 0,
-        people = small.map { it.item },
+        pinned = shown.filter { it.pinnedAt != null && it != featured }.sortedBy { it.pinnedAt }.map { it.row() },
+        people = listed.take(PEOPLE_SHOWN).map { it.row() },
         peopleCount = people.size,
-        services =
-            (services.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt } + services.filter { it.pinnedAt == null })
-                .map { ServiceRow(it.item, it.amount, it.incoming) },
-        promos = if (promosOutOfInbox) shown.count { it.category == SmartCategory.Promos.name } else 0,
-        unknown = shown.count { it.category == SmartCategory.Unknown.name },
+        services = services.map { it.row() },
+        promos = if (promosOutOfInbox) loose.count { it.category == SmartCategory.Promos.name } else 0,
+        unknown = loose.count { it.category == SmartCategory.Unknown.name },
         month = month,
+        // The big card is a person too: People's "Mark read" clears it, unless it is pinned.
+        peopleUnread = unread(listOfNotNull(featured?.takeIf { it.pinnedAt == null }) + listed),
+        servicesUnread = unread(services),
     )
 }
+
+private fun HomeChat.row() = HomeRow(item, amount, incoming)
 
 /** Unread payments and people texts. Fresh codes are counted by the ticket, which watches the clock. */
 private fun digestOf(chats: List<HomeChat>): Digest {
