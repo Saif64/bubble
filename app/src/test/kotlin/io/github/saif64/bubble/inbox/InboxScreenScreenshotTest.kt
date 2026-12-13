@@ -115,4 +115,24 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_selectFiltered() = compose.snap { InboxScreen(selecting.copy(filter = "Codes"), {}) }
+
+    private val withTicket = mockup.copy(ticket = CodeTicketState(11, 11, "16216", "482913", 4 * 60_000L + 1, copied = false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_codeTicket() = compose.snap { InboxScreen(withTicket, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_codeCopied() =
+        compose.snap { InboxScreen(withTicket.copy(ticket = withTicket.ticket?.copy(copied = true, remainingMs = 40_000L)), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_codeDeleted() = compose.snap { InboxScreen(mockup.copy(undo = true), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_longCode() =
+        compose.snap(fontScale = 1.3f) { InboxScreen(withTicket.copy(ticket = withTicket.ticket?.copy(code = "12345678")), {}) }
 }

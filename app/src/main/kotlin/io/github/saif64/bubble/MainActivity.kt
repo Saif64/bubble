@@ -55,6 +55,7 @@ import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.LocalSharedScope
 import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.design.swipeMotion
+import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -246,8 +247,15 @@ private fun AppScreens(
                         Route.Inbox -> {
                             val inbox = inboxViewModel(graph)
                             val state by inbox.state.collectAsStateWithLifecycle()
+                            val context = LocalContext.current
+                            val appName = stringResource(R.string.app_name)
                             InboxScreen(state, onEvent = { event ->
                                 when (event) {
+                                    is InboxEvent.CopyCode -> {
+                                        copyText(context, appName, event.code, sensitive = true)
+                                        inbox.onEvent(event)
+                                    }
+
                                     is InboxEvent.Open -> {
                                         stack.push(Route.Chat(event.threadId))
                                     }
@@ -426,6 +434,7 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.settings,
             graph.smart,
             graph.scheduler.waiting().map { it.size },
+            { graph.contacts.find(it).name ?: it },
             yesterday,
             logLine = { kind, n ->
                 res.getQuantityString(

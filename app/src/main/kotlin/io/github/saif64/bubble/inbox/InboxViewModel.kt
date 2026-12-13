@@ -7,11 +7,15 @@ import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.data.SmartMessage
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.smart.SmartCategory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,6 +45,7 @@ class InboxViewModel(
     private val settings: SettingsRepository,
     private val smart: SmartRepository,
     scheduled: Flow<Int>,
+    private val contacts: (String) -> String,
     private val yesterday: String,
     private val logLine: (SmartCategory, Int) -> String,
 ) : ViewModel() {
@@ -51,9 +58,27 @@ class InboxViewModel(
     private val threads = conversations.conversations().keepLast()
     private val categories = smart.threadCategories().keepLast()
 
+    private val codes = smart.codes().keepLast()
+    private val copied = MutableStateFlow(emptySet<Long>())
+    private val pendingDelete = PendingDelete(viewModelScope) { smart.delete(listOf(it)) }
+
     private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
-    val state: StateFlow<InboxUiState> =
+    // Ticks once a second, and only while a ticket shows.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ticket: Flow<CodeTicketState?> =
+        combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
+            Tickets(if (s.smartCodes) list else emptyList(), done, hidden)
+        }.transformLatest { t ->
+            do {
+                val now = System.currentTimeMillis()
+                val state = freshCode(t.codes, now, t.hidden)?.toTicket(now, t.copied)
+                emit(state)
+                if (state != null) delay(1_000)
+            } while (state != null)
+        }.flowOn(Dispatchers.Default)
+
+    private val inbox: Flow<InboxUiState> =
         combine(
             threads,
             pinned,
@@ -84,7 +109,11 @@ class InboxViewModel(
                 filterOpen = sel.filterOpen,
                 filters = filters(items.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, waiting),
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+        }
+
+    val state: StateFlow<InboxUiState> =
+        combine(inbox, ticket, pendingDelete.id) { s, t, hidden -> s.copy(ticket = t, undo = hidden != null) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
     fun onEvent(event: InboxEvent) {
         when (event) {
@@ -157,6 +186,18 @@ class InboxViewModel(
 
             is InboxEvent.PickFilter -> {
                 selection.update { it.copy(filter = event.key, filterOpen = false) }
+            }
+
+            is InboxEvent.CopyCode -> {
+                copied.update { it + event.id }
+            }
+
+            is InboxEvent.DeleteCode -> {
+                pendingDelete.start(event.id)
+            }
+
+            InboxEvent.UndoDelete -> {
+                pendingDelete.undo()
             }
 
             InboxEvent.MoveToPeople -> {
@@ -274,6 +315,24 @@ class InboxViewModel(
         ids: Set<Long>,
         on: Boolean,
     ) = ids.forEach { prefs.setMuted(it, on) }
+
+    private data class Tickets(
+        val codes: List<SmartMessage>,
+        val copied: Set<Long>,
+        val hidden: Long?,
+    )
+
+    private fun SmartMessage.toTicket(
+        now: Long,
+        done: Set<Long>,
+    ) = CodeTicketState(
+        id = message.id,
+        threadId = message.threadId,
+        sender = contacts(message.address),
+        code = meta.code.orEmpty(),
+        remainingMs = (message.date + FRESH_CODE_MS - now).coerceAtMost(FRESH_CODE_MS),
+        copied = message.id in done,
+    )
 
     private fun Conversation.toItem() = ConversationItem(threadId, title, snippet, listTime(date, yesterday = yesterday), unread, photoUri)
 }

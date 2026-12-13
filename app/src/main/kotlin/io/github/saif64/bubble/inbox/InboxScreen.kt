@@ -85,6 +85,7 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ConfirmSheet
+import io.github.saif64.bubble.design.UndoBar
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
@@ -125,6 +126,10 @@ data class InboxUiState(
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
     val filters: List<FilterEntry> = emptyList(),
+    /** The newest code under five minutes old (v2). */
+    val ticket: CodeTicketState? = null,
+    /** A deleted code can still be brought back. */
+    val undo: Boolean = false,
 )
 
 sealed interface InboxEvent {
@@ -178,6 +183,18 @@ sealed interface InboxEvent {
 
     data object CloseFilter : InboxEvent
 
+    /** The ticket's Copy: the host puts the code on the clipboard, the ticket then offers Delete. */
+    data class CopyCode(
+        val id: Long,
+        val code: String,
+    ) : InboxEvent
+
+    data class DeleteCode(
+        val id: Long,
+    ) : InboxEvent
+
+    data object UndoDelete : InboxEvent
+
     /** "Move to People" for the chosen chats (in select mode while filtered). */
     data object MoveToPeople : InboxEvent
 }
@@ -204,6 +221,9 @@ fun InboxScreen(
         ) {
             item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
             item(key = "title") { Title(state.selecting, state.filter, onEvent) }
+            item(key = "ticket") {
+                CodeTicketSlot(state.ticket.takeIf { !state.selecting && state.filter == Filters.ALL }, onEvent)
+            }
             if (state.pinned.isNotEmpty() && !state.selecting) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
             items(state.conversations, key = { it.threadId }) {
                 // Rows slide to their new place when a message reorders the list.
@@ -220,6 +240,16 @@ fun InboxScreen(
         } else {
             BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
         }
+        UndoBar(
+            visible = state.undo,
+            message = stringResource(R.string.code_deleted),
+            onUndo = { onEvent(InboxEvent.UndoDelete) },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .padding(bottom = 18.dp + 68.pt),
+        )
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,
