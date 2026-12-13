@@ -1,18 +1,27 @@
 package io.github.saif64.bubble.design
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 
 /**
  * The one motion for screen changes and everything that flies between screens (ADR-007): no bounce, settled in
@@ -37,6 +46,30 @@ fun rememberEntrance(): State<Float> {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
     return progress.asState()
+}
+
+/** A squash while [source] is pressed, on the expressive fast spring (ADR-009). */
+@Composable
+fun Modifier.pressSquash(source: InteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "squash")
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+private const val PRESSED_SCALE = 0.95f
+
+/** [clickable] that also squashes. Put it before the background, so the whole control moves. */
+@Composable
+fun Modifier.squashClickable(
+    role: Role = Role.Button,
+    onClickLabel: String? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return pressSquash(source).clickable(source, LocalIndication.current, role = role, onClickLabel = onClickLabel, onClick = onClick)
 }
 
 /** Rises from below its own height. */

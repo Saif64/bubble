@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -236,6 +237,7 @@ fun BubbleTheme(
                 onSurface = palette.textPrimary,
                 error = BubbleColors.Destructive,
             ),
+        motionScheme = MotionScheme.expressive(),
         typography = InterTypography,
     ) {
         // Narrower phones scale less, so no screen is ever laid out narrower than the mockup.
