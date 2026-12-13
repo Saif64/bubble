@@ -20,3 +20,9 @@ All seven slices of the plan, pushed straight to `v2` in small commits (owner: "
 - The pinned grid and glimpse bubble are gone; pinned chats now lead People, Services and filtered lists.
 - Screens beyond Inbox, Chat and Receipts have v2 colours only.
 - Heading and month line are computed when the inbox data changes, not at midnight.
+
+## Pins, sections, restricted settings (2026-12-13)
+- `homeOf`: pinned chats of any kind (not blocked) in pin order, minus the featured person; People = the 5 newest unpinned; promos and unknowns count only unpinned chats; per-section unread ids for Mark read (the featured person counts as People unless pinned).
+- Home long-press opens `ChatMenu` (bottom sheet over `GroupRow`s); actions reuse the swipe actions (`InboxEvent.Act`). Filtered lists keep long-press → select mode; Select is also in the menu.
+- `ConversationItem.muted` when every thread behind the chat is muted.
+- Welcome: after the role request returns without the role, a card explains restricted settings and opens App info; the page scrolls to it.
