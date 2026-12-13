@@ -184,4 +184,35 @@ class ChatScreenScreenshotTest {
         org.junit.Assert.assertEquals("2500", plainAmount(250_000))
         org.junit.Assert.assertEquals("8140.50", plainAmount(814_050))
     }
+
+    private val bkash =
+        ChatUiState(
+            title = "bKash",
+            receipts =
+                listOf(
+                    ReceiptItem(
+                        4, "Cash In", "Today 9:12 AM", "+৳2,500", incoming = true, fee = "৳0", balance = "৳14,210.40",
+                        trxId = "BLC4J9K2QX", party = "01712XXX512", text = "Cash In Tk 2,500.00 successful.",
+                    ),
+                    ReceiptItem(
+                        3, "Send Money", "Thu 7:48 PM", "−৳3,000", incoming = false, balance = "৳11,710.40",
+                        party = "01552XXX087", text = "Send Money Tk 3,000.00 successful.",
+                    ),
+                    ReceiptItem(2, "Recharge", "8 Dec 1:30 PM", "−৳500", incoming = false, balance = "৳14,710.40", text = "Recharge"),
+                    ReceiptItem(1, "", "2 Dec 6:05 PM", "", incoming = false, text = "Dial *247# to check your account."),
+                ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun receipts_412x915() = compose.snap { ChatScreen(bkash, TextFieldState(), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun receipts_412x915_light() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { ChatScreen(bkash, TextFieldState(), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun receipts_360x800_font130() = compose.snap(fontScale = 1.3f) { ChatScreen(bkash, TextFieldState(), {}) }
 }

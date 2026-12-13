@@ -12,16 +12,24 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.ScheduleStatus
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.design.chatStamp
+import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.scheduleLabel
+import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.ReceiptParser
+import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
+import io.github.saif64.bubble.smartinbox.moneyKind
+import io.github.saif64.bubble.smartinbox.signedTaka
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -32,10 +40,12 @@ import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -56,6 +66,7 @@ class ChatViewModel(
     private val words: ScheduleWords,
     private val mms: MmsService,
     private val resolver: ContentResolver,
+    categories: Flow<Map<Long, String>>,
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
@@ -91,6 +102,11 @@ class ChatViewModel(
         }
     }
 
+    /** Money senders (bKash, banks) open as receipts. A merged chat takes its newest thread's category (ADR-008). */
+    private val money =
+        combine(threadIds, categories) { ids, cats -> ids.firstNotNullOfOrNull(cats::get) == SmartCategory.Money.name }
+            .distinctUntilChanged()
+
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -98,7 +114,7 @@ class ChatViewModel(
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting(), money) { list, s, local, queued, isMoney ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
@@ -106,6 +122,7 @@ class ChatViewModel(
             ThreadRows(
                 chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
+                if (isMoney) receipts(list) else null,
             )
         }.flowOn(io)
 
@@ -120,6 +137,7 @@ class ChatViewModel(
                 callNumber = callNumberOf(c),
                 rows = t.rows,
                 sim = t.sim,
+                receipts = t.receipts,
                 parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
                 canSend = address != null && (text.isNotBlank() || attached != null),
                 menu = open,
@@ -334,9 +352,33 @@ class ChatViewModel(
         chosenSubId.value = list[(list.indexOf(current) + 1) % list.size].subId
     }
 
+    /** The received texts as receipts, newest first; null when there are none to show. */
+    private fun receipts(list: List<Message>): List<ReceiptItem>? {
+        val now = System.currentTimeMillis()
+        return list
+            .filter { !it.outgoing }
+            .asReversed()
+            .map { m ->
+                val r = ReceiptParser.parse(m.body)
+                ReceiptItem(
+                    id = m.id,
+                    title = moneyKind(m.body).orEmpty(),
+                    time = chatStamp(m.date, now, today = today, yesterday = yesterday),
+                    amount = signedTaka(r.amountMinor, r.direction?.name),
+                    incoming = r.direction == MoneyDirection.In,
+                    fee = r.feeMinor?.let(::taka).orEmpty(),
+                    balance = r.balanceMinor?.let(::taka).orEmpty(),
+                    trxId = r.trxId.orEmpty(),
+                    party = r.party.orEmpty(),
+                    text = m.body,
+                )
+            }.takeIf { it.isNotEmpty() }
+    }
+
     private data class ThreadRows(
         val rows: List<ChatRow>,
         val sim: Sim?,
+        val receipts: List<ReceiptItem>?,
     )
 
     private data class Settings(

@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -126,6 +128,8 @@ data class ChatUiState(
     val group: Boolean = false,
     /** A photo or contact waiting in the composer. */
     val attachment: Attachment? = null,
+    /** Set for a money sender: the chat opens on these, with the SMS one tab away. */
+    val receipts: List<ReceiptItem>? = null,
 )
 
 sealed interface ChatEvent {
@@ -227,6 +231,8 @@ fun ChatScreen(
     var composerHeight by remember { mutableStateOf(0.dp) }
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
+    var showReceipts by rememberSaveable { mutableStateOf(true) }
+    val receipts = state.receipts.takeIf { showReceipts }
     // Where each bubble is, so the long-press menu can lift it in place.
     val bounds = remember { mutableStateMapOf<Long, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -242,7 +248,7 @@ fun ChatScreen(
     }
     // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
     var shownRows by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state.rows.size, headerHeight, composerHeight) {
+    LaunchedEffect(state.rows.size, headerHeight, composerHeight, receipts == null) {
         if (following && state.rows.isNotEmpty()) {
             // The new row is laid out behind the composer first; then the list rises by exactly its height.
             if (state.rows.size > shownRows && shownRows > 0) withFrameNanos { }
@@ -261,7 +267,18 @@ fun ChatScreen(
         // Everything behind the long-press menu blurs (screen 2).
         val behind = if (menu != null) Modifier.blur(3.dp) else Modifier
         Wallpaper(wallpaper, Modifier.matchParentSize().then(behind))
-        LazyColumn(
+        if (receipts != null) {
+            ReceiptList(
+                receipts,
+                PaddingValues(
+                    top = headerHeight + 8.dp,
+                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp,
+                ),
+                onCopy = { onEvent(ChatEvent.CopyText(it)) },
+                onOriginal = { showReceipts = false },
+            )
+        }
+        if (receipts == null) LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().then(behind),
             contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
@@ -278,8 +295,10 @@ fun ChatScreen(
             avatarModifier,
             nameModifier,
             Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+            tabs = state.receipts?.let { { ReceiptTabs(showReceipts) { showReceipts = it } } },
         )
-        Composer(
+        // Nothing to type at a receipt.
+        if (receipts == null) Composer(
             draft = draft,
             placeholder =
                 stringResource(
@@ -588,6 +607,7 @@ private fun Header(
     avatarModifier: Modifier,
     nameModifier: Modifier,
     modifier: Modifier,
+    tabs: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().background(fade)) {
         Row(
@@ -647,6 +667,7 @@ private fun Header(
                 )
             }
         }
+        tabs?.invoke()
         HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
     }
 }
