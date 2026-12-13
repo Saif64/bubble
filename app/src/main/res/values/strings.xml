@@ -231,6 +231,7 @@
     <string name="appearance_high_contrast">High-contrast bubbles</string>
     <string name="appearance_wallpaper">Chat wallpaper</string>
     <string name="appearance_icon">App icon</string>
+    <string name="colour_theme_default">Default</string>
     <string name="colour_green">Green</string>
     <string name="colour_blue">Blue</string>
     <string name="colour_purple">Purple</string>

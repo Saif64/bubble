@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -111,6 +113,26 @@ object BubbleColors {
     val ToggleOff: Color
         @Composable @ReadOnlyComposable
         get() = LocalPalette.current.toggleOff
+
+    val Highlight: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.highlight
+
+    val OnHighlight: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onHighlight
+
+    val MoneyIn: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.moneyIn
+
+    val Ink: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.ink
+
+    val OnInk: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onInk
 }
 
 object BubbleShapes {
@@ -188,6 +210,12 @@ private const val MOCKUP_WIDTH_DP = 300f
 
 /** Owner's iPhone sizing: every size is mockup px × 1.3, as on a 390pt screen. */
 private const val IPHONE_SCALE = 1.3f
+
+/** A size as drawn on the v2 canvas, which is 390pt wide: undoes the mockup scale [BubbleTheme] applies. */
+val Int.pt: Dp get() = (this / IPHONE_SCALE).dp
+
+/** [pt] for type and letter spacing. */
+val Int.ptSp: TextUnit get() = (this / IPHONE_SCALE).sp
 
 /** Applies the chosen theme, colours and text size. The default is the designed black theme. */
 @Composable
