@@ -174,4 +174,12 @@ class ChatRowsTest {
             "👍",
             rows(listOf(msg(1, false, at(9, 0))), local = mapOf(1L to "👍")).filterIsInstance<ChatRow.Bubble>().single().reaction,
         )
+
+    @Test fun onlyAReceivedTextCarriesAnAmount_banglaDigitsIncluded() {
+        val amounts =
+            rows(listOf(msg(1, false, at(20, 0), body = "৫০০ টাকা পাঠাও"), msg(2, true, at(20, 1), body = "Tk 500 sent")))
+                .filterIsInstance<ChatRow.Bubble>()
+                .map { it.amount }
+        assertEquals(listOf(AmountSpan(0..7, 50_000), null), amounts)
+    }
 }

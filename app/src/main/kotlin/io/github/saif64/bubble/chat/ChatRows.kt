@@ -4,6 +4,8 @@ import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.chatStamp
+import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.smsParts
 import java.time.ZoneId
@@ -32,6 +34,8 @@ sealed interface ChatRow {
         val attachments: List<Attachment> = emptyList(),
         /** An MMS still to be downloaded. */
         val downloadable: Boolean = false,
+        /** The amount a received text asks about or reports, to highlight and copy. */
+        val amount: AmountSpan? = null,
     ) : ChatRow {
         override val key = "m$id"
     }
@@ -70,6 +74,14 @@ sealed interface ChatRow {
         override val key = "i$id"
     }
 }
+
+data class AmountSpan(
+    val range: IntRange,
+    val minor: Long,
+)
+
+private fun amountIn(m: Message): AmountSpan? =
+    if (m.outgoing) null else MoneyParser.mainAmount(normalizeDigits(m.body))?.let { (range, minor) -> AmountSpan(range, minor) }
 
 enum class InfoField { Sent, Received, Delivered, From, To, Parts }
 
@@ -132,6 +144,7 @@ fun chatRows(
                 reaction = reactions[m.id],
                 attachments = m.attachments,
                 downloadable = m.downloadable,
+                amount = amountIn(m),
             )
         when {
             m.status == MessageStatus.Failed -> rows += ChatRow.Failed(m.id)

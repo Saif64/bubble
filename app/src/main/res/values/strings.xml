@@ -67,7 +67,11 @@
 
     <string name="chat_back">Back</string>
     <string name="chat_call">Call</string>
-    <string name="chat_name">%1$s ›</string>
+    <string name="chat_subtitle_sms">SMS</string>
+    <string name="chat_subtitle_sim">SMS · SIM %1$d</string>
+    <string name="chat_subtitle_group">Group</string>
+    <string name="chat_copy_amount">Copy %1$s</string>
+    <string name="chat_copied_amount">Copied %1$s</string>
     <string name="chat_open_profile">Open profile</string>
     <string name="chat_stamp_first">SMS · %1$s</string>
     <string name="chat_delivered">Delivered</string>

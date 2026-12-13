@@ -2,7 +2,9 @@ package io.github.saif64.bubble.chat
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.MessageStatus
+import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import io.github.saif64.bubble.testing.PHONE
@@ -150,6 +152,28 @@ class ChatScreenScreenshotTest {
                 TextFieldState(),
                 {},
             )
+        }
+
+    private val amounts =
+        ChatFixtures.mockup.copy(
+            rows =
+                ChatFixtures.mockup.rows +
+                    ChatRow.Bubble(
+                        6,
+                        "৳1,200 for both",
+                        outgoing = false,
+                        tail = true,
+                        gap = true,
+                        status = MessageStatus.Received,
+                        amount = AmountSpan(0..5, 120_000),
+                    ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun chat_412x915_lightAmountAndReplies() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
+            ChatScreen(amounts, TextFieldState(), {}, quickReplies = listOf("On it", "How much each?", "Sent!"))
         }
 
     @Test

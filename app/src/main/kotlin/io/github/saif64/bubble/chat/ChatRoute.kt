@@ -105,8 +105,12 @@ fun ChatRoute(
         Box(Modifier.fillMaxSize()) {
             val avatar = Modifier.hero(avatarHeroKey(threadId))
             val name = Modifier.heroText(nameHeroKey(threadId))
-            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, nameModifier = name, onEvent = { event ->
+            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, nameModifier = name, quickReplies = settings.quickReplies, onEvent = { event ->
                 when (event) {
+                    is ChatEvent.CopyText -> {
+                        copyText(context, label, event.text)
+                    }
+
                     ChatEvent.Attach -> {
                         attach.open()
                     }

@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -90,12 +91,17 @@ import io.github.saif64.bubble.design.BubbleShapes
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ConfirmSheet
+import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.design.pt
+import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
+import io.github.saif64.bubble.design.squashClickable
+import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import kotlinx.coroutines.flow.drop
@@ -183,6 +189,11 @@ sealed interface ChatEvent {
     /** The × on a photo waiting in the composer. */
     data object RemoveAttachment : ChatEvent
 
+    /** The "Copy ৳…" chip under a received amount. */
+    data class CopyText(
+        val text: String,
+    ) : ChatEvent
+
     /** Tap on a scheduled (dashed) bubble. */
     data class EditScheduled(
         val id: Long,
@@ -195,8 +206,6 @@ private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, 
 private val MetaText = threadText(11)
 private val CardText = threadText(14)
 
-// Outside the thread the mockup uses CSS's "normal" line height.
-private val NameText = BubbleType.Default.copy(fontSize = 11.sp)
 private val BadgeText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.Black)
 
 /** The approved "Chat" screen and screen 4's states in `design/screens.html`. */
@@ -209,6 +218,7 @@ fun ChatScreen(
     wallpaper: ChatWallpaper = ChatWallpaper(),
     avatarModifier: Modifier = Modifier,
     nameModifier: Modifier = Modifier,
+    quickReplies: List<String> = emptyList(),
 ) {
     val density = LocalDensity.current
     // Over a wallpaper the header and composer fade into a soft shade instead of the background colour.
@@ -254,7 +264,7 @@ fun ChatScreen(
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().then(behind),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+            contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items(state.rows, key = { it.key }) {
@@ -291,6 +301,8 @@ fun ChatScreen(
             focus = focus,
             fade = fade,
             onSendLater = { onEvent(ChatEvent.SendLater) },
+            // Only a number can answer: bKash and groups get none.
+            quickReplies = if (state.callNumber != null && !state.group) quickReplies else emptyList(),
             modifier =
                 Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
                     composerHeight =
@@ -408,8 +420,34 @@ private fun MessageContent(
                 modifier = Modifier.clickable { onEvent(ChatEvent.Retry(row.id)) },
             )
         } else if (row.text.isNotEmpty() || row.attachments.isEmpty()) {
-            MessageBubble(row.text, row.outgoing, tail = row.tail, reaction = row.reaction, look = look)
+            MessageBubble(row.text, row.outgoing, tail = row.tail, reaction = row.reaction, look = look, highlight = row.amount?.range)
         }
+    }
+}
+
+/** "Copy ৳1,200" under a received amount; it says Copied once tapped. */
+@Composable
+private fun CopyAmountChip(
+    amount: AmountSpan,
+    onEvent: (ChatEvent) -> Unit,
+) {
+    var copied by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(if (copied) R.string.chat_copied_amount else R.string.chat_copy_amount, taka(amount.minor))
+    Row(
+        Modifier
+            .padding(top = 6.pt)
+            .squashClickable(
+                Modifier.clip(CircleShape).background(BubbleColors.Surface).border(1.pt, BubbleColors.Border, CircleShape),
+            ) {
+                copied = true
+                onEvent(ChatEvent.CopyText(plainAmount(amount.minor)))
+            }.heightIn(min = 32.pt)
+            .padding(horizontal = 12.pt),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.pt),
+    ) {
+        Icon(painterResource(if (copied) BubbleIcons.Check else BubbleIcons.Copy), null, tint = BubbleColors.TextPrimary, modifier = Modifier.size(14.pt))
+        Text(label, style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold), color = BubbleColors.TextPrimary)
     }
 }
 
@@ -453,6 +491,7 @@ private fun BubbleRow(
                 },
         contentAlignment = if (row.outgoing) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
+        Column {
         Row(
             modifier =
                 Modifier.combinedClickable(
@@ -475,6 +514,8 @@ private fun BubbleRow(
                     Text("!", style = BadgeText, color = BubbleColors.TextPrimary)
                 }
             }
+        }
+        row.amount?.let { CopyAmountChip(it, onEvent) }
         }
     }
 }
@@ -538,6 +579,7 @@ private val InfoField.label
             InfoField.Parts -> R.string.chat_info_parts
         }
 
+/** One row (v2): back, the person, call. Messages fade out as they scroll up under it. */
 @Composable
 private fun Header(
     state: ChatUiState,
@@ -547,45 +589,64 @@ private fun Header(
     nameModifier: Modifier,
     modifier: Modifier,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                // Messages fade out as they scroll up under the header.
-                .background(Brush.verticalGradient(0.8f to fade, 1f to Color.Transparent))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                // The buttons' 48dp touch targets add 5dp round each 38dp circle; the mockup pads 6/12/10.
-                .padding(start = 7.dp, end = 7.dp, top = 1.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
-    ) {
-        FloatingCircleButton(BubbleIcons.Back, stringResource(R.string.chat_back), { onEvent(ChatEvent.Back) }, iconSize = 20.dp)
-        Column(
+    Column(modifier.fillMaxWidth().background(fade)) {
+        Row(
             modifier =
                 Modifier
-                    .weight(1f)
-                    .padding(top = 5.dp)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.chat_open_profile),
-                    ) { onEvent(ChatEvent.Profile) },
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 12.pt, vertical = 6.pt),
+            horizontalArrangement = Arrangement.spacedBy(10.pt),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(state.title, state.photoUri, 42.dp, avatarModifier)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.chat_name, state.title),
-                style = NameText,
-                color = BubbleColors.TextBright,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = nameModifier.floatingSurface(RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+            FloatingCircleButton(
+                BubbleIcons.Back,
+                stringResource(R.string.chat_back),
+                { onEvent(ChatEvent.Back) },
+                size = 44.pt,
+                iconSize = 20.pt,
+                tint = BubbleColors.TextPrimary,
             )
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_open_profile)) { onEvent(ChatEvent.Profile) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.pt),
+            ) {
+                Avatar(state.title, state.photoUri, 40.pt, avatarModifier)
+                Column {
+                    Text(
+                        state.title,
+                        style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.ptSp),
+                        color = BubbleColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = nameModifier,
+                    )
+                    Text(
+                        when {
+                            state.group -> stringResource(R.string.chat_subtitle_group)
+                            state.sim != null -> stringResource(R.string.chat_subtitle_sim, state.sim.slot)
+                            else -> stringResource(R.string.chat_subtitle_sms)
+                        },
+                        style = BubbleType.Default.copy(fontSize = 13.ptSp),
+                        color = BubbleColors.TextSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (state.callNumber != null) {
+                FloatingCircleButton(
+                    BubbleIcons.Call,
+                    stringResource(R.string.chat_call),
+                    { onEvent(ChatEvent.Call) },
+                    size = 44.pt,
+                    iconSize = 19.pt,
+                    tint = BubbleColors.TextPrimary,
+                )
+            }
         }
-        if (state.callNumber != null) {
-            FloatingCircleButton(BubbleIcons.Call, stringResource(R.string.chat_call), { onEvent(ChatEvent.Call) })
-        } else {
-            Spacer(Modifier.size(48.dp))
-        }
+        HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
     }
 }
