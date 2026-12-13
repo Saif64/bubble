@@ -1,6 +1,6 @@
 # Handoff
 
-**v2 (2026-12-13) · From:** Architect + Staff Engineer · **To:** EM. Build the approved spec `specs/2026-12-13-bubble-v2-design.md` on branch `v2` only (never `main`), one small PR per slice into `v2`, no push until the owner says. Decisions: `decisions/{cto,product-manager,architect,staff-engineer}/bubble-v2.md`, ADR-009, ADR-010. Next: slice plan.
+**v2 (2026-12-13) · From:** EM + Senior Engineer · **To:** SDE. Build the approved spec `specs/2026-12-13-bubble-v2-design.md` on branch `v2` only (never `main`), one small PR per slice into `v2`, no push until the owner says. Decisions: `decisions/{cto,product-manager,architect,staff-engineer}/bubble-v2.md`, ADR-009, ADR-010. Ordered slices with branches and files: `decisions/engineering-manager/bubble-v2.md`; approach: `decisions/senior-engineer/bubble-v2.md`. Start at slice 1 (foundation) once the owner approves the spec and plan.
 
 **v1.0.1 (2026-12-07):** shipped (motion slice + inbox fixes). v1.0.2: sender merge (ADR-008), pinned chats out of the list, glimpse. Next: device QA of v1.0.2 on the owner's phone (install from the GitHub Release). Sideloaded installs hit Android's restricted settings: App info → ⋮ → Allow restricted settings, then Set as default.
 
