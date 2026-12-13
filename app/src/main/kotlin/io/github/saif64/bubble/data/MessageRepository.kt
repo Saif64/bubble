@@ -76,6 +76,23 @@ class MessageRepository(
             mms.load("thread_id = ? AND msg_box = 1 AND read = 0", arrayOf(threadId.toString())),
         )
 
+    /** Unread received messages per thread, for the inbox's "2 new" and its headline. */
+    fun unreadCounts(): Flow<Map<Long, Int>> =
+        resolver
+            .changes(ConversationRepository.MMS_SMS)
+            .map { countUnread() }
+            .flowOn(io)
+
+    private fun countUnread(): Map<Long, Int> {
+        val counts = HashMap<Long, Int>()
+        val unread = "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0"
+        resolver.query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), unread, null, null)?.use { c ->
+            while (c.moveToNext()) counts.merge(c.getLong(0), 1, Int::plus)
+        }
+        mms.heads("msg_box = 1 AND read = 0").forEach { counts.merge(it.second, 1, Int::plus) }
+        return counts
+    }
+
     /** Threads the user has sent something in (the smart inbox's "Unknown" rule). */
     fun threadsWithOutgoing(): Set<Long> {
         val ids = HashSet<Long>()
