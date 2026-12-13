@@ -3,7 +3,7 @@
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
 **Updated:** 2026-12-13
 
-**v2 (2026-12-13, branch `v2`, not `main`):** spec `specs/2026-12-13-bubble-v2-design.md` approved. Phase: Planning complete (ADR-009, ADR-010; slices 1–7 in `decisions/engineering-manager/bubble-v2.md`). Waiting for the owner's review of spec and plan before slice 1.
+**v2 (2026-12-13, branch `v2`, not `main`):** spec `specs/2026-12-13-bubble-v2-design.md` approved. Built: slices 1–7 on `v2` (`decisions/sde/bubble-v2.md`). CI command green on JDK 17. Left: ktlint 1.8.0, device QA.
 
 **v1.0.1 (2026-12-07):** inbox speed (contact cache, taps no longer wait for reloads), a smart-inbox read crash, no automatic deletion without a chosen window, and the motion slice (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007: one spring, header on frame one, name flight, predictive back, rising texts). QA: `reviews/2026-12-07-qa-report.md`.
 **Diagnosed (2026-12-07, phone):** chats looked short because Android splits one sender into a thread per spelling (City AMEX: 5 threads). Fixed by ADR-008 sender merge in v1.0.2, with pinned chats out of the list and the glimpse above unread pinned chats (owner). Device QA of v1.0.1 on the phone.
