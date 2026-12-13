@@ -1,5 +1,6 @@
 package io.github.saif64.bubble.inbox
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
@@ -207,6 +208,10 @@ fun InboxScreen(
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
     val folded = rememberScrollingDown(list)
+    // "All 6" and the folded rows open a filtered list; back returns to the sorted home.
+    BackHandler(enabled = state.filter != Filters.ALL && !state.filterOpen && !state.selecting) {
+        onEvent(InboxEvent.PickFilter(Filters.ALL))
+    }
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
         val placement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         LazyColumn(
@@ -232,7 +237,9 @@ fun InboxScreen(
                     Box(Modifier.animateItem(placementSpec = placement)) { ConversationRow(it, state, onEvent) }
                 }
             }
-            if (!state.loading && state.conversations.isEmpty()) {
+            // Promos kept out of the main list still count: a home with a folded row isn't empty.
+            val homeHasRows = home != null && home.promos + home.unknown + home.services.size + home.peopleCount > 0
+            if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }
         }
