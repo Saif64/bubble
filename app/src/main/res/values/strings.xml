@@ -14,6 +14,8 @@
     <string name="inbox_filter">Filter</string>
     <string name="inbox_search">Search</string>
     <string name="inbox_compose">New message</string>
+    <string name="inbox_search_messages">Search messages</string>
+    <string name="inbox_new">New</string>
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>

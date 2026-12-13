@@ -61,15 +61,20 @@ fun Modifier.pressSquash(source: InteractionSource): Modifier {
 
 private const val PRESSED_SCALE = 0.95f
 
-/** [clickable] that also squashes. Put it before the background, so the whole control moves. */
+/**
+ * [clickable] that also squashes. [surface] draws the control: it sits inside the squash, so it moves too, and
+ * outside the click, so its clip keeps the ripple in shape.
+ */
 @Composable
 fun Modifier.squashClickable(
-    role: Role = Role.Button,
+    surface: Modifier,
     onClickLabel: String? = null,
     onClick: () -> Unit,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
-    return pressSquash(source).clickable(source, LocalIndication.current, role = role, onClickLabel = onClickLabel, onClick = onClick)
+    return pressSquash(source)
+        .then(surface)
+        .clickable(source, LocalIndication.current, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
 }
 
 /** Rises from below its own height. */

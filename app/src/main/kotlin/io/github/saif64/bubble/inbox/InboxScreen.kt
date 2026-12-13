@@ -1,11 +1,13 @@
 package io.github.saif64.bubble.inbox
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -34,19 +37,30 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,12 +68,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -78,7 +94,10 @@ import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
+import io.github.saif64.bubble.design.pt
+import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
+import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
@@ -171,8 +190,11 @@ fun InboxScreen(
     modifier: Modifier = Modifier,
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val list = rememberLazyListState()
+    val folded = rememberScrollingDown(list)
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(
@@ -196,7 +218,7 @@ fun InboxScreen(
             val canMove = state.filter != Filters.ALL && state.filter != SmartCategory.People.name
             SelectActions(canMove, onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
-            BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
+            BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
         }
         if (state.filterOpen) {
             FilterMenu(
@@ -215,6 +237,22 @@ fun InboxScreen(
             )
         }
     }
+}
+
+/** True while the last scroll of [list] went down. */
+@Composable
+private fun rememberScrollingDown(list: LazyListState): Boolean {
+    var down by remember { mutableStateOf(false) }
+    LaunchedEffect(list) {
+        var index = 0
+        var offset = 0
+        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (i, o) ->
+            down = i > index || (i == index && o > offset)
+            index = i
+            offset = o
+        }
+    }
+    return down
 }
 
 @Composable
@@ -337,7 +375,10 @@ private fun TopBar(onEvent: (InboxEvent) -> Unit) {
                 style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
             )
         }
-        FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
+            FloatingCircleButton(BubbleIcons.Sliders, stringResource(R.string.settings_title), { onEvent(InboxEvent.Settings) })
+        }
     }
 }
 
@@ -553,49 +594,86 @@ private fun EmptyInbox(onEvent: (InboxEvent) -> Unit) {
     }
 }
 
+/**
+ * The floating search pill and New button (v2): both solid, their shadows drawn outside them, the list passing
+ * underneath. [folded] shrinks New to a circle while the list scrolls down.
+ */
 @Composable
 private fun BottomBar(
+    folded: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.6f to BubbleColors.Background)),
-        )
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(start = 16.pt, end = 16.pt, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.pt),
+    ) {
         Row(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    // 18dp off the bottom, and 44dp of fade above, so the fade is the mockup's 110dp.
-                    .padding(start = 14.dp, end = 14.dp, top = 44.dp, bottom = 18.dp),
+                    .weight(1f)
+                    .heroContainer("search")
+                    .squashClickable(Modifier.floatingSurface(RoundedCornerShape(27.pt))) { onEvent(InboxEvent.Search) }
+                    .heightIn(min = 54.pt)
+                    .padding(horizontal = 18.pt),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.pt),
         ) {
-            FloatingPill(
-                onClick = { onEvent(InboxEvent.Search) },
-                height = 48.dp,
-                contentPadding = 16.dp,
-                modifier = Modifier.weight(1f).heroContainer("search"),
-            ) {
-                Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(R.string.inbox_search),
-                    style = BubbleType.Default.copy(fontSize = 15.sp),
-                    color = BubbleColors.TextSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
-            }
-            FloatingCircleButton(
-                BubbleIcons.Compose,
-                stringResource(R.string.inbox_compose),
-                { onEvent(InboxEvent.NewMessage) },
-                modifier = Modifier.heroContainer("compose"),
-                size = 48.dp,
-                iconSize = 20.dp,
+            Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
+            Text(
+                stringResource(R.string.inbox_search_messages),
+                style = BubbleType.Default.copy(fontSize = 16.ptSp),
+                color = BubbleColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
+        }
+        NewButton(folded) { onEvent(InboxEvent.NewMessage) }
+    }
+}
+
+@Composable
+private fun NewButton(
+    folded: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = CircleShape
+    val compose = stringResource(R.string.inbox_compose)
+    val motion = MaterialTheme.motionScheme
+    Row(
+        modifier =
+            Modifier
+                .heroContainer("compose")
+                .squashClickable(
+                    Modifier
+                        .dropShadow(shape, Shadow(radius = 20.pt, color = Color.Black, offset = DpOffset(0.dp, 8.pt), alpha = 0.3f))
+                        .clip(shape)
+                        .background(BubbleColors.Ink),
+                    onClickLabel = compose,
+                    onClick = onClick,
+                ).heightIn(min = 54.pt)
+                .padding(horizontal = 17.pt),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(BubbleIcons.Compose), compose, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
+        AnimatedVisibility(
+            visible = !folded,
+            enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+        ) {
+            Text(
+                stringResource(R.string.inbox_new),
+                style = BubbleType.Default.copy(fontSize = 16.ptSp, fontWeight = FontWeight.Bold),
+                color = BubbleColors.OnInk,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.pt, end = 4.pt).clearAndSetSemantics {},
             )
         }
     }

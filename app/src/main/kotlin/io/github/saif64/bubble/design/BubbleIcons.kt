@@ -49,6 +49,7 @@ object BubbleIcons {
     val Sparkles = Lucide.drawable.lucide_ic_sparkles
     val React = Lucide.drawable.lucide_ic_smile_plus
     val Settings = Lucide.drawable.lucide_ic_settings
+    val Sliders = Lucide.drawable.lucide_ic_sliders_horizontal
     val Link = Lucide.drawable.lucide_ic_link
     val Grip = Lucide.drawable.lucide_ic_grip_vertical
     val Alert = Lucide.drawable.lucide_ic_circle_alert
