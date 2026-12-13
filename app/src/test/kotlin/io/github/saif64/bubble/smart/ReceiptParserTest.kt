@@ -10,7 +10,10 @@ class ReceiptParserTest {
     fun bkashCashIn() {
         assertEquals(
             Receipt(250_000, MoneyDirection.In, 0, 1_421_040, "BLC4J9K2QX", "01712XXX512"),
-            parse("Cash In Tk 2,500.00 from 01712XXX512 successful. Fee Tk 0.00. Balance Tk 14,210.40. TrxID BLC4J9K2QX at 13/12/2026 09:12"),
+            parse(
+                "Cash In Tk 2,500.00 from 01712XXX512 successful. Fee Tk 0.00. " +
+                    "Balance Tk 14,210.40. TrxID BLC4J9K2QX at 13/12/2026 09:12",
+            ),
         )
     }
 

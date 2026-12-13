@@ -49,12 +49,19 @@ class InboxScreenScreenshotTest {
             home =
                 home.copy(
                     digest = Digest(texts = 1, people = 1, name = "আম্মু"),
-                    featured = ConversationItem(20, "আম্মু", "বাসায় পৌঁছে গেছি, চিন্তা করো না। রাতে কথা হবে ইনশাআল্লাহ।", "9:40", unread = true),
+                    featured =
+                        ConversationItem(20, "আম্মু", "বাসায় পৌঁছে গেছি, চিন্তা করো না। রাতে কথা হবে ইনশাআল্লাহ।", "9:40", unread = true),
                     featuredNew = 1,
                     services =
                         listOf(
                             ServiceRow(
-                                ConversationItem(21, "bKash", "আপনার bKash অ্যাকাউন্টে ৳২,৫০০ ক্যাশ ইন সফল হয়েছে।", "9:12", unread = false),
+                                ConversationItem(
+                                    21,
+                                    "bKash",
+                                    "আপনার bKash অ্যাকাউন্টে ৳২,৫০০ ক্যাশ ইন সফল হয়েছে।",
+                                    "9:12",
+                                    unread = false,
+                                ),
                                 "+৳2,500",
                                 incoming = true,
                             ),
@@ -156,5 +163,6 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_filtered() = compose.snap { InboxScreen(InboxUiState(filter = "People", conversations = listOf(rafi), loading = false), {}) }
+    fun inbox_412x915_filtered() =
+        compose.snap { InboxScreen(InboxUiState(filter = "People", conversations = listOf(rafi), loading = false), {}) }
 }

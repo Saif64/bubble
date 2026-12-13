@@ -57,7 +57,6 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -98,7 +97,6 @@ import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
-import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
@@ -465,7 +463,12 @@ private fun CopyAmountChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.pt),
     ) {
-        Icon(painterResource(if (copied) BubbleIcons.Check else BubbleIcons.Copy), null, tint = BubbleColors.TextPrimary, modifier = Modifier.size(14.pt))
+        Icon(
+            painterResource(if (copied) BubbleIcons.Check else BubbleIcons.Copy),
+            null,
+            tint = BubbleColors.TextPrimary,
+            modifier = Modifier.size(14.pt),
+        )
         Text(label, style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold), color = BubbleColors.TextPrimary)
     }
 }
@@ -511,30 +514,30 @@ private fun BubbleRow(
         contentAlignment = if (row.outgoing) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Column {
-        Row(
-            modifier =
-                Modifier.combinedClickable(
-                    onClickLabel = if (failed) retry else null,
-                    onLongClickLabel = stringResource(R.string.chat_more_actions),
-                    onLongClick = { onEvent(ChatEvent.LongPress(row.id)) },
-                ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MessageContent(row, onEvent, Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) })
-            if (failed) {
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .size(20.dp)
-                        .background(BubbleColors.Destructive, CircleShape)
-                        .clearAndSetSemantics { contentDescription = notDelivered },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("!", style = BadgeText, color = BubbleColors.TextPrimary)
+            Row(
+                modifier =
+                    Modifier.combinedClickable(
+                        onClickLabel = if (failed) retry else null,
+                        onLongClickLabel = stringResource(R.string.chat_more_actions),
+                        onLongClick = { onEvent(ChatEvent.LongPress(row.id)) },
+                    ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MessageContent(row, onEvent, Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) })
+                if (failed) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .background(BubbleColors.Destructive, CircleShape)
+                            .clearAndSetSemantics { contentDescription = notDelivered },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("!", style = BadgeText, color = BubbleColors.TextPrimary)
+                    }
                 }
             }
-        }
-        row.amount?.let { CopyAmountChip(it, onEvent) }
+            row.amount?.let { CopyAmountChip(it, onEvent) }
         }
     }
 }
@@ -630,7 +633,9 @@ private fun Header(
             Row(
                 Modifier
                     .weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_open_profile)) { onEvent(ChatEvent.Profile) },
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_open_profile)) {
+                        onEvent(ChatEvent.Profile)
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.pt),
             ) {

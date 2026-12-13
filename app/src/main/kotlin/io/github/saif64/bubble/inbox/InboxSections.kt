@@ -130,7 +130,11 @@ internal fun Heading(
                     )
             },
     ) {
-        Text(home.date, style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold), color = BubbleColors.TextSecondary)
+        Text(
+            home.date,
+            style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold),
+            color = BubbleColors.TextSecondary,
+        )
         Text(
             styled,
             style =

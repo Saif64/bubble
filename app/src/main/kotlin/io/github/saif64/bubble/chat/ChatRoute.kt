@@ -105,61 +105,69 @@ fun ChatRoute(
         Box(Modifier.fillMaxSize()) {
             val avatar = Modifier.hero(avatarHeroKey(threadId))
             val name = Modifier.heroText(nameHeroKey(threadId))
-            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, nameModifier = name, quickReplies = settings.quickReplies, onEvent = { event ->
-                when (event) {
-                    is ChatEvent.CopyText -> {
-                        copyText(context, label, event.text)
-                    }
-
-                    ChatEvent.Attach -> {
-                        attach.open()
-                    }
-
-                    is ChatEvent.OpenAttachment -> {
-                        if (event.attachment.isImage) viewing = event.attachment.uri else openFile(context, event.attachment)
-                    }
-
-                    ChatEvent.SendLater -> {
-                        later = SendLater(sendAt = quickTimes().first())
-                    }
-
-                    is ChatEvent.EditScheduled -> {
-                        scope.launch { chat.scheduled(event.id)?.let { later = SendLater(it.sendAt, it.repeat, it.id) } }
-                    }
-
-                    ChatEvent.Back -> {
-                        onBack()
-                    }
-
-                    ChatEvent.Call -> {
-                        state.callNumber?.let { dial(context, it) }
-                    }
-
-                    ChatEvent.Voice -> {
-                        voice()
-                    }
-
-                    ChatEvent.Profile -> {
-                        onProfile()
-                    }
-
-                    ChatEvent.Copy, ChatEvent.CopyCode, ChatEvent.CopyAmount, ChatEvent.Forward -> {
-                        state.menu?.let { m ->
-                            when (event) {
-                                ChatEvent.Copy -> copyText(context, label, m.text)
-                                ChatEvent.CopyCode -> m.code?.let { copyText(context, label, it, sensitive = true) }
-                                ChatEvent.CopyAmount -> m.amount?.let { copyText(context, label, it) }
-                                else -> onForward(m.text)
-                            }
+            ChatScreen(
+                state,
+                chat.draft,
+                wallpaper = wallpaper,
+                avatarModifier = avatar,
+                nameModifier = name,
+                quickReplies = settings.quickReplies,
+                onEvent = { event ->
+                    when (event) {
+                        is ChatEvent.CopyText -> {
+                            copyText(context, label, event.text)
                         }
-                        chat.onEvent(ChatEvent.Dismiss)
-                    }
 
-                    else -> {
-                        chat.onEvent(event)
+                        ChatEvent.Attach -> {
+                            attach.open()
+                        }
+
+                        is ChatEvent.OpenAttachment -> {
+                            if (event.attachment.isImage) viewing = event.attachment.uri else openFile(context, event.attachment)
+                        }
+
+                        ChatEvent.SendLater -> {
+                            later = SendLater(sendAt = quickTimes().first())
+                        }
+
+                        is ChatEvent.EditScheduled -> {
+                            scope.launch { chat.scheduled(event.id)?.let { later = SendLater(it.sendAt, it.repeat, it.id) } }
+                        }
+
+                        ChatEvent.Back -> {
+                            onBack()
+                        }
+
+                        ChatEvent.Call -> {
+                            state.callNumber?.let { dial(context, it) }
+                        }
+
+                        ChatEvent.Voice -> {
+                            voice()
+                        }
+
+                        ChatEvent.Profile -> {
+                            onProfile()
+                        }
+
+                        ChatEvent.Copy, ChatEvent.CopyCode, ChatEvent.CopyAmount, ChatEvent.Forward -> {
+                            state.menu?.let { m ->
+                                when (event) {
+                                    ChatEvent.Copy -> copyText(context, label, m.text)
+                                    ChatEvent.CopyCode -> m.code?.let { copyText(context, label, it, sensitive = true) }
+                                    ChatEvent.CopyAmount -> m.amount?.let { copyText(context, label, it) }
+                                    else -> onForward(m.text)
+                                }
+                            }
+                            chat.onEvent(ChatEvent.Dismiss)
+                        }
+
+                        else -> {
+                            chat.onEvent(event)
+                        }
                     }
-                }
-            })
+                },
+            )
             AttachOverlay(
                 attach,
                 settings.quickReplies,
