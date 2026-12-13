@@ -63,8 +63,8 @@ android {
         applicationId = "io.github.saif64.bubble"
         minSdk = 33
         targetSdk = 37
-        versionCode = 10002
-        versionName = "1.0.2"
+        versionCode = 20000
+        versionName = "2.0.0"
     }
 
     signingConfigs {
