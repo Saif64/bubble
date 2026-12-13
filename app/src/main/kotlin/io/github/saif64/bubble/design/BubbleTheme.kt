@@ -133,6 +133,14 @@ val Inter =
         Font(R.font.inter_extrabold, FontWeight.ExtraBold),
     )
 
+/** Bricolage Grotesque (OFL-1.1, `assets/licenses/LICENSE-bricolage.txt`): headings, codes and big amounts only. */
+val Display =
+    FontFamily(
+        Font(R.font.bricolage_semibold, FontWeight.SemiBold),
+        Font(R.font.bricolage_bold, FontWeight.Bold),
+        Font(R.font.bricolage_extrabold, FontWeight.ExtraBold),
+    )
+
 /**
  * Type from the mockup CSS, 1px = 1sp. No line height means CSS "normal" (Inter's own metrics); a set line
  * height spreads its extra space evenly above and below, as CSS does.
