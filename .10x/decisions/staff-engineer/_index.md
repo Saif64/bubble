@@ -11,3 +11,4 @@
 **Features**
 - [bubble-sms-app](bubble-sms-app.md)
 - [Motion v1.1](bubble-motion.md)
+- [Bubble v2](bubble-v2.md)
