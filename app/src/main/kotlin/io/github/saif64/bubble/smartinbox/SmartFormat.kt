@@ -1,6 +1,11 @@
 package io.github.saif64.bubble.smartinbox
 
+import io.github.saif64.bubble.data.SmartMessage
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.normalizeDigits
+import java.time.Instant
+import java.time.ZoneId
 
 /** A code as the Codes screen shows it: "482 913", "1234 5678"; other lengths as they are. */
 fun spacedCode(code: String): String =
@@ -37,3 +42,25 @@ private val moneyKinds =
 
 /** The kind of money text ("Cash In"), read from its words, or null. */
 fun moneyKind(body: String): String? = moneyKinds.firstOrNull { (pattern, _) -> pattern.containsMatchIn(normalizeDigits(body)) }?.second
+
+/** This calendar month's money in and out, in poisha. */
+fun monthTotals(
+    list: List<SmartMessage>,
+    now: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Pair<Long, Long> {
+    val month = Instant.ofEpochMilli(now).atZone(zone).let { it.year to it.monthValue }
+    val inMonth = list.filter { Instant.ofEpochMilli(it.message.date).atZone(zone).let { d -> d.year to d.monthValue } == month }
+
+    fun total(direction: MoneyDirection) = inMonth.filter { it.meta.direction == direction.name }.sumOf { it.meta.amountMinor ?: 0 }
+    return total(MoneyDirection.In) to total(MoneyDirection.Out)
+}
+
+/** A payment as lists show it: "+৳2,500", "−৳1,820"; empty when the amount couldn't be read. */
+fun signedTaka(
+    amountMinor: Long?,
+    direction: String?,
+): String =
+    amountMinor
+        ?.let { (if (direction == MoneyDirection.In.name) "+" else "−") + taka(it) }
+        .orEmpty()
