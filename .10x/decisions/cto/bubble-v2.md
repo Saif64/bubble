@@ -1,0 +1,2 @@
+# Bubble v2
+Build (2026-12-13). The redesign is a UI change over v1's data and SMS layers, so it stays native Compose with no new library: Material3 1.5.0 (already in BOM 2026.12.00) has a stable `MotionScheme.expressive()`. One new asset: Bricolage Grotesque, OFL-1.1, bundled (no internet, ADR-003). Work lives on the long-lived `v2` branch, one small PR per slice into `v2`; `main` stays v1 until the owner decides to merge. Nothing is pushed until the owner says.
