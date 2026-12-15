@@ -137,13 +137,20 @@ class ChatViewModel(
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting(), reminders.ids()) { list, s, local, queued, reminded ->
+        combine(
+            threadMessages,
+            simSettings,
+            meta.localReactions(),
+            scheduler.waiting(),
+            reminders.ids(),
+        ) { list, s, local, queued, reminded ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
                 }
+            val now = System.currentTimeMillis()
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local, reminded = reminded) + waiting,
+                chatRows(list, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
                 if (isMoneySender(list)) receipts(list) else null,
                 list.size,
@@ -360,7 +367,15 @@ class ChatViewModel(
                     true,
                 )
             }.getOrNull()
-        menu.value = MessageMenu(id, row.text, row.outgoing, code = smart?.code, amount = smart?.amountMinor?.let(::plainAmount), reminded = row.reminded)
+        menu.value =
+            MessageMenu(
+                id,
+                row.text,
+                row.outgoing,
+                code = smart?.code,
+                amount = smart?.amountMinor?.let(::plainAmount),
+                reminded = row.reminded,
+            )
     }
 
     fun remind(

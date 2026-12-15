@@ -4,8 +4,8 @@ package io.github.saif64.bubble.smart
  * Sorts one SMS into a smart inbox category, on the device and deterministically (spec §10).
  *
  * Order: Codes, Money, Deliveries, Bills, Promos, Updates for businesses; Unknown or People for numbers. A business
- * text is a promo only when it reads like one. The caller applies block rules and a saved "Move to …". Pure Kotlin with no Android calls, and
- * it doesn't log, so it is safe to run in the receive path.
+ * text is a promo only when it reads like one. The caller applies block rules and a saved "Move to …".
+ * Pure Kotlin with no Android calls, and it doesn't log, so it is safe to run in the receive path.
  */
 object SmartClassifier {
     private val promoWords =

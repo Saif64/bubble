@@ -19,7 +19,11 @@ private val web =
     )
 
 /** Bangladeshi mobiles and landlines, and full international numbers. Never a USSD string, an amount or an ID. */
-private val phone = Regex("""(?<![0-9A-Za-z*#+./-])(?:(?:\+?88)?0[1-9][0-9]{2,3}[- ]?[0-9]{5,6}|\+[1-9][0-9]{9,13})(?![0-9A-Za-z*#-]|\.[0-9])""")
+private val phone =
+    Regex(
+        """(?<![0-9A-Za-z*#+./-])(?:(?:\+?88)?0[1-9][0-9]{2,3}[- ]?[0-9]{5,6}|\+[1-9][0-9]{9,13})""" +
+            """(?![0-9A-Za-z*#-]|\.[0-9])""",
+    )
 private val mobile = Regex("""(?<![0-9])(?:\+?88)?01[3-9][0-9]{8}(?![0-9])""")
 
 /** The links in [text], in order and never overlapping. Runs off the main thread with the chat's rows. */

@@ -2,6 +2,9 @@ package io.github.saif64.bubble.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -9,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,16 +26,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.smart.TextLink
 
 /**
@@ -56,7 +65,7 @@ fun textOnBubble(fill: Color): Color =
 /** How a bubble is drawn: sent or received, waiting to send (dimmed, like a failed one), or scheduled (dashed). */
 enum class BubbleLook { Normal, Dimmed, Scheduled }
 
-private val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+private val underlined = SpanStyle(textDecoration = TextDecoration.Underline)
 
 private val BubbleText = BubbleType.Default.copy(lineHeight = 18.2.sp)
 
@@ -100,17 +109,54 @@ fun MessageBubble(
                 buildAnnotatedString {
                     append(text)
                     if (highlight != null && highlight.last < text.length) addStyle(mark, highlight.first, highlight.last + 1)
-                    links.filter { it.range.last < text.length }.forEach { link ->
-                        addLink(
-                            LinkAnnotation.Clickable(link.target, underlined) { onLink(link) },
-                            link.range.first,
-                            link.range.last + 1,
-                        )
-                    }
+                    links.filter { it.range.last < text.length }.forEach { addStyle(underlined, it.range.first, it.range.last + 1) }
                 }
-            Text(styled, style = BubbleText, color = if (look == BubbleLook.Scheduled) BubbleColors.TextSoft else ink)
+            val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+            Text(
+                styled,
+                style = BubbleText,
+                color = if (look == BubbleLook.Scheduled) BubbleColors.TextSoft else ink,
+                onTextLayout = { layout[0] = it },
+                modifier = if (links.isEmpty()) Modifier else Modifier.tappableLinks(links, { layout[0] }, onLink),
+            )
         }
         if (reaction != null) ReactionBadge(reaction, Modifier.align(if (outgoing) Alignment.TopStart else Alignment.TopEnd))
+    }
+}
+
+/**
+ * Opens the link under a tap. A long press anywhere, a link included, stays with the bubble and opens its menu, which
+ * Compose's own link annotations don't allow. Screen readers get each link as an action.
+ */
+@Composable
+private fun Modifier.tappableLinks(
+    links: List<TextLink>,
+    layout: () -> TextLayoutResult?,
+    onLink: (TextLink) -> Unit,
+): Modifier {
+    val open = links.map { it to stringResource(R.string.chat_open_link, it.target) }
+    return semantics {
+        customActions =
+            open.map { (link, label) ->
+                CustomAccessibilityAction(label) {
+                    onLink(link)
+                    true
+                }
+            }
+    }.pointerInput(links) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val text = layout() ?: return@awaitEachGesture
+            val at = text.getOffsetForPosition(down.position)
+            val link = links.find { at in it.range && text.getBoundingBox(at).inflate(8.dp.toPx()).contains(down.position) }
+            if (link == null) return@awaitEachGesture
+            // The press itself is left to the bubble; only a short tap is taken from it.
+            val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+            if (up != null) {
+                up.consume()
+                onLink(link)
+            }
+        }
     }
 }
 

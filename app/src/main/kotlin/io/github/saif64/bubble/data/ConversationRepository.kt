@@ -3,6 +3,7 @@ package io.github.saif64.bubble.data
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.ContentObserver
+import android.database.Cursor
 import android.net.Uri
 import android.provider.Telephony.Sms
 import androidx.core.net.toUri
@@ -123,7 +124,7 @@ class ConversationRepository(
 
     fun loadConversations(): List<Conversation> {
         val result = mutableListOf<Conversation>()
-        resolver.query(CONVERSATIONS, PROJECTION, null, null, "date DESC")?.use { c ->
+        threads()?.use { c ->
             while (c.moveToNext()) {
                 val recipients =
                     c
@@ -141,7 +142,7 @@ class ConversationRepository(
                         snippet = c.getString(3).orEmpty(),
                         date = c.getLong(1),
                         unread = c.getInt(4) == 0,
-                        failed = c.getInt(5) != 0,
+                        failed = c.columnCount > PROJECTION.size && c.getInt(PROJECTION.size) != 0,
                         photoUri = if (recipients.size == 1) first.photoUri else null,
                     )
             }
@@ -157,7 +158,8 @@ class ConversationRepository(
         val failed = if (result.any { it.failed }) lastFailures() else emptyMap()
         val complete =
             result.map {
-                val snippet = it.snippet.ifEmpty { mmsTexts[it.threadId]?.takeIf { (date, _) -> date == it.date }?.second ?: MmsService.PHOTO }
+                val text = mmsTexts[it.threadId]?.takeIf { (date, _) -> date == it.date }?.second
+                val snippet = it.snippet.ifEmpty { text ?: MmsService.PHOTO }
                 it.copy(
                     snippet = snippet.replace('\n', ' '),
                     unreadCount = unread[it.threadId] ?: 0,
@@ -177,6 +179,11 @@ class ConversationRepository(
         mms.heads("msg_box = 1 AND read = 0").forEach { counts.merge(it.second, 1, Int::plus) }
         return counts
     }
+
+    /** Every thread, newest first, with Android's count of failed texts where the phone's store has one. */
+    private fun threads(): Cursor? =
+        runCatching { resolver.query(CONVERSATIONS, PROJECTION + "error", null, null, "date DESC") }.getOrNull()
+            ?: resolver.query(CONVERSATIONS, PROJECTION, null, null, "date DESC")
 
     /** When each thread's last failed SMS was written. */
     private fun lastFailures(): Map<Long, Long> {
@@ -207,6 +214,6 @@ class ConversationRepository(
     companion object {
         val MMS_SMS: Uri = "content://mms-sms/".toUri()
         private val THREADS: Uri = "content://mms-sms/conversations".toUri()
-        private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read", "error")
+        private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
     }
 }
