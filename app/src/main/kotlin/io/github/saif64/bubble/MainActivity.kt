@@ -44,8 +44,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.data.AppSettings
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
         val graph = (application as BubbleApp).graph
         // After a restore the back stack already holds that screen; don't open it again.
         if (savedInstanceState == null) pending = routeOf(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
         setContent {
             val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
             BubbleTheme(settings) {
@@ -449,6 +453,7 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.messages,
             graph.settings,
             graph.smart,
+            graph.search,
             graph.scheduler.waiting().map { it.size },
             { graph.contacts.find(it).name ?: it },
             yesterday,

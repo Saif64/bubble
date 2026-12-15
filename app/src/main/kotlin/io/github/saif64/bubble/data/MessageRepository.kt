@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.provider.Telephony.Sms
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -49,19 +50,32 @@ class MessageRepository(
     private val resolver: ContentResolver,
     private val io: CoroutineDispatcher,
     private val mms: MmsStore = MmsStore(resolver),
+    /** Told which threads lost messages, right after they are gone. */
+    private val onDeleted: suspend (threadIds: Set<Long>) -> Unit = {},
 ) {
-    /** The messages of a chat, which can span several Android threads (ADR-008). */
-    fun messages(threadIds: List<Long>): Flow<List<Message>> =
+    /** The newest [limit] messages of a chat, oldest first. A chat can span several Android threads (ADR-008). */
+    fun messages(
+        threadIds: List<Long>,
+        limit: Int,
+    ): Flow<List<Message>> =
         resolver
             .changes(ConversationRepository.MMS_SMS)
-            .map { load(threadIds) }
+            .map { load(threadIds, limit) }
+            // Any chat's change wakes this one; only its own redraws it.
+            .distinctUntilChanged()
             .flowOn(io)
 
     fun load(threadId: Long): List<Message> = load(listOf(threadId))
 
-    fun load(threadIds: List<Long>): List<Message> {
+    fun load(
+        threadIds: List<Long>,
+        limit: Int = Int.MAX_VALUE,
+    ): List<Message> {
         val ids = threadIds.joinToString(",")
-        return merge(query("${Sms.THREAD_ID} IN ($ids)", emptyArray()), mms.load("thread_id IN ($ids)"))
+        return merge(
+            query("${Sms.THREAD_ID} IN ($ids)", emptyArray(), limit),
+            mms.load("thread_id IN ($ids)", limit = limit),
+        ).takeLast(limit)
     }
 
     private fun merge(
@@ -76,23 +90,6 @@ class MessageRepository(
             mms.load("thread_id = ? AND msg_box = 1 AND read = 0", arrayOf(threadId.toString())),
         )
 
-    /** Unread received messages per thread, for the inbox's "2 new" and its headline. */
-    fun unreadCounts(): Flow<Map<Long, Int>> =
-        resolver
-            .changes(ConversationRepository.MMS_SMS)
-            .map { countUnread() }
-            .flowOn(io)
-
-    private fun countUnread(): Map<Long, Int> {
-        val counts = HashMap<Long, Int>()
-        val unread = "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.READ} = 0"
-        resolver.query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID), unread, null, null)?.use { c ->
-            while (c.moveToNext()) counts.merge(c.getLong(0), 1, Int::plus)
-        }
-        mms.heads("msg_box = 1 AND read = 0").forEach { counts.merge(it.second, 1, Int::plus) }
-        return counts
-    }
-
     /** Threads the user has sent something in (the smart inbox's "Unknown" rule). */
     fun threadsWithOutgoing(): Set<Long> {
         val ids = HashSet<Long>()
@@ -103,22 +100,8 @@ class MessageRepository(
         return ids
     }
 
-    /** Received message ids with their thread, newest first: how the smart inbox files whole chats. */
-    fun incomingThreads(): List<Pair<Long, Long>> {
-        val rows = mutableListOf<Triple<Long, Long, Long>>()
-        resolver
-            .query(
-                Sms.CONTENT_URI,
-                arrayOf(Sms._ID, Sms.THREAD_ID, Sms.DATE),
-                "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX}",
-                null,
-                null,
-            )?.use { c ->
-                while (c.moveToNext()) rows += Triple(c.getLong(0), c.getLong(1), c.getLong(2))
-            }
-        rows += mms.heads("msg_box = 1")
-        return rows.sortedByDescending { it.third }.map { it.first to it.second }
-    }
+    /** How many messages there are: a cheap sign that some were deleted. */
+    fun count(): Int = resolver.countRows(Sms.CONTENT_URI) + mms.count()
 
     /** Every message id, for the search index's clean-up. */
     fun allIds(): Set<Long> {
@@ -141,10 +124,14 @@ class MessageRepository(
         return if (other.isEmpty()) found else merge(found, mms.load("_id IN (${other.joinToString(",") { (-it).toString() }})"))
     }
 
-    /** Deletes one message from Android's message store. Negative ids are MMS. */
-    suspend fun delete(id: Long) =
+    /** Deletes messages from Android's message store. Negative ids are MMS. */
+    suspend fun delete(ids: Collection<Long>) =
         withContext(io) {
-            if (id < 0) mms.delete(id) else resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+            val threads = byIds(ids).mapTo(HashSet()) { it.threadId }
+            ids.forEach { id ->
+                if (id < 0) mms.delete(id) else resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+            }
+            onDeleted(threads)
         }
 
     /** One message by id, or null if it's gone. */
@@ -152,6 +139,9 @@ class MessageRepository(
 
     /** True when the user has ever sent something in this thread (the smart inbox's "Unknown" rule). */
     fun hasOutgoing(threadId: Long): Boolean =
+        sentSms(threadId) || mms.heads("thread_id = $threadId AND msg_box != 1").isNotEmpty()
+
+    private fun sentSms(threadId: Long): Boolean =
         resolver
             .query(
                 Sms.CONTENT_URI,
@@ -164,12 +154,13 @@ class MessageRepository(
     private fun query(
         selection: String,
         args: Array<String>,
+        limit: Int = Int.MAX_VALUE,
     ): List<Message> {
         val result = mutableListOf<Message>()
         resolver
-            .query(Sms.CONTENT_URI, PROJECTION, selection, args, "${Sms.DATE} ASC")
+            .query(Sms.CONTENT_URI, PROJECTION, selection, args, "${Sms.DATE} DESC, ${Sms._ID} DESC")
             ?.use { c ->
-                while (c.moveToNext()) {
+                while (result.size < limit && c.moveToNext()) {
                     val type = c.getInt(5)
                     result +=
                         Message(
@@ -185,6 +176,7 @@ class MessageRepository(
                         )
                 }
             }
+        result.reverse()
         return result
     }
 

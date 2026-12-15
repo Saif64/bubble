@@ -6,20 +6,20 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartMessage
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.SwipeAction
+import io.github.saif64.bubble.data.ThreadPayment
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
-import io.github.saif64.bubble.smartinbox.monthTotals
 import io.github.saif64.bubble.smartinbox.signedTaka
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val TICK_MS = 5_000L
+
 /** Inbox selection (select mode, what's chosen, what waits for the delete sheet) and the smart inbox filter. */
 private data class Selection(
     val on: Boolean = false,
@@ -56,6 +58,7 @@ class InboxViewModel(
     private val messages: MessageRepository,
     private val settings: SettingsRepository,
     private val smart: SmartRepository,
+    private val index: SearchIndex,
     scheduled: Flow<Int>,
     private val contacts: (String) -> String,
     private val yesterday: String,
@@ -71,15 +74,15 @@ class InboxViewModel(
     private val threads = conversations.conversations().keepLast()
     private val categories = smart.threadCategories().keepLast()
 
-    private val codes = smart.codes().keepLast()
-    private val payments = smart.money().keepLast()
-    private val unread = messages.unreadCounts().keepLast()
+    private val codes = smart.newestCodes().keepLast()
+    private val payments = smart.latestPayments().keepLast()
+    private val month = smart.thisMonth().keepLast()
     private val copied = MutableStateFlow(emptySet<Long>())
-    private val pendingDelete = PendingDelete(viewModelScope) { smart.delete(listOf(it)) }
+    private val pendingDelete = PendingDelete(viewModelScope) { messages.delete(listOf(it)) }
 
     private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
-    // Ticks once a second, and only while a ticket shows.
+    // Ticks every few seconds, and only while a ticket shows: enough for a bar that drains over five minutes.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ticket: Flow<Fresh> =
         combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
@@ -90,11 +93,11 @@ class InboxViewModel(
                 val state = freshCode(t.codes, now, t.hidden)?.toTicket(now, t.copied)
                 val count = t.codes.count { it.message.id > 0 && it.message.id != t.hidden && now - it.message.date < FRESH_CODE_MS }
                 emit(Fresh(state, count))
-                if (state != null) delay(1_000)
+                if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
         }.flowOn(Dispatchers.Default)
 
-    private val smartData = combine(categories, scheduled, unread, payments, muted, ::SmartData)
+    private val smartData = combine(categories, scheduled, payments, month, muted, ::SmartData)
 
     private val inbox: Flow<InboxUiState> =
         combine(threads, pinned, settings.settings, selection, smartData) { list, pins, s: AppSettings, sel, data ->
@@ -114,11 +117,15 @@ class InboxViewModel(
             InboxUiState(
                 home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data, mutedIds) else null,
                 conversations =
-                    list
-                        .filter { shown(it.threadId) }
-                        // Pinned chats lead a filtered or selecting list.
-                        .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-                        .map { it.item() },
+                    if (home) {
+                        emptyList()
+                    } else {
+                        list
+                            .filter { shown(it.threadId) }
+                            // Pinned chats lead a filtered or selecting list.
+                            .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+                            .map { it.item() }
+                    },
                 pinnedIds = pinnedIds.toSet(),
                 menu =
                     sel.menu?.takeIf { home }?.let { id ->
@@ -154,29 +161,26 @@ class InboxViewModel(
         data: SmartData,
         muted: Set<Long>,
     ): Home {
-        // Newest first, so the first payment seen per thread is its latest.
-        val latestPayment = data.payments.distinctBy { it.message.threadId }.associateBy { it.message.threadId }
-        val now = System.currentTimeMillis()
-        val (moneyIn, moneyOut) = monthTotals(data.payments, now)
-        val month = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).month
+        val (moneyIn, moneyOut) = data.month
+        val today = LocalDate.now()
         return homeOf(
             chats =
                 list.map { c ->
-                    val payment = c.threadIds.firstNotNullOfOrNull(latestPayment::get)
+                    val payment = c.threadIds.firstNotNullOfOrNull(data.payments::get)
                     HomeChat(
                         item = c.toItem(muted),
                         category = cats[c.threadId] ?: SmartCategory.People.name,
-                        unreadCount = c.threadIds.sumOf { data.unread[it] ?: 0 },
+                        unreadCount = c.unreadCount,
                         pinnedAt = pinnedIds.indexOf(c.threadId).takeIf { it >= 0 },
-                        amount = signedTaka(payment?.meta?.amountMinor, payment?.meta?.direction),
-                        incoming = payment?.meta?.direction == MoneyDirection.In.name,
+                        amount = signedTaka(payment?.amountMinor, payment?.direction),
+                        incoming = payment?.direction == MoneyDirection.In.name,
                     )
                 },
             promosOutOfInbox = s.promosOutOfInbox,
-            date = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(LocalDate.now()),
+            date = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(today),
             month =
                 if (moneyIn + moneyOut > 0) {
-                    MonthLine(monthSoFar(month.getDisplayName(TextStyle.FULL, Locale.getDefault())), taka(moneyIn), taka(moneyOut))
+                    MonthLine(monthSoFar(today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())), taka(moneyIn), taka(moneyOut))
                 } else {
                     null
                 },
@@ -287,8 +291,8 @@ class InboxViewModel(
 
             InboxEvent.MoveToPeople -> {
                 finish { ids ->
-                    val chats = conversations.loadConversations().filter { it.threadId in ids }
-                    smart.moveToPeople(chats.flatMap { it.addresses + it.aliases })
+                    smart.move(ids.mapNotNull(conversations::known).flatMap { it.addresses + it.aliases }, SmartCategory.People)
+                    index.refile(everyThread(ids))
                 }
             }
 
@@ -304,6 +308,8 @@ class InboxViewModel(
 
     /** Auto-deletion (spec §12): removes codes and promos past the windows the user turned on in Smart inbox settings. */
     private suspend fun cleanUp() {
+        // Texts still filed by older rules could be deleted as something they aren't.
+        index.upToDate.first { it }
         val expired = smart.expired(settings.settings.first(), System.currentTimeMillis())
         for ((kind, ids) in expired) delete(kind, ids)
     }
@@ -312,7 +318,7 @@ class InboxViewModel(
         kind: SmartCategory,
         ids: List<Long>,
     ) {
-        smart.delete(ids)
+        messages.delete(ids)
         settings.update { it.copy(deletionLog = listOf(logLine(kind, ids.size)) + it.deletionLog) }
     }
 
@@ -404,8 +410,8 @@ class InboxViewModel(
     private data class SmartData(
         val categories: Map<Long, String>,
         val scheduled: Int,
-        val unread: Map<Long, Int>,
-        val payments: List<SmartMessage>,
+        val payments: Map<Long, ThreadPayment>,
+        val month: MoneyTotals,
         val muted: List<Long>,
     )
 

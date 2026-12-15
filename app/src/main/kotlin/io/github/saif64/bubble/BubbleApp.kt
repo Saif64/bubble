@@ -20,6 +20,7 @@ import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
+import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
@@ -30,11 +31,12 @@ import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class BubbleApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -42,7 +44,6 @@ class BubbleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph.notifier.createChannels()
-        graph.keepSearchIndexed()
     }
 }
 
@@ -52,8 +53,8 @@ class AppGraph(
 ) {
     val io = Dispatchers.IO
     val contacts = ContactLookup(app)
-    val conversations = ConversationRepository(app.contentResolver, contacts, io)
-    val messages = MessageRepository(app.contentResolver, io)
+    val conversations = ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted)
+    val messages = MessageRepository(app.contentResolver, io, onDeleted = ::onDeleted)
     val sender = SmsSender(app)
     val sims = Sims(app)
     val mms = MmsService(app, MmsStore(app.contentResolver), onReceived = { sms, thread -> onSmsReceived(sms, true, thread) })
@@ -69,7 +70,7 @@ class AppGraph(
                 .first()
                 .deliveryReports
         })
-    val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), ::classify)
+    val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), db.indexState(), ::classify)
     val smart = SmartRepository(db.messageMeta(), db.categoryOverrides(), messages, settings, io)
 
     /** Bumped when a new wallpaper photo is saved, so open screens reload it. */
@@ -81,22 +82,25 @@ class AppGraph(
     private val context: Application = app
 
     /**
-     * Files received texts for the smart inbox (spec §10): blocked ones under Spam & blocked, the rest by the
-     * classifier. A classifier failure files the text under People.
+     * Files received texts for the smart inbox (spec §10): blocked ones under Spam & blocked, then the user's "Move
+     * to …", then the classifier. A classifier failure files the text under People. The index and the notification
+     * both use it, so a text is never sorted one way and announced another.
      */
     private suspend fun classify(batch: List<Message>): List<MessageMeta> {
         val received = batch.filter { !it.outgoing }
         if (received.isEmpty()) return emptyList()
         val rules = blocks.all()
-        val talkedTo = messages.threadsWithOutgoing()
+        val threads = received.mapTo(HashSet()) { it.threadId }
+        // One text needs one lookup; the first index of a whole store needs them all at once.
+        val talkedTo = if (threads.size > 1) messages.threadsWithOutgoing() else threads.filter(messages::hasOutgoing).toSet()
         val moved = smart.overrides()
         return received.map { m ->
             val own = moved[m.address]
-            if (own != null) {
-                // The user's "Move to …" comes first (spec §10).
-                MessageMeta("sms", m.id, category = own, counterparty = m.address)
-            } else if (isBlocked(rules, m.address, m.body)) {
-                MessageMeta("sms", m.id, category = SmartRepository.BLOCKED, counterparty = m.address)
+            val bare = MessageMeta("sms", m.id, counterparty = m.address, threadId = m.threadId, date = m.date)
+            if (isBlocked(rules, m.address, m.body)) {
+                bare.copy(category = SmartRepository.BLOCKED)
+            } else if (own != null) {
+                bare.copy(category = own)
             } else {
                 val r =
                     runCatching {
@@ -107,44 +111,76 @@ class AppGraph(
                             m.threadId in talkedTo,
                         )
                     }.getOrDefault(SmartResult(SmartCategory.People))
-                MessageMeta("sms", m.id, r.category.name, r.code, r.amountMinor, r.direction?.name, m.address)
+                bare.copy(category = r.category.name, code = r.code, amountMinor = r.amountMinor, direction = r.direction?.name)
             }
         }
     }
 
-    /** Brings the search index up to date now and after every change to the message store (spec §8). */
+    /** Whether the index is following the store, so the receiver needn't file a text itself. */
+    @Volatile private var indexing = false
+
+    /**
+     * Brings the search index up to date now and after every change to the message store (spec §8), for as long as
+     * Bubble is on screen: nothing needs the index while it isn't, so nothing runs then (ADR-011).
+     */
     @OptIn(FlowPreview::class)
-    fun keepSearchIndexed() {
-        scope.launch {
-            app.contentResolver.changes(ConversationRepository.MMS_SMS).debounce(INDEX_DELAY_MS).collect {
-                try {
-                    search.sync()
-                } catch (e: SecurityException) {
-                    // Not the default SMS app yet: nothing to read. The next change, or the next start, tries again.
+    suspend fun keepIndexed() =
+        withContext(io) {
+            indexing = true
+            try {
+                app.contentResolver.changes(ConversationRepository.MMS_SMS).debounce(INDEX_DELAY_MS).collect {
+                    // Leaving the app lets a sync finish: stopping a long first one would only start it over next time.
+                    withContext(NonCancellable) { syncIndex() }
                 }
+            } finally {
+                indexing = false
             }
+        }
+
+    /**
+     * Takes the notifications of deleted texts away. Android gives the next text the id of a deleted newest one, so
+     * the index must also forget it before that text comes, on screen or not.
+     */
+    private suspend fun onDeleted(threadIds: Set<Long>) {
+        threadIds.forEach(notifier::cancel)
+        withContext(NonCancellable) { syncIndex() }
+    }
+
+    private suspend fun syncIndex() {
+        try {
+            search.sync()
+        } catch (e: SecurityException) {
+            // Not the default SMS app yet: nothing to read. The next change, or the next start, tries again.
         }
     }
 
     /**
-     * Called by the receiver after the SMS is saved (or failed to save), off the main thread. Blocked texts and muted
-     * threads stay quiet; everything else is classified and announced. A failure in any of these checks errs
-     * towards notifying, so an OTP is never lost to a bug (spec §8).
+     * Called by the receiver after the SMS is saved (or failed to save), off the main thread. [id] is its row, when
+     * known. Blocked texts and muted threads stay quiet; everything else is announced. A failure in any of these
+     * checks errs towards notifying, so an OTP is never lost to a bug (spec §8).
      */
     suspend fun onSmsReceived(
         sms: IncomingSms,
         saved: Boolean,
         knownThread: Long? = null,
+        id: Long? = null,
     ) {
         val threadId = knownThread ?: runCatching { Telephony.Threads.getOrCreateThreadId(context, sms.address) }.getOrDefault(-1L)
-        if (runCatching { blocks.isBlocked(sms.address, sms.body) || threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
-        val smart =
-            runCatching {
-                SmartClassifier.classify(sms.address, sms.body, contacts.find(sms.address).name != null, messages.hasOutgoing(threadId))
-            }.getOrDefault(SmartResult(SmartCategory.People))
+        val filed = runCatching { classify(listOf(sms.asMessage(threadId, id ?: -1))).single() }.getOrNull()
+        if (filed != null && id != null && !indexing) runCatching { search.fileNow(filed) }
+        if (filed?.category == SmartRepository.BLOCKED || runCatching { threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
+        val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
         val options = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
         notifier.onReceived(sms, threadId, saved, smart, options)
     }
 }
+
+private fun resultOf(filed: MessageMeta) =
+    SmartResult(
+        SmartCategory.entries.find { it.name == filed.category } ?: SmartCategory.People,
+        filed.code,
+        filed.amountMinor,
+        MoneyDirection.entries.find { it.name == filed.direction },
+    )
 
 private const val INDEX_DELAY_MS = 500L

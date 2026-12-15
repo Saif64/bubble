@@ -259,7 +259,7 @@ fun InboxScreen(
                 }
             }
             // Promos kept out of the main list still count: a home with a folded row isn't empty.
-            val homeHasRows = home != null && home.promos + home.unknown + home.services.size + home.peopleCount > 0
+            val homeHasRows = home != null && home.promos + home.unknown + home.services.size + home.peopleCount + home.pinned.size > 0
             if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }

@@ -37,7 +37,6 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
-import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.avatarColor
@@ -366,19 +365,6 @@ class Notifier(
         name: Int,
         importance: Int,
     ) = NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build()
-
-    private fun IncomingSms.asMessage(threadId: Long) =
-        Message(
-            id = -1,
-            threadId = threadId,
-            address = address,
-            body = body,
-            date = receivedAt,
-            dateSent = sentAt,
-            outgoing = false,
-            status = MessageStatus.Received,
-            subId = subId,
-        )
 
     companion object {
         const val MESSAGES = "messages"

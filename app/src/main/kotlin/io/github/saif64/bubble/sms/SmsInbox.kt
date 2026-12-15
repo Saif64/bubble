@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.content.ContentValues
 import android.net.Uri
 import android.provider.Telephony.Sms
+import io.github.saif64.bubble.data.Message
+import io.github.saif64.bubble.data.MessageStatus
 
 /** One incoming SMS after its PDUs are joined. */
 data class IncomingSms(
@@ -12,7 +14,23 @@ data class IncomingSms(
     val sentAt: Long,
     val receivedAt: Long,
     val subId: Int,
-)
+) {
+    /** The text as the store would give it back. [id] is -1 for one that couldn't be saved. */
+    fun asMessage(
+        threadId: Long,
+        id: Long = -1,
+    ) = Message(
+        id = id,
+        threadId = threadId,
+        address = address,
+        body = body,
+        date = receivedAt,
+        dateSent = sentAt,
+        outgoing = false,
+        status = MessageStatus.Received,
+        subId = subId,
+    )
+}
 
 /**
  * The write-first step of the OTP path (spec §8): stores the SMS in Android's message store before anything

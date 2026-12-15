@@ -39,7 +39,7 @@ class SearchViewModel(
 
     private suspend fun search(q: String): SearchUiState {
         if (q.isEmpty()) return SearchUiState()
-        val all = conversations.loadConversations()
+        val all = conversations.current()
         // Every Android thread to its chat: a merged chat (ADR-008) spans several.
         val threads = all.flatMap { c -> c.threadIds.map { it to c } }.toMap()
         val scope = threadId?.let { threads[it]?.threadIds ?: listOf(it) }

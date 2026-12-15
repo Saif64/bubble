@@ -9,6 +9,7 @@ import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Fts4
 import androidx.room.FtsOptions
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -47,7 +48,12 @@ data class BlockRule(
  * What Bubble knows about one message beyond the provider (spec §8). [kind] is "sms" or "mms"; [providerId] the
  * provider's row id. Slice 8 stores reactions kept on this phone; the smart inbox fills the rest.
  */
-@Entity(tableName = "message_meta", primaryKeys = ["kind", "provider_id"])
+@Entity(
+    tableName = "message_meta",
+    primaryKeys = ["kind", "provider_id"],
+    // Both cover the home's queries (ADR-011), so SQLite answers them without reading the rows.
+    indices = [Index("thread_id", "date", "category"), Index("category", "date")],
+)
 data class MessageMeta(
     val kind: String,
     @ColumnInfo(name = "provider_id") val providerId: Long,
@@ -57,6 +63,50 @@ data class MessageMeta(
     val direction: String? = null,
     val counterparty: String? = null,
     val reaction: String? = null,
+    /** The received text's chat and time, so the home can ask for the newest per chat (ADR-011). */
+    @ColumnInfo(name = "thread_id", defaultValue = "0") val threadId: Long = 0,
+    @ColumnInfo(defaultValue = "0") val date: Long = 0,
+)
+
+/** How far the index has read (ADR-011): the one row of `index_state`. Saved last, so a stopped sync starts again. */
+@Entity(tableName = "index_state")
+data class IndexState(
+    @PrimaryKey val id: Int = 0,
+    @ColumnInfo(name = "last_sms") val lastSms: Long,
+    @ColumnInfo(name = "last_mms") val lastMms: Long,
+    /** SMS and MMS in Android's store then; a different count means something was deleted. */
+    val count: Int,
+    /** The sorting rules every text was filed with. */
+    val rules: Int,
+)
+
+@Dao
+interface IndexStateDao {
+    @Query("SELECT * FROM index_state WHERE id = 0")
+    suspend fun get(): IndexState?
+
+    @Upsert
+    suspend fun put(state: IndexState)
+}
+
+/** A chat's newest filed text. */
+data class ThreadCategory(
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+    val category: String,
+    val date: Long,
+)
+
+/** A chat's newest payment. */
+data class ThreadPayment(
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long?,
+    val direction: String?,
+    val date: Long,
+)
+
+data class DirectionTotal(
+    val direction: String?,
+    val total: Long,
 )
 
 /**
@@ -76,9 +126,6 @@ data class MessageFts(
 interface MessageFtsDao {
     @Query("SELECT provider_id FROM message_fts WHERE message_fts MATCH :match AND kind = 'sms' ORDER BY ABS(provider_id) DESC LIMIT 400")
     suspend fun search(match: String): List<Long>
-
-    @Query("SELECT MAX(provider_id) FROM message_fts WHERE kind = :kind")
-    suspend fun lastId(kind: String): Long?
 
     // Large results are read window by window; a transaction keeps a write in between from corrupting them.
     @Transaction
@@ -155,13 +202,38 @@ interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
     fun reactions(): Flow<List<MessageMeta>>
 
-    /**
-     * Every classified SMS, for the smart inbox. Tens of thousands of rows don't fit one cursor window, and the
-     * indexer writes while this reads: the transaction keeps every window from the same snapshot.
-     */
+    @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
+    suspend fun allReactions(): List<MessageMeta>
+
+    // With MAX, SQLite takes the other columns from the row holding the maximum.
+    @Query("SELECT thread_id, category, MAX(date) AS date FROM message_meta WHERE category IS NOT NULL GROUP BY thread_id")
+    fun newestCategories(): Flow<List<ThreadCategory>>
+
+    @Query(
+        "SELECT thread_id, amount_minor, direction, MAX(date) AS date FROM message_meta WHERE category = 'Money' GROUP BY thread_id",
+    )
+    fun newestPayments(): Flow<List<ThreadPayment>>
+
+    @Query(
+        "SELECT direction, SUM(amount_minor) AS total FROM message_meta " +
+            "WHERE category = 'Money' AND date >= :since AND amount_minor IS NOT NULL GROUP BY direction",
+    )
+    fun moneySince(since: Long): Flow<List<DirectionTotal>>
+
+    /** MMS (negative ids) never get a ticket. */
+    @Query("SELECT * FROM message_meta WHERE category = 'Codes' AND provider_id > 0 ORDER BY date DESC LIMIT 10")
+    fun newestCodes(): Flow<List<MessageMeta>>
+
+    /** Large results are read window by window; the transaction keeps the windows from one snapshot. */
     @Transaction
-    @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category IS NOT NULL")
-    fun classified(): Flow<List<MessageMeta>>
+    @Query("SELECT * FROM message_meta WHERE category = :category ORDER BY date DESC")
+    fun filedUnder(category: String): Flow<List<MessageMeta>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM message_meta WHERE thread_id = :threadId AND category = :category)")
+    suspend fun holds(
+        threadId: Long,
+        category: String,
+    ): Boolean
 
     @Transaction
     @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category = :category")
@@ -172,13 +244,6 @@ interface MessageMetaDao {
 
     @Upsert
     suspend fun upsertAll(rows: List<MessageMeta>)
-
-    /** Refiles everything already received from [address]. */
-    @Query("UPDATE message_meta SET category = :category WHERE kind = 'sms' AND counterparty = :address")
-    suspend fun refile(
-        address: String,
-        category: String,
-    )
 
     @Query("SELECT * FROM message_meta WHERE kind = :kind AND provider_id = :id")
     suspend fun get(
@@ -232,13 +297,15 @@ interface BlockRuleDao {
         MessageFts::class,
         CategoryOverride::class,
         ScheduledMessage::class,
+        IndexState::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class BubbleDatabase : RoomDatabase() {
@@ -253,6 +320,8 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun categoryOverrides(): CategoryOverrideDao
 
     abstract fun scheduled(): ScheduledDao
+
+    abstract fun indexState(): IndexStateDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

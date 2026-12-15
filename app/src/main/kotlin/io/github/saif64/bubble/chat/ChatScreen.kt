@@ -25,15 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,7 +55,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -113,6 +109,8 @@ data class ChatUiState(
     /** Null for senders that can't be called back, like "bKash" or a group. */
     val callNumber: String? = null,
     val rows: List<ChatRow> = emptyList(),
+    /** How many messages [rows] were made from: long chats load a page at a time. */
+    val messageCount: Int = 0,
     /** The SIM this thread sends from; null on single-SIM phones, where no pill shows. */
     val sim: Sim? = null,
     /** Set once the draft needs more than one SMS. */
@@ -144,6 +142,9 @@ sealed interface ChatEvent {
     data object Send : ChatEvent
 
     data object SwitchSim : ChatEvent
+
+    /** Scrolled near the oldest message loaded. */
+    data object Older : ChatEvent
 
     data class Retry(
         val id: Long,
@@ -202,6 +203,9 @@ sealed interface ChatEvent {
     ) : ChatEvent
 }
 
+/** Older messages are asked for this many rows before the list runs out, so the scroll never has to wait. */
+internal const val NEAR_END = 30
+
 /** Text inside the thread uses the mockup's 1.3 line height. */
 private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp)
 
@@ -244,6 +248,11 @@ fun ChatScreen(
             .filter { !it }
             .collect { following = !list.canScrollForward }
     }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress && list.firstVisibleItemIndex < NEAR_END }
+            .filter { it }
+            .collect { onEvent(ChatEvent.Older) }
+    }
     // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
     var shownRows by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.rows.size, headerHeight, composerHeight, receipts == null) {
@@ -274,6 +283,7 @@ fun ChatScreen(
                 ),
                 onCopy = { onEvent(ChatEvent.CopyText(it)) },
                 onOriginal = { showReceipts = false },
+                onOlder = { onEvent(ChatEvent.Older) },
             )
         }
         if (receipts == null) LazyColumn(

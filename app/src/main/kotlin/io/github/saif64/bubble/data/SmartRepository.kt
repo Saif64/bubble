@@ -1,17 +1,29 @@
 package io.github.saif64.bubble.data
 
+import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 
 /** A classified SMS with its message: one row of Codes or Money. */
 data class SmartMessage(
     val meta: MessageMeta,
     val message: Message,
+)
+
+/** This month's money in and out, in poisha. */
+data class MoneyTotals(
+    val moneyIn: Long = 0,
+    val moneyOut: Long = 0,
 )
 
 /** The smart inbox (spec §10) over what the indexer filed in `message_meta`. */
@@ -24,27 +36,41 @@ class SmartRepository(
 ) {
     /** Each chat's category: its newest received text's, with switched-off categories counted as People. */
     fun threadCategories(): Flow<Map<Long, String>> =
-        combine(dao.classified(), settings.settings) { metas, s ->
-            val byId = metas.associateBy { it.providerId }
-            val result = HashMap<Long, String>()
-            for ((id, thread) in messages.incomingThreads()) {
-                if (thread in result) continue
-                byId[id]?.category?.let { result[thread] = effective(it, s) }
-            }
-            result
-        }.flowOn(io)
+        combine(dao.newestCategories().distinctUntilChanged(), settings.settings) { newest, s ->
+            newest.associate { it.threadId to effective(it.category, s) }
+        }.distinctUntilChanged().flowOn(io)
+
+    /** Each chat's newest payment, by thread. */
+    fun latestPayments(): Flow<Map<Long, ThreadPayment>> =
+        dao
+            .newestPayments()
+            .distinctUntilChanged()
+            .map { list -> list.associateBy { it.threadId } }
+            .flowOn(io)
+
+    /** This calendar month's money in and out. */
+    fun thisMonth(): Flow<MoneyTotals> =
+        flow { emitAll(dao.moneySince(monthStart(System.currentTimeMillis()))) }
+            .distinctUntilChanged()
+            .map { list ->
+                fun total(d: MoneyDirection) = list.find { it.direction == d.name }?.total ?: 0
+                MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
+            }.flowOn(io)
+
+    /** The few newest codes, for the inbox's ticket. */
+    fun newestCodes(): Flow<List<SmartMessage>> = withMessages(dao.newestCodes())
 
     /** Codes, newest first. */
-    fun codes(): Flow<List<SmartMessage>> = category(SmartCategory.Codes.name)
+    fun codes(): Flow<List<SmartMessage>> = withMessages(dao.filedUnder(SmartCategory.Codes.name))
 
     /** Money texts, newest first. */
-    fun money(): Flow<List<SmartMessage>> = category(SmartCategory.Money.name)
+    fun money(): Flow<List<SmartMessage>> = withMessages(dao.filedUnder(SmartCategory.Money.name))
 
-    private fun category(name: String): Flow<List<SmartMessage>> =
-        dao
-            .classified()
+    private fun withMessages(filed: Flow<List<MessageMeta>>): Flow<List<SmartMessage>> =
+        filed
+            .distinctUntilChanged()
             .map { metas ->
-                val wanted = metas.filter { it.category == name }.associateBy { it.providerId }
+                val wanted = metas.associateBy { it.providerId }
                 messages.byIds(wanted.keys).sortedByDescending { it.date }.mapNotNull { m -> wanted[m.id]?.let { SmartMessage(it, m) } }
             }.flowOn(io)
 
@@ -71,26 +97,33 @@ class SmartRepository(
         return messages.byIds(ids).filter { now - it.date > windowMs }.map { it.id }
     }
 
-    /** "Move to People": this sender's texts, past and future, are People from now on. */
-    suspend fun moveToPeople(addresses: Collection<String>) =
-        addresses.forEach {
-            overrides.upsert(CategoryOverride(it, SmartCategory.People.name))
-            dao.refile(it, SmartCategory.People.name)
-        }
+    /** "Move to …": this sender's texts are filed under [category] from now on. The caller refiles the earlier ones. */
+    suspend fun move(
+        addresses: Collection<String>,
+        category: SmartCategory,
+    ) = addresses.forEach { overrides.upsert(CategoryOverride(it, category.name)) }
 
     /** The user's categories by sender, which win over the classifier. */
     suspend fun overrides(): Map<String, String> = overrides.all().associate { it.address to it.category }
-
-    /** Deletes [ids] from the provider and the smart inbox. */
-    suspend fun delete(ids: List<Long>) {
-        ids.forEach { messages.delete(it) }
-        dao.delete(ids)
-    }
 
     companion object {
         /** Texts from blocked numbers or with blocked words: filed under Spam & blocked, never announced. */
         const val BLOCKED = "Blocked"
         private const val HOUR_MS = 60 * 60 * 1000L
+
+        /** Midnight on the first of the month [now] falls in. */
+        fun monthStart(
+            now: Long,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): Long =
+            Instant
+                .ofEpochMilli(now)
+                .atZone(zone)
+                .toLocalDate()
+                .withDayOfMonth(1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
 
         fun effective(
             category: String,

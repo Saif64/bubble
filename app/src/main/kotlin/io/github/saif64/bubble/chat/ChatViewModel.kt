@@ -101,8 +101,11 @@ class ChatViewModel(
 
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
+    /** How many of the newest messages are loaded; scrolling to the oldest of them asks for more. */
+    private val window = MutableStateFlow(PAGE)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val threadMessages = threadIds.flatMapLatest(messages::messages)
+    private val threadMessages = combine(threadIds, window, ::Pair).flatMapLatest { (ids, n) -> messages.messages(ids, n) }
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
@@ -115,6 +118,7 @@ class ChatViewModel(
                 chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
                 if (isMoneySender(list)) receipts(list) else null,
+                list.size,
             )
         }.flowOn(io)
 
@@ -128,6 +132,7 @@ class ChatViewModel(
                 photoUri = c?.photoUri,
                 callNumber = callNumberOf(c),
                 rows = t.rows,
+                messageCount = t.count,
                 sim = t.sim,
                 receipts = t.receipts,
                 parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
@@ -160,6 +165,11 @@ class ChatViewModel(
         when (event) {
             ChatEvent.Send -> {
                 send()
+            }
+
+            ChatEvent.Older -> {
+                // One page at a time: nothing more to load until the last one filled up.
+                if (state.value.messageCount >= window.value) window.value += PAGE
             }
 
             ChatEvent.SwitchSim -> {
@@ -200,7 +210,7 @@ class ChatViewModel(
             }
 
             ChatEvent.ConfirmDelete -> {
-                deleting.value?.let { id -> viewModelScope.launch { messages.delete(id) } }.also {
+                deleting.value?.let { id -> viewModelScope.launch { messages.delete(listOf(id)) } }.also {
                     deleting.value =
                         null
                 }
@@ -388,6 +398,7 @@ class ChatViewModel(
         val rows: List<ChatRow>,
         val sim: Sim?,
         val receipts: List<ReceiptItem>?,
+        val count: Int,
     )
 
     private data class Settings(
@@ -397,6 +408,8 @@ class ChatViewModel(
         val infoFor: Long?,
     )
 }
+
+private const val PAGE = 200
 
 /** An amount to paste into a payment app: "2500" or "2500.50", ASCII digits, no symbol or grouping. */
 fun plainAmount(minor: Long): String =

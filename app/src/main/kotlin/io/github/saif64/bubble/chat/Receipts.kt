@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -29,10 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,7 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.maskParty
+import kotlinx.coroutines.flow.filter
 
 /** One money text as a receipt, already formatted. Empty fields are left out. */
 data class ReceiptItem(
@@ -128,8 +132,19 @@ internal fun ReceiptList(
     onCopy: (String) -> Unit,
     onOriginal: () -> Unit,
     modifier: Modifier = Modifier,
+    onOlder: () -> Unit = {},
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = padding) {
+    val list = rememberLazyListState()
+    LaunchedEffect(list) {
+        snapshotFlow {
+            val last =
+                list.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index ?: 0
+            list.isScrollInProgress && last > list.layoutInfo.totalItemsCount - NEAR_END
+        }.filter { it }.collect { onOlder() }
+    }
+    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = padding) {
         itemsIndexed(receipts, key = { _, r -> r.id }) { i, receipt ->
             Box(Modifier.padding(horizontal = 16.pt)) {
                 when {

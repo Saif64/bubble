@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.sms
 
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
@@ -32,14 +33,14 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                             receivedAt = now,
                             subId = subId,
                         )
-                    sms to (SmsInbox.insertIncoming(context.contentResolver, sms) != null)
+                    sms to SmsInbox.insertIncoming(context.contentResolver, sms)?.let(ContentUris::parseId)
                 }
         // Block rules, mute and the notification read Room, which must stay off the main thread.
         val graph = (context.applicationContext as BubbleApp).graph
         val pending = goAsync()
         graph.scope.launch {
             try {
-                received.forEach { (sms, saved) -> graph.onSmsReceived(sms, saved) }
+                received.forEach { (sms, id) -> graph.onSmsReceived(sms, saved = id != null, id = id) }
             } finally {
                 pending.finish()
             }

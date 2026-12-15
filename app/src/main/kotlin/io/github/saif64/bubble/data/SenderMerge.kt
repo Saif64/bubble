@@ -18,6 +18,7 @@ fun mergeSenderSpellings(conversations: List<Conversation>): List<Conversation> 
                 newest.copy(
                     threadId = same.minOf { it.threadId },
                     unread = same.any { it.unread },
+                    unreadCount = same.sumOf { it.unreadCount },
                     threadIds = same.map { it.threadId },
                     aliases = same.drop(1).flatMap { it.addresses },
                 )
