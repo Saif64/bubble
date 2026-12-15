@@ -141,6 +141,7 @@ class ConversationRepository(
                         snippet = c.getString(3).orEmpty(),
                         date = c.getLong(1),
                         unread = c.getInt(4) == 0,
+                        failed = c.getInt(5) != 0,
                         photoUri = if (recipients.size == 1) first.photoUri else null,
                     )
             }
@@ -152,10 +153,16 @@ class ConversationRepository(
         // A photo, or an MMS still to be downloaded, has no text yet: looked up again next time.
         stale.forEach { c -> texts[c.threadId]?.takeIf { it.isNotEmpty() }?.let { mmsTexts[c.threadId] = c.date to it } }
         val unread = if (result.any { it.unread }) countUnread() else emptyMap()
+        // Android flags a conversation with any failed text, however old; only the newest one matters here.
+        val failed = if (result.any { it.failed }) lastFailures() else emptyMap()
         val complete =
             result.map {
                 val snippet = it.snippet.ifEmpty { mmsTexts[it.threadId]?.takeIf { (date, _) -> date == it.date }?.second ?: MmsService.PHOTO }
-                it.copy(snippet = snippet.replace('\n', ' '), unreadCount = unread[it.threadId] ?: 0)
+                it.copy(
+                    snippet = snippet.replace('\n', ' '),
+                    unreadCount = unread[it.threadId] ?: 0,
+                    failed = it.failed && (failed[it.threadId] ?: 0) >= it.date,
+                )
             }
         return mergeSenderSpellings(complete).also { latest = it }
     }
@@ -169,6 +176,16 @@ class ConversationRepository(
         }
         mms.heads("msg_box = 1 AND read = 0").forEach { counts.merge(it.second, 1, Int::plus) }
         return counts
+    }
+
+    /** When each thread's last failed SMS was written. */
+    private fun lastFailures(): Map<Long, Long> {
+        val times = HashMap<Long, Long>()
+        val failed = "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_FAILED}"
+        resolver.query(Sms.CONTENT_URI, arrayOf(Sms.THREAD_ID, Sms.DATE), failed, null, null)?.use { c ->
+            while (c.moveToNext()) times.merge(c.getLong(0), c.getLong(1), ::maxOf)
+        }
+        return times
     }
 
     /** One chat by any of its thread ids, for opening it directly (notification, inbox tap), named as contacts are now. */
@@ -190,6 +207,6 @@ class ConversationRepository(
     companion object {
         val MMS_SMS: Uri = "content://mms-sms/".toUri()
         private val THREADS: Uri = "content://mms-sms/conversations".toUri()
-        private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
+        private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read", "error")
     }
 }

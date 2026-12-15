@@ -21,9 +21,11 @@ import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.MoneyParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -64,6 +66,7 @@ class AppGraph(
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
     val settings = SettingsRepository(app)
+    val drafts = db.drafts()
     val scheduler =
         Scheduler(app, db.scheduled(), sender, io, deliveryReports = {
             settings.settings
@@ -99,8 +102,6 @@ class AppGraph(
             val bare = MessageMeta("sms", m.id, counterparty = m.address, threadId = m.threadId, date = m.date)
             if (isBlocked(rules, m.address, m.body)) {
                 bare.copy(category = SmartRepository.BLOCKED)
-            } else if (own != null) {
-                bare.copy(category = own)
             } else {
                 val r =
                     runCatching {
@@ -111,7 +112,15 @@ class AppGraph(
                             m.threadId in talkedTo,
                         )
                     }.getOrDefault(SmartResult(SmartCategory.People))
-                bare.copy(category = r.category.name, code = r.code, amountMinor = r.amountMinor, direction = r.direction?.name)
+                // The user's "Move to …" wins, but a moved bank's codes are still codes.
+                val category = own.takeUnless { it != SmartCategory.People.name && r.category == SmartCategory.Codes } ?: r.category.name
+                val money = if (category == SmartCategory.Money.name) MoneyParser.parse(normalizeDigits(m.body)) else null
+                bare.copy(
+                    category = category,
+                    code = r.code.takeIf { category == SmartCategory.Codes.name },
+                    amountMinor = money?.amountMinor,
+                    direction = money?.direction?.name,
+                )
             }
         }
     }

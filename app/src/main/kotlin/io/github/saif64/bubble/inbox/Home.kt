@@ -6,10 +6,26 @@ import io.github.saif64.bubble.smart.SmartCategory
 /** The People section lists this many; "See all" opens the rest. */
 const val PEOPLE_SHOWN = 5
 
-/** What's new, for the inbox's headline: fresh codes, unread payments, unread people texts. */
+/** The Services section lists this many; "See all" opens the rest. */
+const val SERVICES_SHOWN = 5
+
+/** The categories behind the Services section, besides promos the user keeps in the inbox. */
+val SERVICES =
+    setOf(
+        SmartCategory.Codes.name,
+        SmartCategory.Money.name,
+        SmartCategory.Deliveries.name,
+        SmartCategory.Bills.name,
+        SmartCategory.Updates.name,
+    )
+
+/** Everything unread but promos, for the inbox's headline. */
 data class Digest(
     val codes: Int = 0,
     val payments: Int = 0,
+    /** Deliveries, bills and other businesses' texts. */
+    val updates: Int = 0,
+    /** From people and unsaved numbers. */
     val texts: Int = 0,
     /** How many people sent those texts, and the name when it is just one. */
     val people: Int = 0,
@@ -34,16 +50,19 @@ data class HomeRow(
 data class Home(
     val date: String,
     val digest: Digest = Digest(),
-    /** The newest unread person, pinned or not, as the big card on top. */
+    /** The newest unread chat that isn't a promo, pinned or not, as the big card on top. */
     val featured: ConversationItem? = null,
     val featuredNew: Int = 0,
+    val featuredCategory: String = SmartCategory.People.name,
     /** Pinned chats of any kind, in pin order: the card grid. */
     val pinned: List<HomeRow> = emptyList(),
     /** The newest unpinned people, up to [PEOPLE_SHOWN]. */
     val people: List<HomeRow> = emptyList(),
     /** Every person chat, for "See all". */
     val peopleCount: Int = 0,
+    /** The newest unpinned services, up to [SERVICES_SHOWN]. */
     val services: List<HomeRow> = emptyList(),
+    val servicesCount: Int = 0,
     val promos: Int = 0,
     val unknown: Int = 0,
     val month: MonthLine? = null,
@@ -62,11 +81,13 @@ data class HomeChat(
     val pinnedAt: Int? = null,
     val amount: String = "",
     val incoming: Boolean = false,
+    /** Its code is on the ticket, so the big card doesn't repeat it. */
+    val onTicket: Boolean = false,
 )
 
 /**
  * Sorts [chats] (newest first) into the home screen's parts. A pinned chat, of any kind, leaves its section for the
- * grid; the featured person is never shown twice. Blocked chats appear nowhere.
+ * grid; the featured chat is never shown twice. Blocked chats appear nowhere.
  */
 fun homeOf(
     chats: List<HomeChat>,
@@ -76,45 +97,48 @@ fun homeOf(
 ): Home {
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
     val people = shown.filter { it.category == SmartCategory.People.name }
-    val featured = people.firstOrNull { it.item.unread }
+    val featured = shown.firstOrNull { it.item.unread && it.category != SmartCategory.Promos.name && !it.onTicket }
     val loose = shown.filter { it.pinnedAt == null && it != featured }
     val listed = loose.filter { it.category == SmartCategory.People.name }
     val services =
-        loose.filter {
-            it.category == SmartCategory.Codes.name ||
-                it.category == SmartCategory.Money.name ||
-                (!promosOutOfInbox && it.category == SmartCategory.Promos.name)
-        }
+        loose.filter { it.category in SERVICES || (!promosOutOfInbox && it.category == SmartCategory.Promos.name) }
 
     fun unread(list: List<HomeChat>) = list.filter { it.item.unread }.map { it.item.threadId }
+
+    // The big card belongs to its section too: that section's "Mark read" clears it, unless it is pinned.
+    fun card(category: (String) -> Boolean) = listOfNotNull(featured?.takeIf { it.pinnedAt == null && category(it.category) })
     return Home(
         date = date,
         digest = digestOf(shown),
         featured = featured?.item,
         featuredNew = featured?.unreadCount?.coerceAtLeast(1) ?: 0,
+        featuredCategory = featured?.category ?: SmartCategory.People.name,
         pinned = shown.filter { it.pinnedAt != null && it != featured }.sortedBy { it.pinnedAt }.map { it.row() },
         people = listed.take(PEOPLE_SHOWN).map { it.row() },
         peopleCount = people.size,
-        services = services.map { it.row() },
+        services = services.take(SERVICES_SHOWN).map { it.row() },
+        servicesCount = services.size,
         promos = if (promosOutOfInbox) loose.count { it.category == SmartCategory.Promos.name } else 0,
         unknown = loose.count { it.category == SmartCategory.Unknown.name },
         month = month,
-        // The big card is a person too: People's "Mark read" clears it, unless it is pinned.
-        peopleUnread = unread(listOfNotNull(featured?.takeIf { it.pinnedAt == null }) + listed),
-        servicesUnread = unread(services),
+        peopleUnread = unread(card { it == SmartCategory.People.name } + listed),
+        servicesUnread = unread(card { it in SERVICES } + services),
     )
 }
 
 private fun HomeChat.row() = HomeRow(item, amount, incoming)
 
-/** Unread payments and people texts. Fresh codes are counted by the ticket, which watches the clock. */
+/** Every unread text but promos, so "all caught up" is only ever true. */
 private fun digestOf(chats: List<HomeChat>): Digest {
     val unread = chats.filter { it.item.unread }
 
     fun count(list: List<HomeChat>) = list.sumOf { it.unreadCount.coerceAtLeast(1) }
-    val texting = unread.filter { it.category == SmartCategory.People.name }
+    fun count(vararg categories: SmartCategory) = count(unread.filter { c -> categories.any { it.name == c.category } })
+    val texting = unread.filter { it.category == SmartCategory.People.name || it.category == SmartCategory.Unknown.name }
     return Digest(
-        payments = count(unread.filter { it.category == SmartCategory.Money.name }),
+        codes = count(SmartCategory.Codes),
+        payments = count(SmartCategory.Money),
+        updates = count(SmartCategory.Deliveries, SmartCategory.Bills, SmartCategory.Updates),
         texts = count(texting),
         people = texting.size,
         name = texting.singleOrNull()?.item?.title,

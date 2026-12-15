@@ -36,6 +36,11 @@ object BubbleIcons {
     val Money = Lucide.drawable.lucide_ic_banknote
     val MoneyIn = Lucide.drawable.lucide_ic_arrow_down_left
     val MoneyOut = Lucide.drawable.lucide_ic_arrow_up_right
+    val Delivery = Lucide.drawable.lucide_ic_package
+    val Bill = Lucide.drawable.lucide_ic_receipt_text
+    val Updates = Lucide.drawable.lucide_ic_newspaper
+    val Move = Lucide.drawable.lucide_ic_folder_input
+    val Unread = Lucide.drawable.lucide_ic_message_circle_more
     val Tag = Lucide.drawable.lucide_ic_tag
     val Unknown = Lucide.drawable.lucide_ic_circle_question_mark
     val Block = Lucide.drawable.lucide_ic_ban

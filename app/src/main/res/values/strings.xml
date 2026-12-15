@@ -49,9 +49,14 @@
         <item quantity="one">%1$d text from %2$d people</item>
         <item quantity="other">%1$d texts from %2$d people</item>
     </plurals>
+    <plurals name="digest_updates">
+        <item quantity="one">%d update</item>
+        <item quantity="other">%d updates</item>
+    </plurals>
     <string name="digest_one">%1$s.</string>
     <string name="digest_two">%1$s and %2$s.</string>
     <string name="digest_three">%1$s, %2$s and %3$s.</string>
+    <string name="digest_four">%1$s, %2$s, %3$s and %4$s.</string>
     <string name="digest_nothing">You\'re all caught up.</string>
     <string name="inbox_pinned">Pinned</string>
     <string name="inbox_mark_read">Mark read</string>
@@ -63,6 +68,13 @@
     </plurals>
     <string name="inbox_new_count">%d new</string>
     <string name="inbox_services">Services</string>
+    <plurals name="inbox_see_all_services">
+        <item quantity="one">See %d service</item>
+        <item quantity="other">See all %d services</item>
+    </plurals>
+    <string name="inbox_call">Call %1$s</string>
+    <string name="inbox_draft">Draft: %1$s</string>
+    <string name="inbox_not_sent">Not sent: %1$s</string>
     <plurals name="inbox_promos_folded">
         <item quantity="one">%d promo tucked away</item>
         <item quantity="other">%d promos tucked away</item>
@@ -165,7 +177,13 @@
     <string name="filter_all">All messages</string>
     <string name="filter_people">People</string>
     <string name="filter_codes">Codes</string>
-    <string name="filter_money">Money</string>
+    <string name="filter_money">Finance</string>
+    <string name="filter_deliveries">Deliveries</string>
+    <string name="filter_bills">Bills &amp; recharge</string>
+    <string name="filter_updates">Updates</string>
+    <string name="filter_unread">Unread</string>
+    <string name="move_to">Move to…</string>
+    <string name="move_short">Move</string>
     <string name="filter_promos">Promos</string>
     <string name="filter_unknown">Unknown senders</string>
     <string name="filter_blocked">Spam &amp; blocked</string>
@@ -271,7 +289,10 @@
 
     <string name="channel_messages">Messages</string>
     <string name="channel_codes">Codes</string>
-    <string name="channel_money">Money</string>
+    <string name="channel_money">Finance</string>
+    <string name="channel_deliveries">Deliveries</string>
+    <string name="channel_updates">Bills and updates</string>
+    <string name="notify_call">Call</string>
     <string name="channel_promos">Promos</string>
     <string name="channel_unknown">Unknown senders</string>
     <string name="channel_other">Other</string>

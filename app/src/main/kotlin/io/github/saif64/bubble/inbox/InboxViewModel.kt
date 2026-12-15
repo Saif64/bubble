@@ -3,8 +3,10 @@ package io.github.saif64.bubble.inbox
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.Draft
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.SettingsRepository
@@ -19,10 +21,6 @@ import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.signedTaka
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -31,13 +29,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 private const val TICK_MS = 5_000L
 
@@ -50,6 +54,8 @@ private data class Selection(
     val filterOpen: Boolean = false,
     /** The chat whose menu is open. */
     val menu: Long? = null,
+    /** The chats "Move to …" is choosing a category for. */
+    val moving: Set<Long> = emptySet(),
 )
 
 class InboxViewModel(
@@ -59,6 +65,8 @@ class InboxViewModel(
     private val settings: SettingsRepository,
     private val smart: SmartRepository,
     private val index: SearchIndex,
+    private val blocks: BlockRepository,
+    drafts: Flow<List<Draft>>,
     scheduled: Flow<Int>,
     private val contacts: (String) -> String,
     private val yesterday: String,
@@ -84,7 +92,7 @@ class InboxViewModel(
 
     // Ticks every few seconds, and only while a ticket shows: enough for a bar that drains over five minutes.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val ticket: Flow<Fresh> =
+    private val ticket: StateFlow<Fresh> =
         combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
             Tickets(if (s.smartCodes) list else emptyList(), done, hidden)
         }.transformLatest { t ->
@@ -95,33 +103,42 @@ class InboxViewModel(
                 emit(Fresh(state, count))
                 if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
-        }.flowOn(Dispatchers.Default)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fresh(null, 0))
 
-    private val smartData = combine(categories, scheduled, payments, month, muted, ::SmartData)
+    private val money = combine(payments, month, ::Pair)
+    private val perChat =
+        combine(muted, drafts, ticket.map { it.ticket?.threadId }.distinctUntilChanged()) { m, d, t ->
+            PerChat(m.toSet(), d.associate { it.threadId to it.body }, t)
+        }
+    private val smartData = combine(categories, scheduled, money, perChat) { c, n, (p, m), chats -> SmartData(c, n, p, m, chats) }
 
     private val inbox: Flow<InboxUiState> =
         combine(threads, pinned, settings.settings, selection, smartData) { list, pins, s: AppSettings, sel, data ->
-            // A merged chat (ADR-008) takes the category of its newest thread that has one.
-            val cats = list.mapNotNull { c -> c.threadIds.firstNotNullOfOrNull(data.categories::get)?.let { c.threadId to it } }.toMap()
+            val cats = list.associate { it.threadId to it.category(data.categories) }
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
             val pinnedChats = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct()
             val pinnedIds = pinnedChats.map { it.threadId }
 
-            fun shown(id: Long) = if (sel.filter == Filters.ALL) inAll(id) else (cats[id] ?: SmartCategory.People.name) == sel.filter
+            fun shown(c: Conversation) =
+                when (sel.filter) {
+                    Filters.ALL -> inAll(c.threadId)
+                    Filters.UNREAD -> c.unread && cats[c.threadId] != SmartRepository.BLOCKED
+                    Filters.SERVICES -> cats[c.threadId] in SERVICES
+                    else -> cats[c.threadId] == sel.filter
+                }
             val home = sel.filter == Filters.ALL && !sel.on
-            val mutedIds = data.muted.toSet()
 
-            fun Conversation.item() = toItem(mutedIds)
+            fun Conversation.item() = toItem(data.chats)
             InboxUiState(
-                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data, mutedIds) else null,
+                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data) else null,
                 conversations =
                     if (home) {
                         emptyList()
                     } else {
                         list
-                            .filter { shown(it.threadId) }
+                            .filter(::shown)
                             // Pinned chats lead a filtered or selecting list.
                             .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
                             .map { it.item() }
@@ -137,17 +154,18 @@ class InboxViewModel(
                 swipeRight = s.swipeRight,
                 swipeLeft = s.swipeLeft,
                 deleting = sel.deleting,
+                moving = sel.moving,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
                 filters =
-                    filters(list.map { it.threadId }, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled),
+                    filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled),
             )
         }
 
     val state: StateFlow<InboxUiState> =
         combine(inbox, ticket, pendingDelete.id) { s, fresh, hidden ->
             s.copy(
-                home = s.home?.let { it.copy(digest = it.digest.copy(codes = fresh.count)) },
+                home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
                 undo = hidden != null,
             )
@@ -159,7 +177,6 @@ class InboxViewModel(
         cats: Map<Long, String>,
         s: AppSettings,
         data: SmartData,
-        muted: Set<Long>,
     ): Home {
         val (moneyIn, moneyOut) = data.month
         val today = LocalDate.now()
@@ -168,12 +185,13 @@ class InboxViewModel(
                 list.map { c ->
                     val payment = c.threadIds.firstNotNullOfOrNull(data.payments::get)
                     HomeChat(
-                        item = c.toItem(muted),
-                        category = cats[c.threadId] ?: SmartCategory.People.name,
+                        item = c.toItem(data.chats),
+                        category = cats.getValue(c.threadId),
                         unreadCount = c.unreadCount,
                         pinnedAt = pinnedIds.indexOf(c.threadId).takeIf { it >= 0 },
                         amount = signedTaka(payment?.amountMinor, payment?.direction),
                         incoming = payment?.direction == MoneyDirection.In.name,
+                        onTicket = data.chats.ticket in c.threadIds,
                     )
                 },
             promosOutOfInbox = s.promosOutOfInbox,
@@ -245,7 +263,7 @@ class InboxViewModel(
             }
 
             InboxEvent.Dismiss -> {
-                selection.update { it.copy(deleting = emptySet()) }
+                selection.update { it.copy(deleting = emptySet(), moving = emptySet()) }
             }
 
             InboxEvent.Filter -> {
@@ -289,11 +307,14 @@ class InboxViewModel(
                 viewModelScope.launch { everyThread(event.threadIds).forEach { messages.markRead(it) } }
             }
 
-            InboxEvent.MoveToPeople -> {
-                finish { ids ->
-                    smart.move(ids.mapNotNull(conversations::known).flatMap { it.addresses + it.aliases }, SmartCategory.People)
-                    index.refile(everyThread(ids))
-                }
+            is InboxEvent.AskMove -> {
+                selection.update { it.copy(menu = null, moving = event.threadId?.let(::setOf) ?: it.ids) }
+            }
+
+            is InboxEvent.Move -> {
+                val ids = selection.value.moving
+                selection.update { Selection(filter = it.filter) }
+                viewModelScope.launch(Dispatchers.IO) { move(ids, event.category) }
             }
 
             else -> {
@@ -322,21 +343,40 @@ class InboxViewModel(
         settings.update { it.copy(deletionLog = listOf(logLine(kind, ids.size)) + it.deletionLog) }
     }
 
+    /** Files these senders under [category] from now on, their earlier texts too. A blocked one is unblocked first. */
+    private suspend fun move(
+        ids: Set<Long>,
+        category: SmartCategory,
+    ) {
+        val senders = ids.mapNotNull(conversations::known).flatMap { it.addresses + it.aliases }
+        senders.forEach { blocks.unblockNumber(it) }
+        smart.move(senders, category)
+        index.refile(everyThread(ids))
+    }
+
     /** The filter menu's lines with counts; categories switched off in Settings aren't listed. */
     private fun filters(
-        ids: List<Long>,
+        chats: List<Conversation>,
         cats: Map<Long, String>,
         s: AppSettings,
         inAll: (Long) -> Boolean,
     ): List<FilterEntry> {
-        fun count(key: String) = ids.count { (cats[it] ?: SmartCategory.People.name) == key }
+        val counts = cats.values.groupingBy { it }.eachCount()
+
+        fun count(key: String) = counts[key] ?: 0
+
+        fun MutableList<FilterEntry>.add(category: SmartCategory) = add(FilterEntry(category.name, count(category.name)))
         return buildList {
-            add(FilterEntry(Filters.ALL, ids.count(inAll)))
-            add(FilterEntry(SmartCategory.People.name, count(SmartCategory.People.name)))
-            if (s.smartCodes) add(FilterEntry(SmartCategory.Codes.name, count(SmartCategory.Codes.name)))
-            if (s.smartMoney) add(FilterEntry(SmartCategory.Money.name, count(SmartCategory.Money.name)))
-            if (s.smartPromos) add(FilterEntry(SmartCategory.Promos.name, count(SmartCategory.Promos.name)))
-            if (s.smartUnknown) add(FilterEntry(SmartCategory.Unknown.name, count(SmartCategory.Unknown.name)))
+            add(FilterEntry(Filters.ALL, chats.count { inAll(it.threadId) }))
+            add(FilterEntry(Filters.UNREAD, chats.count { it.unread && cats[it.threadId] != SmartRepository.BLOCKED }))
+            add(SmartCategory.People)
+            if (s.smartCodes) add(SmartCategory.Codes)
+            if (s.smartMoney) add(SmartCategory.Money)
+            add(SmartCategory.Deliveries)
+            add(SmartCategory.Bills)
+            add(SmartCategory.Updates)
+            if (s.smartPromos) add(SmartCategory.Promos)
+            if (s.smartUnknown) add(SmartCategory.Unknown)
             add(FilterEntry(SmartRepository.BLOCKED, count(SmartRepository.BLOCKED)))
         }
     }
@@ -412,7 +452,15 @@ class InboxViewModel(
         val scheduled: Int,
         val payments: Map<Long, ThreadPayment>,
         val month: MoneyTotals,
-        val muted: List<Long>,
+        val chats: PerChat,
+    )
+
+    /** What Bubble itself keeps per Android thread. */
+    private data class PerChat(
+        val muted: Set<Long>,
+        val drafts: Map<Long, String>,
+        /** The thread whose code is on the ticket. */
+        val ticket: Long?,
     )
 
     /** The ticket to show, and how many codes are fresh. */
@@ -440,6 +488,25 @@ class InboxViewModel(
     )
 
     /** A chat is muted when every Android thread behind it is (ADR-008), as the mute action reads it. */
-    private fun Conversation.toItem(muted: Set<Long>) =
-        ConversationItem(threadId, title, snippet, listTime(date, yesterday = yesterday), unread, photoUri, threadIds.all { it in muted })
+    private fun Conversation.toItem(chats: PerChat) =
+        ConversationItem(
+            threadId,
+            title,
+            snippet,
+            listTime(date, yesterday = yesterday),
+            unread,
+            photoUri,
+            muted = threadIds.all { it in chats.muted },
+            draft = chats.drafts[threadId],
+            failed = failed,
+        )
+
+    /**
+     * A merged chat (ADR-008) takes the category of its newest thread that has one; people when nothing filed it.
+     * A number saved as a contact since its last text is a person too: its title is then the contact's name.
+     */
+    private fun Conversation.category(filed: Map<Long, String>): String {
+        val category = threadIds.firstNotNullOfOrNull(filed::get) ?: SmartCategory.People.name
+        return if (category == SmartCategory.Unknown.name && title != addresses.firstOrNull()) SmartCategory.People.name else category
+    }
 }

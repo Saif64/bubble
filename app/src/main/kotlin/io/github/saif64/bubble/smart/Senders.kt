@@ -66,6 +66,11 @@ internal object Senders {
             "paypal",
         )
 
+    private val couriers =
+        setOf("steadfast", "redx", "paperfly", "ecourier", "sundarban", "saparibahan", "pathaocourier", "carrybee", "deliverytiger")
+
+    fun isCourier(sender: String): Boolean = key(sender) in couriers
+
     fun key(sender: String): String = sender.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
 
     fun isMoney(sender: String): Boolean = key(sender).let { it in mfs || it in banks || "bank" in it }

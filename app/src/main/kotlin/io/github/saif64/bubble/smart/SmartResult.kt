@@ -1,7 +1,7 @@
 package io.github.saif64.bubble.smart
 
 /** Smart inbox categories the classifier assigns. Overrides and block rules are applied by the caller first (spec §10). */
-enum class SmartCategory { Codes, Money, Promos, Unknown, People }
+enum class SmartCategory { People, Codes, Money, Deliveries, Bills, Updates, Promos, Unknown }
 
 /** Whether a money SMS says money came in or went out. */
 enum class MoneyDirection { In, Out }

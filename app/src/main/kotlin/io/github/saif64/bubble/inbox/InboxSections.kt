@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +61,8 @@ import io.github.saif64.bubble.design.pressSquash
 import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
+import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smart.mobileIn
 
 /** Tap opens the chat; a long press picks it (select mode). The card squashes under the finger. */
 @Composable
@@ -90,6 +94,7 @@ internal fun Heading(
         buildList {
             if (digest.codes > 0) add(pluralStringResource(R.plurals.digest_codes, digest.codes, digest.codes))
             if (digest.payments > 0) add(pluralStringResource(R.plurals.digest_payments, digest.payments, digest.payments))
+            if (digest.updates > 0) add(pluralStringResource(R.plurals.digest_updates, digest.updates, digest.updates))
             if (digest.texts > 0) {
                 add(
                     if (digest.name != null) {
@@ -105,7 +110,8 @@ internal fun Heading(
             0 -> stringResource(R.string.digest_nothing)
             1 -> stringResource(R.string.digest_one, parts[0])
             2 -> stringResource(R.string.digest_two, parts[0], parts[1])
-            else -> stringResource(R.string.digest_three, parts[0], parts[1], parts[2])
+            3 -> stringResource(R.string.digest_three, parts[0], parts[1], parts[2])
+            else -> stringResource(R.string.digest_four, parts[0], parts[1], parts[2], parts[3])
         }
     val accent = BubbleColors.Accent
     val styled =
@@ -179,14 +185,16 @@ internal fun SectionTitle(
     }
 }
 
-/** The newest unread person: the big accent card with the text itself. */
+/** The newest unread chat: the big accent card with the text itself, and a call button for a rider's number. */
 @Composable
 internal fun FeaturedCard(
     item: ConversationItem,
     count: Int,
+    category: String,
     onEvent: (InboxEvent) -> Unit,
 ) {
     val ink = BubbleColors.OnAccent
+    val label = if (category == SmartCategory.People.name) null else stringResource(Filters.label(category))
     Column(
         Modifier
             .padding(horizontal = 16.pt, vertical = 5.pt)
@@ -211,7 +219,13 @@ internal fun FeaturedCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.heroText(nameHeroKey(item.threadId)),
                 )
-                Text(item.time, style = BubbleType.Default.copy(fontSize = 12.ptSp), color = ink.copy(alpha = 0.85f))
+                Text(
+                    listOfNotNull(label, item.time).joinToString(" · "),
+                    style = BubbleType.Default.copy(fontSize = 12.ptSp),
+                    color = ink.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 stringResource(R.string.inbox_new_count, count),
@@ -231,7 +245,37 @@ internal fun FeaturedCard(
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
+        val number = remember(item.snippet, category) { if (category == SmartCategory.Deliveries.name) mobileIn(item.snippet) else null }
+        if (number != null) {
+            Text(
+                stringResource(R.string.inbox_call, number),
+                style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.Bold),
+                color = BubbleColors.Accent,
+                modifier =
+                    Modifier
+                        .squashClickable(Modifier.clip(CircleShape).background(ink)) { onEvent(InboxEvent.Call(number)) }
+                        .padding(horizontal = 16.pt, vertical = 10.pt),
+            )
+        }
     }
+}
+
+/** A row's second line: the newest text, unless a draft waits or the newest text didn't go out. */
+@Composable
+internal fun preview(item: ConversationItem): AnnotatedString =
+    when {
+        item.draft != null -> marked(stringResource(R.string.inbox_draft, item.draft.replace('\n', ' ')), BubbleColors.Accent)
+        item.failed -> marked(stringResource(R.string.inbox_not_sent, item.snippet), BubbleColors.Destructive)
+        else -> AnnotatedString(item.snippet)
+    }
+
+/** Colours the line's first word or two, up to the colon. */
+private fun marked(
+    line: String,
+    color: Color,
+) = buildAnnotatedString {
+    append(line)
+    addStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold), 0, line.indexOf(':') + 1)
 }
 
 /** Up to two pinned cards side by side, as tall as the taller one. */
@@ -285,7 +329,7 @@ private fun PinCard(
         }
         if (row.amount.isNotEmpty()) Amount(row, 15)
         Text(
-            item.snippet,
+            preview(item),
             style = BubbleType.Default.copy(fontSize = 13.ptSp, lineHeight = 18.ptSp),
             color = BubbleColors.TextSecondary,
             maxLines = if (row.amount.isEmpty()) 2 else 1,
@@ -382,7 +426,7 @@ internal fun HomeRowView(
                         if (item.unread) UnreadDot()
                     }
                     Text(
-                        item.snippet,
+                        preview(item),
                         style = BubbleType.Default.copy(fontSize = 13.ptSp),
                         color = BubbleColors.TextSecondary,
                         maxLines = 1,

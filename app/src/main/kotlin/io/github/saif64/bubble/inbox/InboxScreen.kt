@@ -107,6 +107,10 @@ data class ConversationItem(
     val unread: Boolean,
     val photoUri: String? = null,
     val muted: Boolean = false,
+    /** Typed here and not sent yet. */
+    val draft: String? = null,
+    /** The newest text didn't go out. */
+    val failed: Boolean = false,
 )
 
 data class InboxUiState(
@@ -122,6 +126,8 @@ data class InboxUiState(
     val swipeLeft: SwipeAction = SwipeAction.Delete,
     /** Chats waiting for the delete confirmation (screen 27). */
     val deleting: Set<Long> = emptySet(),
+    /** Chats waiting for a category from the "Move to …" sheet. */
+    val moving: Set<Long> = emptySet(),
     /** The smart inbox filter (screen 6): [Filters.ALL] or a category. */
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
@@ -197,6 +203,20 @@ sealed interface InboxEvent {
 
     data object UndoDelete : InboxEvent
 
+    /** "Call" on a delivery's big card. */
+    data class Call(
+        val number: String,
+    ) : InboxEvent
+
+    /** Opens "Move to …" for one chat, or for the selected ones. */
+    data class AskMove(
+        val threadId: Long? = null,
+    ) : InboxEvent
+
+    data class Move(
+        val category: SmartCategory,
+    ) : InboxEvent
+
     /** A long press on the home screen: the chat's menu, instead of select mode. */
     data class Menu(
         val threadId: Long,
@@ -214,9 +234,6 @@ sealed interface InboxEvent {
     data class MarkRead(
         val threadIds: List<Long>,
     ) : InboxEvent
-
-    /** "Move to People" for the chosen chats (in select mode while filtered). */
-    data object MoveToPeople : InboxEvent
 }
 
 /** The approved "Inbox" screen in `design/screens.html`. */
@@ -265,9 +282,7 @@ fun InboxScreen(
             }
         }
         if (state.selecting) {
-            // Filtered to a smart category, a wrongly filed chat can be moved to People (the owner's choice).
-            val canMove = state.filter != Filters.ALL && state.filter != SmartCategory.People.name
-            SelectActions(canMove, onEvent, Modifier.align(Alignment.BottomCenter))
+            SelectActions(onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
             BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
         }
@@ -282,6 +297,7 @@ fun InboxScreen(
                     .padding(bottom = 18.dp + 68.pt),
         )
         state.menu?.let { ChatMenuSheet(it, onEvent) }
+        if (state.moving.isNotEmpty()) MoveSheet(onEvent)
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,
@@ -310,7 +326,7 @@ private fun LazyListScope.homeItems(
 ) {
     home.featured?.let { featured ->
         item(key = featured.threadId) {
-            Box(Modifier.animateItem(placementSpec = placement)) { FeaturedCard(featured, home.featuredNew, onEvent) }
+            Box(Modifier.animateItem(placementSpec = placement)) { FeaturedCard(featured, home.featuredNew, home.featuredCategory, onEvent) }
         }
     }
     if (home.pinned.isNotEmpty()) {
@@ -339,7 +355,8 @@ private fun LazyListScope.homeItems(
             }
         }
     }
-    val folded = listOfNotNull(home.promos.takeIf { it > 0 }, home.unknown.takeIf { it > 0 }, home.month).size
+    val moreServices = home.servicesCount > home.services.size
+    val folded = listOfNotNull(home.servicesCount.takeIf { moreServices }, home.promos.takeIf { it > 0 }, home.unknown.takeIf { it > 0 }, home.month).size
     val rows = home.services.size + folded
     if (rows == 0) return
     item(key = "services-title") { SectionTitle(stringResource(R.string.inbox_services), home.servicesUnread, onEvent) }
@@ -349,6 +366,17 @@ private fun LazyListScope.homeItems(
         }
     }
     var index = home.services.size
+    if (moreServices) {
+        val i = index++
+        item(key = "services-all") {
+            FoldedRow(
+                BubbleIcons.Updates,
+                pluralStringResource(R.plurals.inbox_see_all_services, home.servicesCount, home.servicesCount),
+                cardShape(false, i == rows - 1, 24.pt),
+                true,
+            ) { onEvent(InboxEvent.PickFilter(Filters.SERVICES)) }
+        }
+    }
     if (home.promos > 0) {
         val i = index++
         item(key = "promos") {
@@ -475,7 +503,6 @@ private fun SelectBar(
 /** Screen 9's floating bar: Read, Pin, Mute, Delete. */
 @Composable
 private fun SelectActions(
-    canMove: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier,
 ) {
@@ -492,7 +519,7 @@ private fun SelectActions(
         BarAction(BubbleIcons.Delivered, R.string.select_read, BubbleColors.Accent) { onEvent(InboxEvent.Read) }
         BarAction(BubbleIcons.Pin, R.string.select_pin, BubbleColors.Accent) { onEvent(InboxEvent.Pin) }
         BarAction(BubbleIcons.Mute, R.string.select_mute, BubbleColors.Accent) { onEvent(InboxEvent.Mute) }
-        if (canMove) BarAction(BubbleIcons.Users, R.string.filter_people, BubbleColors.Accent) { onEvent(InboxEvent.MoveToPeople) }
+        BarAction(BubbleIcons.Move, R.string.move_short, BubbleColors.Accent) { onEvent(InboxEvent.AskMove()) }
         BarAction(BubbleIcons.Trash, R.string.select_delete, BubbleColors.Destructive) { onEvent(InboxEvent.Delete) }
     }
 }
@@ -598,7 +625,7 @@ private fun ConversationRow(
                 }
                 // One line, as the approved mockup (`white-space: nowrap`).
                 Text(
-                    item.snippet,
+                    preview(item),
                     style = BubbleType.Preview,
                     color = BubbleColors.TextSecondary,
                     maxLines = 1,

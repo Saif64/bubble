@@ -19,6 +19,7 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.Group
 import io.github.saif64.bubble.design.GroupRow
+import io.github.saif64.bubble.smart.SmartCategory
 
 /** The chat a long press on the home screen opened its menu for. */
 data class ChatMenu(
@@ -51,9 +52,34 @@ internal fun BoxScope.ChatMenuSheet(
                 stringResource(if (item.muted) R.string.profile_unmute else R.string.profile_mute),
                 if (item.muted) BubbleIcons.Bell else BubbleIcons.Mute,
             ) { onEvent(InboxEvent.Act(id, SwipeAction.Mute)) }
+            Row(stringResource(R.string.move_to), BubbleIcons.Move) { onEvent(InboxEvent.AskMove(id)) }
             Row(stringResource(R.string.select_title), BubbleIcons.Check) { onEvent(InboxEvent.LongPress(id)) }
             Row(stringResource(R.string.select_delete), BubbleIcons.Trash, BubbleColors.Destructive, last = true) {
                 onEvent(InboxEvent.Act(id, SwipeAction.Delete))
+            }
+        }
+    }
+}
+
+/** The categories a sender can be moved to. Codes are found text by text, and unknown isn't a choice. */
+private val MOVES =
+    listOf(
+        SmartCategory.People,
+        SmartCategory.Money,
+        SmartCategory.Deliveries,
+        SmartCategory.Bills,
+        SmartCategory.Updates,
+        SmartCategory.Promos,
+    )
+
+@Composable
+internal fun BoxScope.MoveSheet(onEvent: (InboxEvent) -> Unit) {
+    BottomSheet(onDismiss = { onEvent(InboxEvent.Dismiss) }, title = stringResource(R.string.move_to)) {
+        Group(Modifier.padding(horizontal = 12.dp)) {
+            MOVES.forEach { category ->
+                Row(stringResource(Filters.label(category.name)), Filters.icon(category.name), last = category == MOVES.last()) {
+                    onEvent(InboxEvent.Move(category))
+                }
             }
         }
     }

@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.RingtoneManager
+import android.net.Uri
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -45,6 +46,7 @@ import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.smart.mobileIn
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.mms.MmsService
 
@@ -68,6 +70,8 @@ class Notifier(
                 channel(MESSAGES, R.string.channel_messages, NotificationManagerCompat.IMPORTANCE_HIGH),
                 channel(CODES, R.string.channel_codes, NotificationManagerCompat.IMPORTANCE_HIGH),
                 channel(MONEY, R.string.channel_money, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(DELIVERIES, R.string.channel_deliveries, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(UPDATES, R.string.channel_updates, NotificationManagerCompat.IMPORTANCE_DEFAULT),
                 channel(PROMOS, R.string.channel_promos, NotificationManagerCompat.IMPORTANCE_LOW),
                 channel(UNKNOWN, R.string.channel_unknown, NotificationManagerCompat.IMPORTANCE_DEFAULT),
                 channel(OTHER, R.string.channel_other, NotificationManagerCompat.IMPORTANCE_DEFAULT),
@@ -127,6 +131,12 @@ class Notifier(
         when (smart.category) {
             SmartCategory.Codes -> {
                 code?.let { builder.addAction(copyAction(threadId, it)) }
+            }
+
+            SmartCategory.Deliveries -> {
+                mobileIn(sms.body)?.let { builder.addAction(callAction(threadId, it)) }
+                // A rider texting from their own number can be answered; "REDX" can't.
+                if (sms.address.none(Char::isLetter)) builder.addAction(replyAction(threadId, sms.address, name, options.quickReplies))
             }
 
             SmartCategory.People, SmartCategory.Unknown -> {
@@ -270,6 +280,23 @@ class Notifier(
             },
         ).build()
 
+    /** Opens the dialer with the number filled in, so Bubble needs no call permission. */
+    private fun callAction(
+        threadId: Long,
+        number: String,
+    ) = NotificationCompat.Action
+        .Builder(
+            IconCompat.createWithResource(context, BubbleIcons.Call),
+            context.getString(R.string.notify_call),
+            PendingIntent.getActivity(
+                context,
+                (threadId * 4 + 3).toInt(),
+                Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_CALL)
+        .build()
+
     private fun markReadAction(threadId: Long) =
         NotificationCompat.Action
             .Builder(
@@ -388,6 +415,8 @@ class Notifier(
         const val MESSAGES = "messages"
         const val CODES = "codes"
         const val MONEY = "money"
+        const val DELIVERIES = "deliveries"
+        const val UPDATES = "updates"
         const val PROMOS = "promos"
         const val UNKNOWN = "unknown"
         const val OTHER = "other"
@@ -401,6 +430,8 @@ class Notifier(
             when (category) {
                 SmartCategory.Codes -> CODES
                 SmartCategory.Money -> MONEY
+                SmartCategory.Deliveries -> DELIVERIES
+                SmartCategory.Bills, SmartCategory.Updates -> UPDATES
                 SmartCategory.Promos -> PROMOS
                 SmartCategory.Unknown -> UNKNOWN
                 SmartCategory.People -> MESSAGES

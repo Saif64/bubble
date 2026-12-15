@@ -181,6 +181,51 @@ interface ScheduledDao {
     suspend fun delete(message: ScheduledMessage)
 }
 
+/** What was typed in a chat and not sent. */
+@Entity(tableName = "draft")
+data class Draft(
+    @PrimaryKey @ColumnInfo(name = "thread_id") val threadId: Long,
+    val body: String,
+)
+
+@Dao
+interface DraftDao {
+    @Query("SELECT * FROM draft")
+    fun all(): Flow<List<Draft>>
+
+    @Query("SELECT body FROM draft WHERE thread_id = :threadId")
+    suspend fun get(threadId: Long): String?
+
+    @Upsert
+    suspend fun upsert(draft: Draft)
+
+    @Query("DELETE FROM draft WHERE thread_id = :threadId")
+    suspend fun delete(threadId: Long)
+}
+
+/** "Remind me" on a message: only its id, never its text (ADR-002). */
+@Entity(tableName = "reminder")
+data class Reminder(
+    @PrimaryKey @ColumnInfo(name = "message_id") val messageId: Long,
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+    val at: Long,
+)
+
+@Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminder")
+    fun observe(): Flow<List<Reminder>>
+
+    @Query("SELECT * FROM reminder ORDER BY at")
+    suspend fun all(): List<Reminder>
+
+    @Upsert
+    suspend fun upsert(reminder: Reminder)
+
+    @Query("DELETE FROM reminder WHERE message_id = :messageId")
+    suspend fun delete(messageId: Long)
+}
+
 /** "Move to …" (spec §10): the user's own category for a sender, which wins over the classifier. */
 @Entity(tableName = "category_override")
 data class CategoryOverride(
@@ -298,6 +343,8 @@ interface BlockRuleDao {
         CategoryOverride::class,
         ScheduledMessage::class,
         IndexState::class,
+        Draft::class,
+        Reminder::class,
     ],
     version = 6,
     autoMigrations = [
@@ -322,6 +369,10 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun scheduled(): ScheduledDao
 
     abstract fun indexState(): IndexStateDao
+
+    abstract fun drafts(): DraftDao
+
+    abstract fun reminders(): ReminderDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

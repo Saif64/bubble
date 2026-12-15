@@ -51,6 +51,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
+import io.github.saif64.bubble.chat.dial
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleTheme
@@ -266,6 +267,10 @@ private fun AppScreens(
                                         inbox.onEvent(event)
                                     }
 
+                                    is InboxEvent.Call -> {
+                                        dial(context, event.number)
+                                    }
+
                                     is InboxEvent.Open -> {
                                         stack.push(Route.Chat(event.threadId))
                                     }
@@ -454,6 +459,8 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.settings,
             graph.smart,
             graph.search,
+            graph.blocks,
+            graph.drafts.all(),
             graph.scheduler.waiting().map { it.size },
             { graph.contacts.find(it).name ?: it },
             yesterday,
