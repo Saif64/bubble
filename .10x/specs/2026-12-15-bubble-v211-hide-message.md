@@ -29,11 +29,6 @@
 3. What happens on a phone with no fingerprint or PIN set?
 4. Version: the owner named this 2.1.1 (`versionCode` 20101). `RELEASING.md` follows SemVer, where a new feature would be 2.2.0. Keep 2.1.1?
 
-## Possible later: sync with a Bubble dialer and bubbleMail
+## bubblePhone and bubbleMail
 
-An idea, not part of v2.1.1. What would sync is undecided: hidden contacts, blocked numbers, names and colours, or something else. There is no dialer project yet; bubbleMail has its own repo.
-
-- Bubble has no internet permission (ADR-003), so this can only be sharing between apps on the same phone.
-- Only the owner's apps may read it. Android can limit that to apps signed with the same key, or with listed certificates; check the docs when designing it.
-- bubbleMail goes online. Text content passed to it would break "Messages never leave this phone", so share settings such as blocked senders, never messages.
-- It needs its own spec and ADR.
+The apps don't sync (owner, 2026-12-15; [details](2026-12-15-bubble-with-bubblephone.md)). bubblePhone reads texts itself to explain a stranger's call and can't know what is hidden here, so a hidden delivery text can still appear as a clue. Add that to the limits shown in the app.
