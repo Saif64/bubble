@@ -19,9 +19,12 @@ class WelcomeScreenScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun capture(fontScale: Float = 1f) {
+    private fun capture(
+        fontScale: Float = 1f,
+        blocked: Boolean = false,
+    ) {
         RuntimeEnvironment.setFontScale(fontScale)
-        compose.setContent { BubbleTheme { WelcomeScreen(onSetDefault = {}) } }
+        compose.setContent { BubbleTheme { WelcomeScreen(onSetDefault = {}, blocked = blocked) } }
         compose.onRoot().captureRoboImage()
     }
 
@@ -45,4 +48,12 @@ class WelcomeScreenScreenshotTest {
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-xxhdpi")
     fun welcome_412x915_lightSystem() = capture()
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-night-xxhdpi")
+    fun welcome_412x915_blocked() = capture(blocked = true)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-night-xxhdpi")
+    fun welcome_360x800_font130_blocked() = capture(fontScale = 1.3f, blocked = true)
 }

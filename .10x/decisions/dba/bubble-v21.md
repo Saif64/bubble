@@ -1,0 +1,2 @@
+# Bubble v2.1 · Data (2026-12-15)
+`bubble.db` v6 by auto-migration: `message_meta` gains `thread_id` and `date` with indices on (`thread_id`, `date`, `category`) and (`category`, `date`); new tables `index_state`, `draft` (one unsent text per chat) and `reminder` (ids and a time, no text). The first open after the update files every text again and fills the new columns. No way back to v5: an older APK can't open it.

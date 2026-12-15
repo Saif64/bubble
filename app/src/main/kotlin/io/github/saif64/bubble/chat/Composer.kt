@@ -5,14 +5,23 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +30,20 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -54,6 +67,10 @@ import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.design.pressSquash
+import io.github.saif64.bubble.design.pt
+import io.github.saif64.bubble.design.ptSp
+import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 
@@ -88,8 +105,9 @@ fun rememberVoiceInput(draft: TextFieldState): () -> Unit {
 }
 
 /**
- * The floating composer from the mockups: + button and text field, with the SIM pill and part counter above it
- * when they apply. Shared by a chat and the New message sheet. [fade] is the colour the content fades into.
+ * The floating composer (v2): quick replies, then one solid pill holding +, the field, the part counter and
+ * send, with the SIM pill and attachment above it when they apply. Shared by a chat and the New message sheet.
+ * [fade] is the colour the content fades into.
  */
 @Composable
 fun Composer(
@@ -108,34 +126,27 @@ fun Composer(
     onSendLater: () -> Unit = {},
     attachment: Attachment? = null,
     onRemoveAttachment: () -> Unit = {},
+    quickReplies: List<String> = emptyList(),
 ) {
     Column(
         modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to fade))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            // 18dp from the bottom to the field, as in the mockup, less the + button's 5dp touch-target margin.
-            .padding(top = 16.dp, bottom = 13.dp),
+            .padding(top = 12.dp, bottom = 14.dp),
     ) {
-        if (sim != null || parts != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (sim != null) {
-                    SmallPill(stringResource(R.string.chat_from_sim, sim.label), icon = BubbleIcons.Sim, onClick = onSwitchSim)
-                } else {
-                    Spacer(Modifier)
-                }
-                parts?.let { SmallPill(stringResource(R.string.chat_parts, it.used, it.capacity, it.parts)) }
+        // Only for an empty field, so a tap can never replace what was typed.
+        if (quickReplies.isNotEmpty() && draft.text.isEmpty() && attachment == null) QuickReplies(draft, quickReplies)
+        if (sim != null) {
+            Box(Modifier.padding(start = 16.pt, bottom = 7.pt)) {
+                SmallPill(stringResource(R.string.chat_from_sim, sim.label), icon = BubbleIcons.Sim, onClick = onSwitchSim)
             }
         }
         if (attachment != null) {
             Row(
-                Modifier.padding(start = 58.dp, bottom = 7.dp),
+                Modifier.padding(start = 16.pt, bottom = 7.pt),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.pt),
             ) {
                 if (attachment.isImage) {
                     UriImage(attachment.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
@@ -151,15 +162,63 @@ fun Composer(
                 )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 7.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FloatingCircleButton(
-                BubbleIcons.Plus,
-                stringResource(R.string.chat_attach),
-                onAttach,
-                tint = BubbleColors.IconSoft,
+        Row(
+            Modifier
+                .padding(horizontal = 12.pt)
+                .fillMaxWidth()
+                .floatingSurface(RoundedCornerShape(28.pt))
+                .padding(6.pt),
+            // A long draft grows the pill upwards; the buttons stay on its last line.
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.pt),
+        ) {
+            Box(
+                Modifier
+                    .squashClickable(
+                        Modifier.size(44.pt).clip(CircleShape).background(BubbleColors.Background),
+                        onClickLabel = stringResource(R.string.chat_attach),
+                        onClick = onAttach,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(BubbleIcons.Plus),
+                    stringResource(R.string.chat_attach),
+                    tint = BubbleColors.TextPrimary,
+                    modifier = Modifier.size(20.pt),
+                )
+            }
+            Field(draft, placeholder, parts, Modifier.weight(1f), focus)
+            SendOrMic(draft, canSend, attachment != null, onVoice, onSend, onSendLater)
+        }
+    }
+}
+
+@Composable
+private fun QuickReplies(
+    draft: TextFieldState,
+    replies: List<String>,
+) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.pt, vertical = 4.pt),
+        horizontalArrangement = Arrangement.spacedBy(8.pt),
+    ) {
+        replies.forEach { reply ->
+            Text(
+                reply,
+                style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.SemiBold),
+                color = BubbleColors.TextPrimary,
+                maxLines = 1,
+                modifier =
+                    Modifier
+                        .squashClickable(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(BubbleColors.Surface)
+                                .border(1.pt, BubbleColors.Border, CircleShape),
+                        ) { draft.setTextAndPlaceCursorAtEnd(reply) }
+                        .padding(horizontal = 14.pt, vertical = 9.pt),
             )
-            Spacer(Modifier.width(3.dp))
-            Field(draft, placeholder, canSend, attachment != null, onVoice, onSend, onSendLater, Modifier.weight(1f), focus)
         }
     }
 }
@@ -168,57 +227,76 @@ fun Composer(
 private fun Field(
     draft: TextFieldState,
     placeholder: String,
-    canSend: Boolean,
-    attached: Boolean,
-    onVoice: () -> Unit,
-    onSend: () -> Unit,
-    onSendLater: () -> Unit,
+    parts: SmsParts?,
     modifier: Modifier,
     focus: FocusRequester?,
 ) {
-    // A photo on its own can be sent too.
-    val typing = draft.text.isNotEmpty() || attached
-    Row(
-        modifier
-            .heightIn(min = 38.dp)
-            .floatingSurface(RoundedCornerShape(19.dp))
-            .padding(start = 14.dp, end = if (typing) 4.dp else 12.dp),
-        // A long draft grows the field upwards; send and mic stay on its last line.
-        verticalAlignment = Alignment.Bottom,
-    ) {
+    // The counter sits under the text, so the field keeps the pill's full width.
+    Column(modifier.heightIn(min = 44.pt), verticalArrangement = Arrangement.Center) {
         BasicTextField(
             state = draft,
             modifier =
                 Modifier
-                    .weight(1f)
-                    .align(Alignment.CenterVertically)
+                    .fillMaxWidth()
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
-                    .padding(vertical = 9.dp),
+                    .padding(horizontal = 4.pt, vertical = 8.pt),
             textStyle = FieldText.copy(color = BubbleColors.TextPrimary),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             cursorBrush = SolidColor(BubbleColors.Accent),
             decorator = { field ->
                 Box {
                     if (draft.text.isEmpty()) {
-                        Text(
-                            placeholder,
-                            style = FieldText,
-                            color = BubbleColors.TextTertiary,
-                            maxLines = 1,
-                        )
+                        Text(placeholder, style = FieldText, color = BubbleColors.TextTertiary, maxLines = 1)
                     }
                     field()
                 }
             },
         )
-        if (typing) {
+        parts?.let {
+            Text(
+                stringResource(R.string.chat_parts, it.used, it.capacity, it.parts),
+                style = BubbleType.Default.copy(fontSize = 12.ptSp, fontFeatureSettings = "tnum"),
+                color = BubbleColors.TextTertiary,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.End).padding(end = 4.pt, bottom = 4.pt),
+            )
+        }
+    }
+}
+
+/** The mic while the field is empty; Send, popping in, once there is something to send. */
+@Composable
+private fun SendOrMic(
+    draft: TextFieldState,
+    canSend: Boolean,
+    attached: Boolean,
+    onVoice: () -> Unit,
+    onSend: () -> Unit,
+    onSendLater: () -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    // A photo on its own can be sent too.
+    val typing = draft.text.isNotEmpty() || attached
+    AnimatedContent(
+        targetState = typing,
+        transitionSpec = {
+            (scaleIn(motion.fastSpatialSpec(), initialScale = 0.4f) + fadeIn(motion.fastEffectsSpec())) togetherWith
+                (scaleOut(motion.fastSpatialSpec(), targetScale = 0.4f) + fadeOut(motion.fastEffectsSpec()))
+        },
+        label = "send-mic",
+    ) { send ->
+        val source = remember { MutableInteractionSource() }
+        if (send) {
             Box(
                 Modifier
-                    .padding(bottom = 5.dp)
-                    .size(28.dp)
-                    .background(BubbleColors.Accent, CircleShape)
+                    .pressSquash(source)
+                    .size(44.pt)
+                    .clip(CircleShape)
+                    .background(BubbleColors.Accent)
                     // A long press schedules instead (spec §7).
                     .combinedClickable(
+                        interactionSource = source,
+                        indication = LocalIndication.current,
                         enabled = canSend,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.chat_send),
@@ -230,17 +308,22 @@ private fun Field(
                 Icon(
                     painterResource(BubbleIcons.Send),
                     stringResource(R.string.chat_send),
-                    tint = BubbleColors.TextPrimary,
-                    modifier = Modifier.size(16.dp),
+                    tint = BubbleColors.OnAccent,
+                    modifier = Modifier.size(20.pt),
                 )
             }
         } else {
-            Icon(
-                painterResource(BubbleIcons.Mic),
-                stringResource(R.string.chat_voice),
-                tint = BubbleColors.TextSecondary,
-                modifier = Modifier.padding(bottom = 11.dp).size(16.dp).clickable(role = Role.Button) { onVoice() },
-            )
+            Box(
+                Modifier.squashClickable(Modifier.size(44.pt).clip(CircleShape), onClick = onVoice),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(BubbleIcons.Mic),
+                    stringResource(R.string.chat_voice),
+                    tint = BubbleColors.TextSecondary,
+                    modifier = Modifier.size(19.pt),
+                )
+            }
         }
     }
 }

@@ -1,12 +1,12 @@
 package io.github.saif64.bubble.inbox
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -31,22 +32,33 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,12 +66,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -72,13 +87,16 @@ import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
+import io.github.saif64.bubble.design.UndoBar
 import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
-import io.github.saif64.bubble.design.screenMotion
+import io.github.saif64.bubble.design.pt
+import io.github.saif64.bubble.design.ptSp
+import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One inbox row, already formatted for display (keeps the screen stateless and screenshot-stable). */
@@ -89,11 +107,18 @@ data class ConversationItem(
     val time: String,
     val unread: Boolean,
     val photoUri: String? = null,
+    val muted: Boolean = false,
+    /** Typed here and not sent yet. */
+    val draft: String? = null,
+    /** The newest text didn't go out. */
+    val failed: Boolean = false,
 )
 
 data class InboxUiState(
-    val pinned: List<ConversationItem> = emptyList(),
+    /** v2's sorted home; null while filtered or selecting, when [conversations] lists chats instead. */
+    val home: Home? = null,
     val conversations: List<ConversationItem> = emptyList(),
+    val pinnedIds: Set<Long> = emptySet(),
     val loading: Boolean = true,
     /** Select mode (screen 9): opened from Edit or by long-pressing a chat. */
     val selecting: Boolean = false,
@@ -102,10 +127,18 @@ data class InboxUiState(
     val swipeLeft: SwipeAction = SwipeAction.Delete,
     /** Chats waiting for the delete confirmation (screen 27). */
     val deleting: Set<Long> = emptySet(),
+    /** Chats waiting for a category from the "Move to …" sheet. */
+    val moving: Set<Long> = emptySet(),
     /** The smart inbox filter (screen 6): [Filters.ALL] or a category. */
     val filter: String = Filters.ALL,
     val filterOpen: Boolean = false,
     val filters: List<FilterEntry> = emptyList(),
+    /** The newest code under five minutes old (v2). */
+    val ticket: CodeTicketState? = null,
+    /** A deleted code can still be brought back. */
+    val undo: Boolean = false,
+    /** The menu a long press on a home card or row opens. */
+    val menu: ChatMenu? = null,
 )
 
 sealed interface InboxEvent {
@@ -159,8 +192,49 @@ sealed interface InboxEvent {
 
     data object CloseFilter : InboxEvent
 
-    /** "Move to People" for the chosen chats (in select mode while filtered). */
-    data object MoveToPeople : InboxEvent
+    /** The ticket's Copy: the host puts the code on the clipboard, the ticket then offers Delete. */
+    data class CopyCode(
+        val id: Long,
+        val code: String,
+    ) : InboxEvent
+
+    data class DeleteCode(
+        val id: Long,
+    ) : InboxEvent
+
+    data object UndoDelete : InboxEvent
+
+    /** "Call" on a delivery's big card. */
+    data class Call(
+        val number: String,
+    ) : InboxEvent
+
+    /** Opens "Move to …" for one chat, or for the selected ones. */
+    data class AskMove(
+        val threadId: Long? = null,
+    ) : InboxEvent
+
+    data class Move(
+        val category: SmartCategory,
+    ) : InboxEvent
+
+    /** A long press on the home screen: the chat's menu, instead of select mode. */
+    data class Menu(
+        val threadId: Long,
+    ) : InboxEvent
+
+    data object CloseMenu : InboxEvent
+
+    /** A menu choice; the same actions a swipe can run. */
+    data class Act(
+        val threadId: Long,
+        val action: SwipeAction,
+    ) : InboxEvent
+
+    /** A section's "Mark read". */
+    data class MarkRead(
+        val threadIds: List<Long>,
+    ) : InboxEvent
 }
 
 /** The approved "Inbox" screen in `design/screens.html`. */
@@ -171,8 +245,16 @@ fun InboxScreen(
     modifier: Modifier = Modifier,
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val list = rememberLazyListState()
+    val folded = rememberScrollingDown(list)
+    // "All 6" and the folded rows open a filtered list; back returns to the sorted home.
+    BackHandler(enabled = state.filter != Filters.ALL && !state.filterOpen && !state.selecting) {
+        onEvent(InboxEvent.PickFilter(Filters.ALL))
+    }
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
+        val placement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(
@@ -181,23 +263,42 @@ fun InboxScreen(
                 ),
         ) {
             item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
-            item(key = "title") { Title(state.selecting, state.filter, onEvent) }
-            if (state.pinned.isNotEmpty() && !state.selecting) item(key = "pinned") { PinnedGrid(state.pinned, onEvent) }
-            items(state.conversations, key = { it.threadId }) {
-                // Rows slide to their new place when a message reorders the list.
-                Box(Modifier.animateItem()) { ConversationRow(it, state, onEvent) }
+            val home = state.home.takeIf { !state.selecting && state.filter == Filters.ALL }
+            item(key = "title") {
+                if (home != null) Heading(home, onEvent) else Title(state.selecting, state.filter, onEvent)
             }
-            if (!state.loading && state.conversations.isEmpty() && state.pinned.isEmpty()) {
+            item(key = "ticket") { CodeTicketSlot(state.ticket.takeIf { home != null }, onEvent) }
+            if (home != null) {
+                homeItems(home, state, onEvent, placement)
+            } else {
+                items(state.conversations, key = { it.threadId }) {
+                    // Rows slide to their new place when a message reorders the list.
+                    Box(Modifier.animateItem(placementSpec = placement)) { ConversationRow(it, state, onEvent) }
+                }
+            }
+            val homeHasRows =
+                home != null && (home.sections.isNotEmpty() || home.pinned.isNotEmpty() || home.stack.isNotEmpty() || home.unknown > 0)
+            if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }
         }
         if (state.selecting) {
-            // Filtered to a smart category, a wrongly filed chat can be moved to People (the owner's choice).
-            val canMove = state.filter != Filters.ALL && state.filter != SmartCategory.People.name
-            SelectActions(canMove, onEvent, Modifier.align(Alignment.BottomCenter))
+            SelectActions(onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
-            BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
+            BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
         }
+        UndoBar(
+            visible = state.undo,
+            message = stringResource(R.string.code_deleted),
+            onUndo = { onEvent(InboxEvent.UndoDelete) },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .padding(bottom = 18.dp + 68.pt),
+        )
+        state.menu?.let { ChatMenuSheet(it, onEvent) }
+        if (state.moving.isNotEmpty()) MoveSheet(onEvent)
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,
@@ -215,6 +316,108 @@ fun InboxScreen(
             )
         }
     }
+}
+
+/** The big cards, the pinned grid, then a card of rows per section. */
+private fun LazyListScope.homeItems(
+    home: Home,
+    state: InboxUiState,
+    onEvent: (InboxEvent) -> Unit,
+    placement: FiniteAnimationSpec<IntOffset>,
+) {
+    if (home.stack.isNotEmpty()) {
+        item(key = "stack") { Box(Modifier.animateItem(placementSpec = placement)) { UnreadStack(home.stack, onEvent) } }
+    }
+    if (home.pinned.isNotEmpty()) {
+        item(key = "pinned-title") { SectionTitle(stringResource(R.string.inbox_pinned)) }
+        items(home.pinned.chunked(2), key = { pair -> "pair-" + pair.joinToString { it.item.threadId.toString() } }) { pair ->
+            Box(Modifier.animateItem(placementSpec = placement)) { PinPair(pair, onEvent) }
+        }
+    }
+    home.sections.forEach { section(it, home, state, onEvent, placement) }
+    // A home without people still says that strangers wrote.
+    if (home.unknown > 0 && home.sections.none { it.section == HomeSection.People }) {
+        item(key = "unknown") { UnknownRow(home.unknown, cardShape(true, true, 24.pt), false, onEvent) }
+    }
+}
+
+/** One section as a card of rows: its newest chats, then "See all" and the lines that belong to it. */
+private fun LazyListScope.section(
+    shown: SectionRows,
+    home: Home,
+    state: InboxUiState,
+    onEvent: (InboxEvent) -> Unit,
+    placement: FiniteAnimationSpec<IntOffset>,
+) {
+    val section = shown.section
+    val more = shown.count > shown.rows.size
+    val unknown = home.unknown.takeIf { section == HomeSection.People && it > 0 }
+    val month = home.month?.takeIf { section == HomeSection.Banking }
+    val lines = shown.rows.size + listOf(more, unknown != null, month != null).count { it }
+    item(key = section.name) { SectionTitle(stringResource(section.label), shown.unread, onEvent) }
+    itemsIndexed(shown.rows, key = { _, row -> row.item.threadId }) { i, row ->
+        Box(Modifier.animateItem(placementSpec = placement)) {
+            HomeRowView(row, cardShape(i == 0, i == lines - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
+        }
+    }
+    var line = shown.rows.size
+    if (more) {
+        val last = ++line == lines
+        item(key = section.filter) {
+            FoldedRow(section.icon, stringResource(R.string.inbox_see_all, shown.count), cardShape(false, last, 24.pt), true) {
+                onEvent(InboxEvent.PickFilter(section.filter))
+            }
+        }
+    }
+    if (unknown != null) {
+        val last = ++line == lines
+        item(key = "unknown") { UnknownRow(unknown, cardShape(false, last, 24.pt), true, onEvent) }
+    }
+    if (month != null) {
+        item(key = "month") {
+            MonthRow(month, cardShape(false, true, 24.pt), true) { onEvent(InboxEvent.PickFilter(SmartCategory.Money.name)) }
+        }
+    }
+}
+
+@Composable
+private fun UnknownRow(
+    count: Int,
+    shape: Shape,
+    divider: Boolean,
+    onEvent: (InboxEvent) -> Unit,
+) = FoldedRow(BubbleIcons.Unknown, pluralStringResource(R.plurals.inbox_unknown_folded, count, count), shape, divider) {
+    onEvent(InboxEvent.PickFilter(SmartCategory.Unknown.name))
+}
+
+/** A section title with "Mark read" while any of [unread] is unread. */
+@Composable
+private fun SectionTitle(
+    title: String,
+    unread: List<Long>,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    if (unread.isEmpty()) {
+        SectionTitle(title)
+    } else {
+        SectionTitle(title, stringResource(R.string.inbox_mark_read)) { onEvent(InboxEvent.MarkRead(unread)) }
+    }
+}
+
+/** True while the last scroll of [list] went down. */
+@Composable
+private fun rememberScrollingDown(list: LazyListState): Boolean {
+    var down by remember { mutableStateOf(false) }
+    LaunchedEffect(list) {
+        var index = 0
+        var offset = 0
+        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (i, o) ->
+            down = i > index || (i == index && o > offset)
+            index = i
+            offset = o
+        }
+    }
+    return down
 }
 
 @Composable
@@ -283,7 +486,6 @@ private fun SelectBar(
 /** Screen 9's floating bar: Read, Pin, Mute, Delete. */
 @Composable
 private fun SelectActions(
-    canMove: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier,
 ) {
@@ -300,7 +502,7 @@ private fun SelectActions(
         BarAction(BubbleIcons.Delivered, R.string.select_read, BubbleColors.Accent) { onEvent(InboxEvent.Read) }
         BarAction(BubbleIcons.Pin, R.string.select_pin, BubbleColors.Accent) { onEvent(InboxEvent.Pin) }
         BarAction(BubbleIcons.Mute, R.string.select_mute, BubbleColors.Accent) { onEvent(InboxEvent.Mute) }
-        if (canMove) BarAction(BubbleIcons.Users, R.string.filter_people, BubbleColors.Accent) { onEvent(InboxEvent.MoveToPeople) }
+        BarAction(BubbleIcons.Move, R.string.move_short, BubbleColors.Accent) { onEvent(InboxEvent.AskMove()) }
         BarAction(BubbleIcons.Trash, R.string.select_delete, BubbleColors.Destructive) { onEvent(InboxEvent.Delete) }
     }
 }
@@ -337,96 +539,12 @@ private fun TopBar(onEvent: (InboxEvent) -> Unit) {
                 style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
             )
         }
-        FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
-    }
-}
-
-@Composable
-private fun PinnedGrid(
-    pinned: List<ConversationItem>,
-    onEvent: (InboxEvent) -> Unit,
-) {
-    Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        pinned.chunked(3).forEach { row ->
-            // Bottom-aligned, so the pictures stay in line while a glimpse rises above one of them.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                row.forEach { item ->
-                    Column(
-                        modifier = Modifier.weight(1f).clickable { onEvent(InboxEvent.Open(item.threadId)) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Glimpse(item.snippet, visible = item.unread && item.snippet.isNotBlank())
-                        Box {
-                            Avatar(item.title, item.photoUri, 68.dp, Modifier.hero(avatarHeroKey(item.threadId)))
-                            if (item.unread) {
-                                Box(
-                                    Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(2.dp)
-                                        .size(17.dp)
-                                        .border(2.dp, BubbleColors.Background, CircleShape)
-                                        .background(BubbleColors.Accent, CircleShape),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            item.title,
-                            style = BubbleType.Meta.copy(fontSize = 11.sp),
-                            color = BubbleColors.TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.heroText(nameHeroKey(item.threadId)),
-                        )
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
+            FloatingCircleButton(BubbleIcons.Sliders, stringResource(R.string.settings_title), { onEvent(InboxEvent.Settings) })
         }
     }
 }
-
-/**
- * As on iOS, an unread pinned chat shows its newest text in a small bubble that floats up over its picture, and
- * sinks away once the chat is read.
- */
-@Composable
-private fun Glimpse(
-    text: String,
-    visible: Boolean,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter =
-            expandVertically(screenMotion(), expandFrom = Alignment.Bottom) +
-                scaleIn(screenMotion(), initialScale = 0.6f, transformOrigin = BottomCenter) +
-                fadeIn(),
-        exit =
-            shrinkVertically(screenMotion(), shrinkTowards = Alignment.Bottom) +
-                scaleOut(screenMotion(), targetScale = 0.6f, transformOrigin = BottomCenter) +
-                fadeOut(),
-    ) {
-        Box(Modifier.padding(bottom = 4.dp), contentAlignment = Alignment.BottomCenter) {
-            Text(
-                text,
-                style = BubbleType.Meta.copy(fontSize = 11.sp),
-                color = BubbleColors.TextPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .padding(bottom = 3.dp)
-                        .widthIn(max = 104.dp)
-                        .background(BubbleColors.IncomingBubble, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-            )
-            // The tail: a small turned square under the bubble, pointing at the picture.
-            Box(Modifier.size(7.dp).rotate(45f).background(BubbleColors.IncomingBubble))
-        }
-    }
-}
-
-private val BottomCenter = TransformOrigin(0.5f, 1f)
 
 @Composable
 private fun ConversationRow(
@@ -459,9 +577,7 @@ private fun ConversationRow(
                 Check(selected)
                 Spacer(Modifier.width(10.dp))
             }
-            // A pinned chat's picture flies from the pinned circle instead: two with one key would fight.
-            val pinnedAbove = !state.selecting && state.pinned.any { it.threadId == item.threadId }
-            Avatar(item.title, item.photoUri, 40.dp, if (pinnedAbove) Modifier else Modifier.hero(avatarHeroKey(item.threadId)))
+            Avatar(item.title, item.photoUri, 40.dp, Modifier.hero(avatarHeroKey(item.threadId)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row {
@@ -482,14 +598,17 @@ private fun ConversationRow(
                             color = BubbleColors.TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = if (pinnedAbove) Modifier else Modifier.heroText(nameHeroKey(item.threadId)),
+                            modifier = Modifier.heroText(nameHeroKey(item.threadId)),
                         )
+                    }
+                    if (item.muted) {
+                        Box(Modifier.align(Alignment.CenterVertically).padding(end = 6.dp)) { MuteIcon() }
                     }
                     Text(item.time, style = BubbleType.Meta, color = BubbleColors.TextSecondary)
                 }
                 // One line, as the approved mockup (`white-space: nowrap`).
                 Text(
-                    item.snippet,
+                    preview(item),
                     style = BubbleType.Preview,
                     color = BubbleColors.TextSecondary,
                     maxLines = 1,
@@ -553,49 +672,86 @@ private fun EmptyInbox(onEvent: (InboxEvent) -> Unit) {
     }
 }
 
+/**
+ * The floating search pill and New button (v2): both solid, their shadows drawn outside them, the list passing
+ * underneath. [folded] shrinks New to a circle while the list scrolls down.
+ */
 @Composable
 private fun BottomBar(
+    folded: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.6f to BubbleColors.Background)),
-        )
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(start = 16.pt, end = 16.pt, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.pt),
+    ) {
         Row(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    // 18dp off the bottom, and 44dp of fade above, so the fade is the mockup's 110dp.
-                    .padding(start = 14.dp, end = 14.dp, top = 44.dp, bottom = 18.dp),
+                    .weight(1f)
+                    .heroContainer("search")
+                    .squashClickable(Modifier.floatingSurface(RoundedCornerShape(27.pt))) { onEvent(InboxEvent.Search) }
+                    .heightIn(min = 54.pt)
+                    .padding(horizontal = 18.pt),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.pt),
         ) {
-            FloatingPill(
-                onClick = { onEvent(InboxEvent.Search) },
-                height = 48.dp,
-                contentPadding = 16.dp,
-                modifier = Modifier.weight(1f).heroContainer("search"),
-            ) {
-                Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(R.string.inbox_search),
-                    style = BubbleType.Default.copy(fontSize = 15.sp),
-                    color = BubbleColors.TextSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(18.dp))
-            }
-            FloatingCircleButton(
-                BubbleIcons.Compose,
-                stringResource(R.string.inbox_compose),
-                { onEvent(InboxEvent.NewMessage) },
-                modifier = Modifier.heroContainer("compose"),
-                size = 48.dp,
-                iconSize = 20.dp,
+            Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
+            Text(
+                stringResource(R.string.inbox_search_messages),
+                style = BubbleType.Default.copy(fontSize = 16.ptSp),
+                color = BubbleColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
+        }
+        NewButton(folded) { onEvent(InboxEvent.NewMessage) }
+    }
+}
+
+@Composable
+private fun NewButton(
+    folded: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = CircleShape
+    val compose = stringResource(R.string.inbox_compose)
+    val motion = MaterialTheme.motionScheme
+    Row(
+        modifier =
+            Modifier
+                .heroContainer("compose")
+                .squashClickable(
+                    Modifier
+                        .dropShadow(shape, Shadow(radius = 20.pt, color = Color.Black, offset = DpOffset(0.dp, 8.pt), alpha = 0.3f))
+                        .clip(shape)
+                        .background(BubbleColors.Ink),
+                    onClickLabel = compose,
+                    onClick = onClick,
+                ).heightIn(min = 54.pt)
+                .padding(horizontal = 17.pt),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(BubbleIcons.Compose), compose, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
+        AnimatedVisibility(
+            visible = !folded,
+            enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+        ) {
+            Text(
+                stringResource(R.string.inbox_new),
+                style = BubbleType.Default.copy(fontSize = 16.ptSp, fontWeight = FontWeight.Bold),
+                color = BubbleColors.OnInk,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.pt, end = 4.pt).clearAndSetSemantics {},
             )
         }
     }

@@ -59,32 +59,39 @@ import io.github.saif64.bubble.design.Swatches
 import io.github.saif64.bubble.design.Toggle
 import io.github.saif64.bubble.design.Wallpaper
 import io.github.saif64.bubble.design.theirBubbles
+import io.github.saif64.bubble.design.themeAccent
 import io.github.saif64.bubble.design.wallpaperBrush
 
 /** A change to any settings, from their current values. */
 typealias ChangeSettings = ((AppSettings) -> AppSettings) -> Unit
 
+/** The presets after "Default", which is the theme's own accent. */
 private val Accents =
     listOf(
         BubbleColors.Green to R.string.colour_green,
-        BubbleColors.Blue to R.string.colour_blue,
         BubbleColors.Purple to R.string.colour_purple,
         BubbleColors.Orange to R.string.colour_orange,
         BubbleColors.Pink to R.string.colour_pink,
         BubbleColors.Teal to R.string.colour_teal,
     )
 
-/** Index of the saved accent among the presets; -1 for a custom colour. */
+/** Index of the saved accent among "Default" and the presets; -1 for a custom colour. */
 private fun accentIndex(settings: AppSettings): Int {
     val accent = settings.accent?.let(::Color) ?: return 0
-    return Accents.indexOfFirst { it.first == accent }
+    return Accents.indexOfFirst { it.first == accent }.let { if (it < 0) -1 else it + 1 }
 }
 
 /** The Settings row's value: "Black · Green". */
 @Composable
 fun appearanceSummary(settings: AppSettings): String =
     stringResource(themeName(settings.theme)) + " · " +
-        stringResource(Accents.getOrNull(accentIndex(settings))?.second ?: R.string.colour_custom)
+        stringResource(
+            when (val i = accentIndex(settings)) {
+                0 -> R.string.colour_theme_default
+                -1 -> R.string.colour_custom
+                else -> Accents[i - 1].second
+            },
+        )
 
 private fun themeName(theme: ThemeMode) =
     when (theme) {
@@ -128,10 +135,10 @@ fun AppearanceScreen(
                     )
                     ControlLabel(stringResource(R.string.appearance_accent))
                     Swatches(
-                        Accents.map { it.first },
-                        Accents.map { stringResource(it.second) },
+                        listOf(themeAccent(LocalPalette.current.light)) + Accents.map { it.first },
+                        listOf(stringResource(R.string.colour_theme_default)) + Accents.map { stringResource(it.second) },
                         accentIndex(settings),
-                        { i -> onChange { it.copy(accent = if (i == 0) null else Accents[i].first.toArgb()) } },
+                        { i -> onChange { it.copy(accent = if (i == 0) null else Accents[i - 1].first.toArgb()) } },
                         customName = stringResource(R.string.colour_custom),
                         onCustom = { picking = true },
                     )

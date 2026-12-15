@@ -1,5 +1,9 @@
 # Handoff
 
+**v2.1 (2026-12-15) · From:** DevOps · **To:** owner. `v2.1.0` is released from the `v2.1` branch; `v2` and `main` are untouched. Next: check smoothness, reminders and "Not sent" on the phone, then profile the per-text cost.
+
+**v2 (2026-12-13) · From:** SDE + QA · **To:** owner. All seven slices are on `origin/v2`; `main` is untouched. Next: device QA on the owner's phone, ktlint 1.8.0, then decide on merging to `main`. Records: `decisions/{sde,qa,security,dba}/bubble-v2.md`.
+
 **v1.0.1 (2026-12-07):** shipped (motion slice + inbox fixes). v1.0.2: sender merge (ADR-008), pinned chats out of the list, glimpse. Next: device QA of v1.0.2 on the owner's phone (install from the GitHub Release). Sideloaded installs hit Android's restricted settings: App info → ⋮ → Allow restricted settings, then Set as default.
 
 **From:** CTO (v1 delivery decision, 2026-12-06) · **To:** three parallel build tracks (UI, Logic, Release), each a fresh Sonnet session in its own git worktree.

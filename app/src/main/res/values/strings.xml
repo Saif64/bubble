@@ -7,6 +7,12 @@
     <string name="welcome_promise_sorted">Codes and bKash alerts sorted for you.</string>
     <string name="welcome_promise_yours">Make every colour and sound your own.</string>
     <string name="welcome_set_default">Set as default SMS app</string>
+    <string name="welcome_blocked_title">Android blocked it?</string>
+    <string name="welcome_blocked_body">Bubble isn\'t from the Play Store, so Android keeps SMS locked until you allow it once.</string>
+    <string name="welcome_blocked_step1">Tap Open App info below.</string>
+    <string name="welcome_blocked_step2">Tap ⋮ at the top right, then Allow restricted settings, and confirm.</string>
+    <string name="welcome_blocked_step3">Come back and tap Set as default SMS app again.</string>
+    <string name="welcome_open_app_info">Open App info</string>
     <string name="welcome_footnote">Next: contacts and notifications. Change it back anytime in Settings.</string>
 
     <string name="inbox_title">Messages</string>
@@ -14,6 +20,61 @@
     <string name="inbox_filter">Filter</string>
     <string name="inbox_search">Search</string>
     <string name="inbox_compose">New message</string>
+    <string name="inbox_search_messages">Search messages</string>
+    <string name="inbox_new">New</string>
+    <string name="code_from">Code from %1$s</string>
+    <string name="code_copy">Copy</string>
+    <string name="code_delete">Delete</string>
+    <string name="code_open">Open the message</string>
+    <string name="code_under_minute">Less than a minute</string>
+    <plurals name="code_minutes_left">
+        <item quantity="one">%d min left</item>
+        <item quantity="other">%d min left</item>
+    </plurals>
+    <string name="code_deleted">Code deleted</string>
+    <string name="action_undo">Undo</string>
+    <plurals name="digest_codes">
+        <item quantity="one">%d code</item>
+        <item quantity="other">%d codes</item>
+    </plurals>
+    <plurals name="digest_payments">
+        <item quantity="one">%d payment</item>
+        <item quantity="other">%d payments</item>
+    </plurals>
+    <plurals name="digest_texts_from">
+        <item quantity="one">%1$d text from %2$s</item>
+        <item quantity="other">%1$d texts from %2$s</item>
+    </plurals>
+    <plurals name="digest_texts_people">
+        <item quantity="one">%1$d text from %2$d people</item>
+        <item quantity="other">%1$d texts from %2$d people</item>
+    </plurals>
+    <plurals name="digest_updates">
+        <item quantity="one">%d update</item>
+        <item quantity="other">%d updates</item>
+    </plurals>
+    <string name="digest_one">%1$s.</string>
+    <string name="digest_two">%1$s and %2$s.</string>
+    <string name="digest_three">%1$s, %2$s and %3$s.</string>
+    <string name="digest_four">%1$s, %2$s, %3$s and %4$s.</string>
+    <string name="digest_nothing">You\'re all caught up.</string>
+    <string name="inbox_pinned">Pinned</string>
+    <string name="inbox_mark_read">Mark read</string>
+    <string name="inbox_muted">Muted</string>
+    <string name="inbox_more">More actions</string>
+    <string name="inbox_new_count">%d new</string>
+    <string name="stack_next">Next unread</string>
+    <string name="stack_previous">Previous unread</string>
+    <string name="inbox_see_all">See all %1$d</string>
+    <string name="inbox_call">Call %1$s</string>
+    <string name="inbox_draft">Draft: %1$s</string>
+    <string name="inbox_not_sent">Not sent: %1$s</string>
+    <plurals name="inbox_unknown_folded">
+        <item quantity="one">%d unknown sender</item>
+        <item quantity="other">%d unknown senders</item>
+    </plurals>
+    <string name="month_in">%1$s in</string>
+    <string name="month_out">%1$s out</string>
     <string name="inbox_empty_title">No messages yet</string>
     <string name="inbox_empty_body">Texts you send and receive show up here.</string>
     <string name="time_yesterday">Yesterday</string>
@@ -21,7 +82,21 @@
 
     <string name="chat_back">Back</string>
     <string name="chat_call">Call</string>
-    <string name="chat_name">%1$s ›</string>
+    <string name="chat_subtitle_sms">SMS</string>
+    <string name="chat_subtitle_sim">SMS · SIM %1$d</string>
+    <string name="chat_subtitle_group">Group</string>
+    <string name="chat_copy_amount">Copy %1$s</string>
+    <string name="chat_copied_amount">Copied %1$s</string>
+    <string name="receipts_tab">Receipts</string>
+    <string name="receipts_original">Original SMS</string>
+    <string name="receipt_from">From</string>
+    <string name="receipt_to">To</string>
+    <string name="receipt_fee">Fee</string>
+    <string name="receipt_balance">Balance after</string>
+    <string name="receipt_trx">TrxID</string>
+    <string name="receipt_copy_trx">Copy TrxID</string>
+    <string name="receipt_copied">Copied</string>
+    <string name="receipt_see_sms">See the SMS</string>
     <string name="chat_open_profile">Open profile</string>
     <string name="chat_stamp_first">SMS · %1$s</string>
     <string name="chat_delivered">Delivered</string>
@@ -53,6 +128,13 @@
     <string name="menu_copy">Copy</string>
     <string name="menu_copy_code">Copy code</string>
     <string name="menu_copy_amount">Copy amount</string>
+    <string name="menu_select_text">Select text</string>
+    <string name="menu_remind">Remind me</string>
+    <string name="menu_remind_cancel">Cancel reminder</string>
+    <string name="chat_open_link">Open %1$s</string>
+    <string name="chat_reminder_set">Reminder set</string>
+    <string name="remind_pick">Pick a time…</string>
+    <string name="notify_reminder">Reminder · %1$s</string>
     <string name="menu_forward">Forward</string>
     <string name="menu_info">Info</string>
     <string name="menu_delete">Delete</string>
@@ -92,10 +174,16 @@
     <string name="filter_all">All messages</string>
     <string name="filter_people">People</string>
     <string name="filter_codes">Codes</string>
-    <string name="filter_money">Money</string>
+    <string name="filter_money">Banking</string>
+    <string name="filter_deliveries">Courier</string>
+    <string name="filter_bills">Bills &amp; recharge</string>
+    <string name="filter_updates">Updates</string>
+    <string name="filter_unread">Unread</string>
+    <string name="move_to">Move to…</string>
+    <string name="move_short">Move</string>
     <string name="filter_promos">Promos</string>
     <string name="filter_unknown">Unknown senders</string>
-    <string name="filter_blocked">Spam &amp; blocked</string>
+    <string name="filter_blocked">Spam</string>
     <string name="filter_scheduled">Scheduled</string>
     <string name="codes_note">Codes delete themselves %1$s after they arrive. Change this in Settings.</string>
     <string name="codes_note_never">Codes stay until you delete them. Change this in Settings.</string>
@@ -104,6 +192,7 @@
     <string name="money_month">%1$s so far</string>
     <string name="money_received">Received</string>
     <string name="money_paid">Paid</string>
+    <string name="money_notice">Account notice</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>
@@ -123,7 +212,7 @@
     </plurals>
     <string name="smart_delete_codes">Delete codes after</string>
     <string name="smart_never">Never</string>
-    <string name="smart_keep_out">Keep out of main inbox</string>
+    <string name="smart_keep_out">Keep out of All messages</string>
     <string name="smart_delete_promos">Delete promos after</string>
     <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to People.</string>
     <string name="smart_log">Deleted automatically</string>
@@ -166,6 +255,8 @@
 
     <string name="profile_edit">Edit</string>
     <string name="profile_call">Call</string>
+    <string name="profile_number">Number</string>
+    <string name="profile_copy_number">Copy number</string>
     <string name="profile_search">Search</string>
     <string name="profile_mute">Mute</string>
     <string name="profile_unmute">Unmute</string>
@@ -197,7 +288,10 @@
 
     <string name="channel_messages">Messages</string>
     <string name="channel_codes">Codes</string>
-    <string name="channel_money">Money</string>
+    <string name="channel_money">Banking</string>
+    <string name="channel_deliveries">Courier</string>
+    <string name="channel_updates">Bills and updates</string>
+    <string name="notify_call">Call</string>
     <string name="channel_promos">Promos</string>
     <string name="channel_unknown">Unknown senders</string>
     <string name="channel_other">Other</string>
@@ -211,6 +305,7 @@
     <string name="notify_money_out">Sent %1$s</string>
     <string name="notify_not_saved_title">Message couldn\'t be saved</string>
     <string name="notify_not_saved_text">%1$s: %2$s</string>
+    <string name="notify_reply_not_saved_title">Reply to %1$s wasn\'t sent</string>
     <string name="notify_not_sent_title">Not delivered to %1$s · Tap to try again</string>
     <plurals name="notify_new_messages">
         <item quantity="one">%d new message</item>
@@ -231,6 +326,7 @@
     <string name="appearance_high_contrast">High-contrast bubbles</string>
     <string name="appearance_wallpaper">Chat wallpaper</string>
     <string name="appearance_icon">App icon</string>
+    <string name="colour_theme_default">Default</string>
     <string name="colour_green">Green</string>
     <string name="colour_blue">Blue</string>
     <string name="colour_purple">Purple</string>

@@ -27,6 +27,8 @@ data class SmartWords(
     val yesterday: String,
     val received: String,
     val paid: String,
+    /** For a money text that says neither. */
+    val notice: String,
     /** "December so far" for a month name. */
     val monthSoFar: (String) -> String,
     val monthName: (Long) -> String,
@@ -78,10 +80,7 @@ class SmartListsViewModel(
         val m = s.message
         val incoming = s.meta.direction == MoneyDirection.In.name
         val who = sender(m.address)
-        val amount =
-            s.meta.amountMinor
-                ?.let { (if (incoming) "+" else "−") + taka(it) }
-                .orEmpty()
+        val amount = signedTaka(s.meta.amountMinor, s.meta.direction)
         val now = System.currentTimeMillis()
         val time =
             if (sameDay(
@@ -96,7 +95,11 @@ class SmartListsViewModel(
         return MoneyRow(
             m.threadId,
             m.id,
-            moneyKind(m.body) ?: if (incoming) words.received else words.paid,
+            moneyKind(m.body) ?: when (s.meta.direction) {
+                MoneyDirection.In.name -> words.received
+                MoneyDirection.Out.name -> words.paid
+                else -> words.notice
+            },
             amount,
             incoming,
             who,
@@ -107,11 +110,7 @@ class SmartListsViewModel(
     /** This calendar month's money in and out (spec screen 8's card). */
     private fun month(list: List<SmartMessage>): MoneyMonth {
         val now = System.currentTimeMillis()
-        val zone = ZoneId.systemDefault()
-        val thisMonth = Instant.ofEpochMilli(now).atZone(zone).let { it.year to it.monthValue }
-        val inMonth = list.filter { Instant.ofEpochMilli(it.message.date).atZone(zone).let { d -> d.year to d.monthValue } == thisMonth }
-        val moneyIn = inMonth.filter { it.meta.direction == MoneyDirection.In.name }.sumOf { it.meta.amountMinor ?: 0 }
-        val moneyOut = inMonth.filter { it.meta.direction == MoneyDirection.Out.name }.sumOf { it.meta.amountMinor ?: 0 }
+        val (moneyIn, moneyOut) = monthTotals(list, now)
         val share = if (moneyIn + moneyOut == 0L) 0f else moneyIn.toFloat() / (moneyIn + moneyOut)
         return MoneyMonth(words.monthSoFar(words.monthName(now)), taka(moneyIn), taka(moneyOut), share)
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,8 +51,10 @@ import io.github.saif64.bubble.privacy.BlockSheet
 data class ProfileUiState(
     val title: String = "",
     val photoUri: String? = null,
-    /** "Mobile · GP · +880 1••• ••• 456". */
+    /** "Mobile · GP". */
     val detail: String = "",
+    /** "+880 1••• ••• 456": enough to tell numbers apart. A tap copies the whole of [callNumber]. */
+    val maskedNumber: String? = null,
     val callNumber: String? = null,
     /** The single number of a 1:1 chat; null for groups, which can't be blocked as one. */
     val address: String? = null,
@@ -73,6 +76,8 @@ sealed interface ProfileEvent {
     data object Edit : ProfileEvent
 
     data object Call : ProfileEvent
+
+    data object CopyNumber : ProfileEvent
 
     data object Search : ProfileEvent
 
@@ -141,6 +146,21 @@ fun ProfileScreen(
             }
             Header(state, avatarModifier, nameModifier)
             Actions(state, onEvent)
+            if (state.maskedNumber != null) {
+                val copy = stringResource(R.string.profile_copy_number)
+                Group {
+                    GroupRow(
+                        stringResource(R.string.profile_number),
+                        onClick = { onEvent(ProfileEvent.CopyNumber) },
+                        value = state.maskedNumber,
+                        last = true,
+                        trailing = {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(painterResource(BubbleIcons.Copy), copy, tint = BubbleColors.Accent, modifier = Modifier.size(16.dp))
+                        },
+                    )
+                }
+            }
             SectionHeader(stringResource(R.string.profile_just_for, state.title), top = 2.dp)
             Group {
                 GroupRow(

@@ -42,6 +42,7 @@ import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
 import io.github.saif64.bubble.schedule.rememberScheduleWords
 import io.github.saif64.bubble.settings.rememberWallpaper
+import io.github.saif64.bubble.smart.TextLink
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -63,6 +64,8 @@ fun ChatRoute(
     val yesterday = stringResource(R.string.time_yesterday)
     val words = rememberScheduleWords(lowercase = true)
     var later by remember { mutableStateOf<SendLater?>(null) }
+    var selecting by remember { mutableStateOf<String?>(null) }
+    var reminding by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     // shortcut: chat ViewModels stay in the activity's store until it finishes; scope them per back-stack entry if that grows.
     val chat =
@@ -76,6 +79,8 @@ fun ChatRoute(
                 graph.settings,
                 graph.meta,
                 graph.scheduler,
+                graph.drafts,
+                graph.reminders,
                 words,
                 graph.mms,
                 context.applicationContext.contentResolver,
@@ -89,6 +94,7 @@ fun ChatRoute(
     // The state only updates while the chat is on screen, so this reads what the user actually sees.
     val newestIncoming = state.rows.lastOrNull { it is ChatRow.Bubble && !it.outgoing }?.key
     LaunchedEffect(newestIncoming) { chat.markRead() }
+    LifecycleResumeEffect(chat) { onPauseOrDispose { chat.saveDraft() } }
     // While this chat is on screen its texts aren't announced, and opening it clears its notification.
     val threadIds by chat.threadIds.collectAsStateWithLifecycle()
     LifecycleResumeEffect(threadIds) {
@@ -105,57 +111,83 @@ fun ChatRoute(
         Box(Modifier.fillMaxSize()) {
             val avatar = Modifier.hero(avatarHeroKey(threadId))
             val name = Modifier.heroText(nameHeroKey(threadId))
-            ChatScreen(state, chat.draft, wallpaper = wallpaper, avatarModifier = avatar, nameModifier = name, onEvent = { event ->
-                when (event) {
-                    ChatEvent.Attach -> {
-                        attach.open()
-                    }
-
-                    is ChatEvent.OpenAttachment -> {
-                        if (event.attachment.isImage) viewing = event.attachment.uri else openFile(context, event.attachment)
-                    }
-
-                    ChatEvent.SendLater -> {
-                        later = SendLater(sendAt = quickTimes().first())
-                    }
-
-                    is ChatEvent.EditScheduled -> {
-                        scope.launch { chat.scheduled(event.id)?.let { later = SendLater(it.sendAt, it.repeat, it.id) } }
-                    }
-
-                    ChatEvent.Back -> {
-                        onBack()
-                    }
-
-                    ChatEvent.Call -> {
-                        state.callNumber?.let { dial(context, it) }
-                    }
-
-                    ChatEvent.Voice -> {
-                        voice()
-                    }
-
-                    ChatEvent.Profile -> {
-                        onProfile()
-                    }
-
-                    ChatEvent.Copy, ChatEvent.CopyCode, ChatEvent.CopyAmount, ChatEvent.Forward -> {
-                        state.menu?.let { m ->
-                            when (event) {
-                                ChatEvent.Copy -> copyText(context, label, m.text)
-                                ChatEvent.CopyCode -> m.code?.let { copyText(context, label, it, sensitive = true) }
-                                ChatEvent.CopyAmount -> m.amount?.let { copyText(context, label, it) }
-                                else -> onForward(m.text)
-                            }
+            ChatScreen(
+                state,
+                chat.draft,
+                wallpaper = wallpaper,
+                avatarModifier = avatar,
+                nameModifier = name,
+                quickReplies = settings.quickReplies,
+                onEvent = { event ->
+                    when (event) {
+                        is ChatEvent.CopyText -> {
+                            copyText(context, label, event.text)
                         }
-                        chat.onEvent(ChatEvent.Dismiss)
-                    }
 
-                    else -> {
-                        chat.onEvent(event)
+                        ChatEvent.Attach -> {
+                            attach.open()
+                        }
+
+                        is ChatEvent.OpenAttachment -> {
+                            if (event.attachment.isImage) viewing = event.attachment.uri else openFile(context, event.attachment)
+                        }
+
+                        is ChatEvent.OpenLink -> {
+                            openLink(context, event.link)
+                        }
+
+                        ChatEvent.SelectText -> {
+                            selecting = state.menu?.text
+                            chat.onEvent(ChatEvent.Dismiss)
+                        }
+
+                        ChatEvent.Remind -> {
+                            state.menu?.let { if (it.reminded) chat.cancelReminder(it.id) else reminding = it.id }
+                            chat.onEvent(ChatEvent.Dismiss)
+                        }
+
+                        ChatEvent.SendLater -> {
+                            later = SendLater(sendAt = quickTimes().first())
+                        }
+
+                        is ChatEvent.EditScheduled -> {
+                            scope.launch { chat.scheduled(event.id)?.let { later = SendLater(it.sendAt, it.repeat, it.id) } }
+                        }
+
+                        ChatEvent.Back -> {
+                            onBack()
+                        }
+
+                        ChatEvent.Call -> {
+                            state.callNumber?.let { dial(context, it) }
+                        }
+
+                        ChatEvent.Voice -> {
+                            voice()
+                        }
+
+                        ChatEvent.Profile -> {
+                            onProfile()
+                        }
+
+                        ChatEvent.Copy, ChatEvent.CopyCode, ChatEvent.CopyAmount, ChatEvent.Forward -> {
+                            state.menu?.let { m ->
+                                when (event) {
+                                    ChatEvent.Copy -> copyText(context, label, m.text)
+                                    ChatEvent.CopyCode -> m.code?.let { copyText(context, label, it, sensitive = true) }
+                                    ChatEvent.CopyAmount -> m.amount?.let { copyText(context, label, it) }
+                                    else -> onForward(m.text)
+                                }
+                            }
+                            chat.onEvent(ChatEvent.Dismiss)
+                        }
+
+                        else -> {
+                            chat.onEvent(event)
+                        }
                     }
-                }
-            })
+                },
+            )
             AttachOverlay(
                 attach,
                 settings.quickReplies,
@@ -171,6 +203,13 @@ fun ChatRoute(
                     },
             )
             viewing?.let { PhotoViewer(it) { viewing = null } }
+            selecting?.let { SelectTextSheet(it) { selecting = null } }
+            reminding?.let { id ->
+                RemindSheet(onDismiss = { reminding = null }) { at ->
+                    chat.remind(id, at)
+                    reminding = null
+                }
+            }
             later?.let { chosen ->
                 SendLaterOverlay(
                     chosen,
@@ -201,6 +240,24 @@ private fun openFile(
         // Nothing on this phone opens that kind of file.
     } catch (e: IOException) {
         // The part couldn't be read.
+    }
+}
+
+/** Hands a link in a message to the browser, the mail app or the dialer. Bubble itself never goes online (ADR-003). */
+private fun openLink(
+    context: Context,
+    link: TextLink,
+) {
+    val intent =
+        when (link.kind) {
+            TextLink.Kind.Web -> Intent(Intent.ACTION_VIEW, link.target.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+            TextLink.Kind.Email -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", link.target, null))
+            TextLink.Kind.Phone -> return dial(context, link.target)
+        }
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        // Nothing on this phone opens that kind of link.
     }
 }
 

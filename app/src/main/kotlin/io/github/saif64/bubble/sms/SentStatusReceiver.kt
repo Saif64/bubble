@@ -43,8 +43,10 @@ class SentStatusReceiver : BroadcastReceiver() {
                 return
             }
         }
+        // One part that failed means the text didn't arrive whole, whatever the parts after it say.
+        val unlessFailed = if (values.getAsInteger(Sms.TYPE) == Sms.MESSAGE_TYPE_SENT) "${Sms.TYPE} != ${Sms.MESSAGE_TYPE_FAILED}" else null
         try {
-            context.contentResolver.update(uri, values, null, null)
+            context.contentResolver.update(uri, values, unlessFailed, null)
         } catch (e: RuntimeException) {
             // The row was deleted before the radio reported back; nothing to update.
             return

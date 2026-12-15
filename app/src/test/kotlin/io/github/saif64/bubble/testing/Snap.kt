@@ -4,16 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.BubbleTheme
 import org.robolectric.RuntimeEnvironment
 
 /** Renders [content] in Bubble's theme and compares it with the approved golden (ADR-004). */
 fun ComposeContentTestRule.snap(
     fontScale: Float = 1f,
+    settings: AppSettings = AppSettings(),
     content: @Composable () -> Unit,
 ) {
     RuntimeEnvironment.setFontScale(fontScale)
-    setContent { BubbleTheme { content() } }
+    setContent { BubbleTheme(settings) { content() } }
     onRoot().captureRoboImage()
 }
 

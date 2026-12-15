@@ -16,6 +16,9 @@ class MessageMetaRepository(
             }
         }
 
+    /** The smart category the indexer filed an SMS under, or null. */
+    suspend fun category(smsId: Long): String? = dao.get(SMS, smsId)?.category
+
     suspend fun setReaction(
         smsId: Long,
         emoji: String,

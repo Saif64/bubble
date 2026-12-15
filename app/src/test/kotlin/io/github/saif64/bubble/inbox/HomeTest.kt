@@ -1,0 +1,110 @@
+package io.github.saif64.bubble.inbox
+
+import io.github.saif64.bubble.data.SmartRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class HomeTest {
+    private fun chat(
+        id: Long,
+        category: String = "People",
+        unread: Int = 0,
+        pinnedAt: Int? = null,
+        title: String = "chat $id",
+        bank: Boolean = false,
+    ) = HomeChat(ConversationItem(id, title, "text", "9:00", unread > 0), category, unread, pinnedAt, bank = bank)
+
+    private fun home(vararg chats: HomeChat) = homeOf(chats.toList(), "Sunday 13 December")
+
+    private fun Home.ids(section: HomeSection) = sections.find { it.section == section }?.rows?.map { it.item.threadId }
+
+    @Test
+    fun theNewestUnreadChatIsOnTop_pinnedOrNot_andNeverRepeatedBelow() {
+        val home = home(chat(1), chat(2, unread = 2, pinnedAt = 0), chat(3, unread = 1), chat(4, pinnedAt = 1))
+        assertEquals(2L, home.featured?.threadId)
+        assertEquals(listOf(2L to 2, 3L to 1), home.stack.map { it.item.threadId to it.count })
+        assertEquals(listOf(4L), home.pinned.map { it.item.threadId })
+        assertEquals(listOf(1L, 3L), home.ids(HomeSection.People))
+    }
+
+    @Test
+    fun everyChatHasItsSection_inOrder_andUnknownNumbersAreOneLine() {
+        val home =
+            home(
+                chat(1, "Promos"),
+                chat(2, "Deliveries"),
+                chat(3, "Money"),
+                chat(4, "Bills"),
+                chat(5, "Codes"),
+                chat(6, "Updates"),
+                chat(7, "Unknown"),
+                chat(8, SmartRepository.BLOCKED, unread = 1, pinnedAt = 0),
+                chat(9),
+            )
+        assertEquals(
+            listOf(
+                HomeSection.People to listOf(9L),
+                HomeSection.Banking to listOf(3L),
+                HomeSection.Courier to listOf(2L),
+                HomeSection.Updates to listOf(4L, 5L, 6L),
+                HomeSection.Promos to listOf(1L),
+                HomeSection.Spam to listOf(8L),
+            ),
+            home.sections.map { s -> s.section to s.rows.map { it.item.threadId } },
+        )
+        assertEquals(1, home.unknown)
+        // Blocked texts are never announced, not even by the headline.
+        assertEquals(Digest(), home.digest)
+        assertEquals(emptyList<HomeRow>(), home.pinned)
+    }
+
+    @Test
+    fun aBankStaysInBanking_whateverItsNewestTextIs() {
+        for (category in listOf("Money", "Codes", "Promos", "Updates")) assertEquals(HomeSection.Banking, sectionOf(category, bank = true))
+        assertEquals(HomeSection.Spam, sectionOf(SmartRepository.BLOCKED, bank = true))
+        assertEquals(HomeSection.Promos, sectionOf("Promos", bank = false))
+    }
+
+    @Test
+    fun aSectionShowsTheNewestSeven_andCountsAll() {
+        val people = home(*Array(9) { chat(it.toLong()) }).sections.single()
+        assertEquals((0L..6L).toList(), people.rows.map { it.item.threadId })
+        assertEquals(9, people.count)
+    }
+
+    @Test
+    fun markReadCoversTheWholeSection_hiddenRowsAndTheTopCardIncluded_pinsNever() {
+        val home = home(*Array(9) { chat(it.toLong(), unread = 1) }, chat(20, unread = 1, pinnedAt = 0), chat(30, "Money"))
+        assertEquals((0L..8L).toList(), home.sections.first { it.section == HomeSection.People }.unread)
+        assertEquals(emptyList<Long>(), home.sections.first { it.section == HomeSection.Banking }.unread)
+    }
+
+    @Test
+    fun anyUnreadChatButAPromoGetsACard_unlessItsCodeIsOnTheTicket() {
+        assertNull(home(chat(1, "Promos", unread = 1)).featured)
+        for (category in listOf("People", "Unknown", "Codes", "Money", "Deliveries", "Bills", "Updates")) {
+            val home = home(chat(1, "Promos", unread = 1), chat(2, category, unread = 1))
+            assertEquals(category, listOf(2L to category), home.stack.map { it.item.threadId to it.category })
+        }
+        assertNull(home(chat(1, "Codes", unread = 1).copy(onTicket = true)).featured)
+    }
+
+    @Test
+    fun theDigestIsEmptyOnlyWhenNothingButPromosIsUnread() {
+        assertEquals(Digest(), home(chat(1, "Promos", unread = 3), chat(2)).digest)
+        assertEquals(
+            Digest(codes = 1, payments = 1, updates = 3, texts = 3, people = 2),
+            home(
+                chat(1, "Codes", unread = 1),
+                chat(2, "Money", unread = 1),
+                chat(3, "Deliveries", unread = 1),
+                chat(4, "Bills", unread = 1),
+                chat(5, "Updates", unread = 1),
+                chat(6, "Unknown", unread = 1),
+                chat(7, unread = 2),
+            ).digest,
+        )
+        assertEquals(Digest(texts = 2, people = 1, name = "Rafi"), home(chat(1, unread = 2, title = "Rafi")).digest)
+    }
+}

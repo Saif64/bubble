@@ -1,0 +1,2 @@
+# Bubble v2.1 · Security (2026-12-15)
+Still no INTERNET permission (checked on debug and release). Links open only on a tap, in another app, with the address in plain sight; USSD strings are never tappable. Call opens the dialer and never dials. The copied number is marked sensitive. Drafts stay in app-private storage, which backups exclude; reminders store no text. New pending intents are immutable and explicit, except the dialer's.

@@ -56,6 +56,7 @@ data class MessageMenu(
     val outgoing: Boolean,
     val code: String? = null,
     val amount: String? = null,
+    val reminded: Boolean = false,
     /** The bar shows the extra reactions instead of the six tapbacks. */
     val moreReactions: Boolean = false,
 )
@@ -171,6 +172,8 @@ private fun Actions(
         Item(R.string.menu_copy, BubbleIcons.Copy) { onEvent(ChatEvent.Copy) }
         if (menu.code != null) Item(R.string.menu_copy_code, BubbleIcons.Key) { onEvent(ChatEvent.CopyCode) }
         if (menu.amount != null) Item(R.string.menu_copy_amount, BubbleIcons.Money) { onEvent(ChatEvent.CopyAmount) }
+        if (menu.text.isNotBlank()) Item(R.string.menu_select_text, BubbleIcons.SelectText) { onEvent(ChatEvent.SelectText) }
+        Item(if (menu.reminded) R.string.menu_remind_cancel else R.string.menu_remind, BubbleIcons.Bell) { onEvent(ChatEvent.Remind) }
         Item(R.string.menu_forward, BubbleIcons.Forward) { onEvent(ChatEvent.Forward) }
         Item(R.string.menu_info, BubbleIcons.Info) { onEvent(ChatEvent.Info) }
         Item(R.string.menu_delete, BubbleIcons.Trash, BubbleColors.Destructive, last = true) { onEvent(ChatEvent.AskDelete) }

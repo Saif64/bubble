@@ -56,4 +56,12 @@ class MoneyParserTest {
         assertTrue(MoneyParser.isTransaction("ব্যালেন্স ৳1,250.00"))
         assertFalse(MoneyParser.isTransaction("Get 10% cashback"))
     }
+
+    @Test fun mainAmount_marksTheAmountThatMoved_notTheFee() {
+        val text = "Fee Tk 5.00. Can you send ৳1,200 for both"
+        val (range, minor) = MoneyParser.mainAmount(text)!!
+        assertEquals("৳1,200", text.substring(range))
+        assertEquals(120_000L, minor)
+        assertNull(MoneyParser.mainAmount("See you at 8"))
+    }
 }

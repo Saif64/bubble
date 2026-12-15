@@ -12,16 +12,27 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.Draft
+import io.github.saif64.bubble.data.DraftDao
+import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.ScheduleStatus
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.design.chatStamp
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.scheduleLabel
+import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.ReceiptParser
+import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
+import io.github.saif64.bubble.smartinbox.moneyKind
+import io.github.saif64.bubble.smartinbox.signedTaka
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -31,7 +42,9 @@ import io.github.saif64.bubble.sms.mms.contactPart
 import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +66,8 @@ class ChatViewModel(
     private val settings: SettingsRepository,
     private val meta: MessageMetaRepository,
     private val scheduler: Scheduler,
+    private val drafts: DraftDao,
+    private val reminders: Reminders,
     private val words: ScheduleWords,
     private val mms: MmsService,
     private val resolver: ContentResolver,
@@ -81,7 +96,15 @@ class ChatViewModel(
     private val deleting = MutableStateFlow<Long?>(null)
     private val prefs = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    /** The draft as stored, so leaving a chat writes only what changed. */
+    private var savedDraft = ""
+
     init {
+        viewModelScope.launch {
+            val saved = drafts.get(threadId) ?: return@launch
+            savedDraft = saved
+            if (draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(saved)
+        }
         viewModelScope.launch {
             withContext(io) {
                 conversation.value = conversations.conversation(threadId)
@@ -91,21 +114,46 @@ class ChatViewModel(
         }
     }
 
+    /** Keeps what is typed when the chat leaves the screen: one write then, none while typing. */
+    fun saveDraft() {
+        val text = draft.text.toString()
+        if (text == savedDraft) return
+        savedDraft = text
+        // Started at once and not cancelled with the screen, so closing the app can't lose it.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                if (text.isBlank()) drafts.delete(threadId) else drafts.upsert(Draft(threadId, text))
+            }
+        }
+    }
+
     private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
 
+    /** How many of the newest messages are loaded; scrolling to the oldest of them asks for more. */
+    private val window = MutableStateFlow(PAGE)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val threadMessages = threadIds.flatMapLatest(messages::messages)
+    private val threadMessages = combine(threadIds, window, ::Pair).flatMapLatest { (ids, n) -> messages.messages(ids, n) }
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+        combine(
+            threadMessages,
+            simSettings,
+            meta.localReactions(),
+            scheduler.waiting(),
+            reminders.ids(),
+        ) { list, s, local, queued, reminded ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
                 }
+            val now = System.currentTimeMillis()
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
+                chatRows(list, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
+                if (isMoneySender(list)) receipts(list) else null,
+                list.size,
             )
         }.flowOn(io)
 
@@ -119,7 +167,9 @@ class ChatViewModel(
                 photoUri = c?.photoUri,
                 callNumber = callNumberOf(c),
                 rows = t.rows,
+                messageCount = t.count,
                 sim = t.sim,
+                receipts = t.receipts,
                 parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
                 canSend = address != null && (text.isNotBlank() || attached != null),
                 menu = open,
@@ -152,13 +202,18 @@ class ChatViewModel(
                 send()
             }
 
+            ChatEvent.Older -> {
+                // One page at a time: nothing more to load until the last one filled up.
+                if (state.value.messageCount >= window.value) window.value += PAGE
+            }
+
             ChatEvent.SwitchSim -> {
                 switchSim()
             }
 
             is ChatEvent.Retry -> {
                 // Negative ids are MMS: a failed send, or a download to try again.
-                viewModelScope.launch(io) { if (event.id < 0) mms.retry(event.id) else sender.retry(event.id) }
+                viewModelScope.launch(io) { if (event.id < 0) mms.retry(event.id) else sender.retry(event.id, prefs.value.deliveryReports) }
             }
 
             ChatEvent.RemoveAttachment -> {
@@ -190,7 +245,7 @@ class ChatViewModel(
             }
 
             ChatEvent.ConfirmDelete -> {
-                deleting.value?.let { id -> viewModelScope.launch { messages.delete(id) } }.also {
+                deleting.value?.let { id -> viewModelScope.launch { messages.delete(listOf(id)) } }.also {
                     deleting.value =
                         null
                 }
@@ -312,7 +367,26 @@ class ChatViewModel(
                     true,
                 )
             }.getOrNull()
-        menu.value = MessageMenu(id, row.text, row.outgoing, code = smart?.code, amount = smart?.amountMinor?.let(::plainAmount))
+        menu.value =
+            MessageMenu(
+                id,
+                row.text,
+                row.outgoing,
+                code = smart?.code,
+                amount = smart?.amountMinor?.let(::plainAmount),
+                reminded = row.reminded,
+            )
+    }
+
+    fun remind(
+        messageId: Long,
+        at: Long,
+    ) {
+        viewModelScope.launch { messages.threadOf(messageId)?.let { reminders.set(messageId, it, at) } }
+    }
+
+    fun cancelReminder(messageId: Long) {
+        viewModelScope.launch { reminders.cancel(messageId) }
     }
 
     /** Sends the reaction as iOS-style text by default, or keeps it on this phone (Settings → Reactions). */
@@ -334,9 +408,51 @@ class ChatViewModel(
         chosenSubId.value = list[(list.indexOf(current) + 1) % list.size].subId
     }
 
+    /**
+     * Money senders (bKash, banks) open as receipts. The newest filed text decides, as in the inbox; a few back,
+     * so a text that has just arrived and isn't filed yet doesn't flip the screen.
+     */
+    private suspend fun isMoneySender(list: List<Message>): Boolean {
+        if (!prefs.value.smartMoney) return false
+        val newestFiled =
+            list
+                .asReversed()
+                .asSequence()
+                .filter { !it.outgoing }
+                .take(5)
+                .toList()
+                .firstNotNullOfOrNull { meta.category(it.id) }
+        return newestFiled == SmartCategory.Money.name
+    }
+
+    /** The received texts as receipts, newest first; null when there are none to show. */
+    private fun receipts(list: List<Message>): List<ReceiptItem>? {
+        val now = System.currentTimeMillis()
+        return list
+            .filter { !it.outgoing }
+            .asReversed()
+            .map { m ->
+                val r = ReceiptParser.parse(m.body)
+                ReceiptItem(
+                    id = m.id,
+                    title = moneyKind(m.body).orEmpty(),
+                    time = chatStamp(m.date, now, today = today, yesterday = yesterday),
+                    amount = signedTaka(r.amountMinor, r.direction?.name),
+                    incoming = r.direction?.let { it == MoneyDirection.In },
+                    fee = r.feeMinor?.let(::taka).orEmpty(),
+                    balance = r.balanceMinor?.let(::taka).orEmpty(),
+                    trxId = r.trxId.orEmpty(),
+                    party = r.party.orEmpty(),
+                    text = m.body,
+                )
+            }.takeIf { it.isNotEmpty() }
+    }
+
     private data class ThreadRows(
         val rows: List<ChatRow>,
         val sim: Sim?,
+        val receipts: List<ReceiptItem>?,
+        val count: Int,
     )
 
     private data class Settings(
@@ -346,6 +462,8 @@ class ChatViewModel(
         val infoFor: Long?,
     )
 }
+
+private const val PAGE = 200
 
 /** An amount to paste into a payment app: "2500" or "2500.50", ASCII digits, no symbol or grouping. */
 fun plainAmount(minor: Long): String =

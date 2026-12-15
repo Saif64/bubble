@@ -21,8 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -128,6 +131,13 @@ fun BubbleSlider(
     ) {
         Box(Modifier.fillMaxWidth().height(4.dp).background(BubbleColors.Surface3, CircleShape))
         Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(BubbleColors.Accent, CircleShape))
-        Box(Modifier.offset(x = (maxWidth - 22.dp) * fraction).size(22.dp).background(Color.White, CircleShape))
+        Box(
+            Modifier
+                .offset(x = (maxWidth - 22.dp) * fraction)
+                .size(22.dp)
+                // White on the light theme's white card needs a shadow to be seen.
+                .dropShadow(CircleShape, Shadow(radius = 4.dp, color = Color.Black, offset = DpOffset(0.dp, 1.dp), alpha = 0.35f))
+                .background(Color.White, CircleShape),
+        )
     }
 }

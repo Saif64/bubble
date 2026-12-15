@@ -1,11 +1,13 @@
 package io.github.saif64.bubble
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.PredictiveBackHandler
@@ -42,10 +44,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.chat.ChatRoute
+import io.github.saif64.bubble.chat.dial
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleTheme
@@ -60,6 +66,7 @@ import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
+import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.profile.MediaRoute
 import io.github.saif64.bubble.profile.ProfileRoute
 import io.github.saif64.bubble.schedule.ScheduledRoute
@@ -89,6 +96,7 @@ class MainActivity : ComponentActivity() {
         val graph = (application as BubbleApp).graph
         // After a restore the back stack already holds that screen; don't open it again.
         if (savedInstanceState == null) pending = routeOf(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
         setContent {
             val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
             BubbleTheme(settings) {
@@ -159,9 +167,13 @@ private fun BubbleRoot(
         onPauseOrDispose { }
     }
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }
+    // Android 13+ blocks the SMS role for apps installed from a file until "Allow restricted settings" is on.
+    // The request then just comes back without the role, so after one, the welcome screen explains the way out.
+    var blocked by rememberSaveable { mutableStateOf(false) }
     val askRole =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             isDefault = SmsRole.isHeld(context)
+            blocked = !isDefault
             if (isDefault) askPermissions.launch(RuntimePermissions)
         }
     val requestRole = { askRole.launch(SmsRole.requestIntent(context)) }
@@ -172,7 +184,7 @@ private fun BubbleRoot(
         }
 
         !isDefault -> {
-            WelcomeScreen(onSetDefault = requestRole)
+            WelcomeScreen(onSetDefault = requestRole, blocked = blocked, onOpenAppInfo = { openAppInfo(context) })
         }
 
         else -> {
@@ -246,8 +258,19 @@ private fun AppScreens(
                         Route.Inbox -> {
                             val inbox = inboxViewModel(graph)
                             val state by inbox.state.collectAsStateWithLifecycle()
+                            val context = LocalContext.current
+                            val appName = stringResource(R.string.app_name)
                             InboxScreen(state, onEvent = { event ->
                                 when (event) {
+                                    is InboxEvent.CopyCode -> {
+                                        copyText(context, appName, event.code, sensitive = true)
+                                        inbox.onEvent(event)
+                                    }
+
+                                    is InboxEvent.Call -> {
+                                        dial(context, event.number)
+                                    }
+
                                     is InboxEvent.Open -> {
                                         stack.push(Route.Chat(event.threadId))
                                     }
@@ -412,11 +435,21 @@ private fun ComponentActivity.SystemBarsFor(light: Boolean) {
 
 private const val KEY_WAS_DEFAULT = "was_default"
 
+/** Bubble's App info page, where the ⋮ menu has "Allow restricted settings". */
+private fun openAppInfo(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    } catch (e: ActivityNotFoundException) {
+        // No settings app: nothing to open.
+    }
+}
+
 /** The inbox's ViewModel, shared by the inbox and the Codes and Money screens (their filter button reopens its menu). */
 @Composable
 private fun inboxViewModel(graph: AppGraph): InboxViewModel {
     val yesterday = stringResource(R.string.time_yesterday)
     val res = LocalResources.current
+    val monthSoFar = stringResource(R.string.money_month, "%s")
     val today = { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(LocalDate.now()) }
     return viewModel {
         InboxViewModel(
@@ -425,8 +458,13 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.messages,
             graph.settings,
             graph.smart,
+            graph.search,
+            graph.blocks,
+            graph.drafts.all(),
             graph.scheduler.waiting().map { it.size },
+            { graph.contacts.find(it).name ?: it },
             yesterday,
+            { month -> monthSoFar.format(month) },
             logLine = { kind, n ->
                 res.getQuantityString(
                     if (kind ==

@@ -26,17 +26,19 @@ class MmsStore(
     )
 
     /**
-     * Messages matching [selection], oldest first. Some phones (ColorOS) keep thousands of ordinary texts here, so
-     * this reads everything in a fixed number of queries, never one per message.
+     * The newest [limit] messages matching [selection], oldest first. Some phones (ColorOS) keep thousands of ordinary
+     * texts here, so this reads everything in a fixed number of queries, never one per message.
      */
     fun load(
         selection: String,
         args: Array<String> = emptyArray(),
+        limit: Int = Int.MAX_VALUE,
     ): List<Message> {
         val rows = mutableListOf<LongArray>()
         resolver
-            .query(Mms.CONTENT_URI, PROJECTION, "($selection) AND $REAL_MESSAGES", args, "date ASC")
-            ?.use { c -> while (c.moveToNext()) rows += LongArray(PROJECTION.size) { c.getLong(it) } }
+            .query(Mms.CONTENT_URI, PROJECTION, "($selection) AND $REAL_MESSAGES", args, "date DESC, _id DESC")
+            ?.use { c -> while (rows.size < limit && c.moveToNext()) rows += LongArray(PROJECTION.size) { c.getLong(it) } }
+        rows.reverse()
         if (rows.isEmpty()) return emptyList()
         val parts = partsOf(rows.map { it[0] })
         val addresses = threadAddresses(resolver)
@@ -59,6 +61,8 @@ class MmsStore(
             )
         }
     }
+
+    fun count(): Int = resolver.countRows(Mms.CONTENT_URI, REAL_MESSAGES)
 
     /** Id, conversation and time of each message matching [selection], without reading any content. */
     fun heads(selection: String = "1"): List<Triple<Long, Long, Long>> {

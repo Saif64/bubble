@@ -31,6 +31,7 @@ import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
+import io.github.saif64.bubble.notify.copyText
 import kotlinx.coroutines.launch
 
 /** Connects [ProfileScreen] to its ViewModel and to Android's contact editor, picker and conversation settings. */
@@ -45,7 +46,16 @@ fun ProfileRoute(
 ) {
     val vm =
         viewModel(key = "profile/$threadId") {
-            ProfileViewModel(threadId, graph.conversations, graph.contacts, graph.threadPrefs, graph.blocks, graph.notifier, graph.io)
+            ProfileViewModel(
+                threadId,
+                graph.conversations,
+                graph.contacts,
+                graph.threadPrefs,
+                graph.blocks,
+                graph.notifier,
+                graph.search,
+                graph.io,
+            )
         }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -58,6 +68,7 @@ fun ProfileRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             result.data?.data?.let { uri -> graph.contacts.picked(uri)?.let { vm.blockValue.setTextAndPlaceCursorAtEnd(it.number) } }
         }
+    val label = stringResource(R.string.profile_number)
     var picking by remember { mutableStateOf(false) }
 
     fun colour(argb: Int?) {
@@ -75,6 +86,11 @@ fun ProfileRoute(
 
                 ProfileEvent.Call -> {
                     state.callNumber?.let { dial(context, it) }
+                }
+
+                ProfileEvent.CopyNumber -> {
+                    // Sensitive, so Android's clipboard preview keeps it masked too.
+                    state.callNumber?.let { copyText(context, label, it, sensitive = true) }
                 }
 
                 ProfileEvent.Edit -> {

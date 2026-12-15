@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -13,24 +14,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,9 +54,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -90,12 +88,17 @@ import io.github.saif64.bubble.design.BubbleShapes
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ConfirmSheet
+import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
-import io.github.saif64.bubble.design.floatingSurface
+import io.github.saif64.bubble.design.pt
+import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
+import io.github.saif64.bubble.design.squashClickable
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.TextLink
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import kotlinx.coroutines.flow.drop
@@ -107,6 +110,8 @@ data class ChatUiState(
     /** Null for senders that can't be called back, like "bKash" or a group. */
     val callNumber: String? = null,
     val rows: List<ChatRow> = emptyList(),
+    /** How many messages [rows] were made from: long chats load a page at a time. */
+    val messageCount: Int = 0,
     /** The SIM this thread sends from; null on single-SIM phones, where no pill shows. */
     val sim: Sim? = null,
     /** Set once the draft needs more than one SMS. */
@@ -120,6 +125,8 @@ data class ChatUiState(
     val group: Boolean = false,
     /** A photo or contact waiting in the composer. */
     val attachment: Attachment? = null,
+    /** Set for a money sender: the chat opens on these, with the SMS one tab away. */
+    val receipts: List<ReceiptItem>? = null,
 )
 
 sealed interface ChatEvent {
@@ -136,6 +143,9 @@ sealed interface ChatEvent {
     data object Send : ChatEvent
 
     data object SwitchSim : ChatEvent
+
+    /** Scrolled near the oldest message loaded. */
+    data object Older : ChatEvent
 
     data class Retry(
         val id: Long,
@@ -183,11 +193,30 @@ sealed interface ChatEvent {
     /** The × on a photo waiting in the composer. */
     data object RemoveAttachment : ChatEvent
 
+    /** The "Copy ৳…" chip under a received amount. */
+    data class CopyText(
+        val text: String,
+    ) : ChatEvent
+
+    /** Tap on a web address, email or number inside a message. */
+    data class OpenLink(
+        val link: TextLink,
+    ) : ChatEvent
+
+    /** "Select text" in the long-press menu: the message on a sheet, to copy a part of it. */
+    data object SelectText : ChatEvent
+
+    /** "Remind me" in the long-press menu, or "Cancel reminder" when one is set. */
+    data object Remind : ChatEvent
+
     /** Tap on a scheduled (dashed) bubble. */
     data class EditScheduled(
         val id: Long,
     ) : ChatEvent
 }
+
+/** Older messages are asked for this many rows before the list runs out, so the scroll never has to wait. */
+internal const val NEAR_END = 30
 
 /** Text inside the thread uses the mockup's 1.3 line height. */
 private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp)
@@ -195,8 +224,6 @@ private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, 
 private val MetaText = threadText(11)
 private val CardText = threadText(14)
 
-// Outside the thread the mockup uses CSS's "normal" line height.
-private val NameText = BubbleType.Default.copy(fontSize = 11.sp)
 private val BadgeText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.Black)
 
 /** The approved "Chat" screen and screen 4's states in `design/screens.html`. */
@@ -209,6 +236,7 @@ fun ChatScreen(
     wallpaper: ChatWallpaper = ChatWallpaper(),
     avatarModifier: Modifier = Modifier,
     nameModifier: Modifier = Modifier,
+    quickReplies: List<String> = emptyList(),
 ) {
     val density = LocalDensity.current
     // Over a wallpaper the header and composer fade into a soft shade instead of the background colour.
@@ -217,6 +245,8 @@ fun ChatScreen(
     var composerHeight by remember { mutableStateOf(0.dp) }
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
+    var showReceipts by rememberSaveable { mutableStateOf(true) }
+    val receipts = state.receipts.takeIf { showReceipts }
     // Where each bubble is, so the long-press menu can lift it in place.
     val bounds = remember { mutableStateMapOf<Long, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -230,9 +260,14 @@ fun ChatScreen(
             .filter { !it }
             .collect { following = !list.canScrollForward }
     }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress && list.firstVisibleItemIndex < NEAR_END }
+            .filter { it }
+            .collect { onEvent(ChatEvent.Older) }
+    }
     // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
     var shownRows by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state.rows.size, headerHeight, composerHeight) {
+    LaunchedEffect(state.rows.size, headerHeight, composerHeight, receipts == null) {
         if (following && state.rows.isNotEmpty()) {
             // The new row is laid out behind the composer first; then the list rises by exactly its height.
             if (state.rows.size > shownRows && shownRows > 0) withFrameNanos { }
@@ -251,10 +286,22 @@ fun ChatScreen(
         // Everything behind the long-press menu blurs (screen 2).
         val behind = if (menu != null) Modifier.blur(3.dp) else Modifier
         Wallpaper(wallpaper, Modifier.matchParentSize().then(behind))
-        LazyColumn(
+        if (receipts != null) {
+            ReceiptList(
+                receipts,
+                PaddingValues(
+                    top = headerHeight + 8.dp,
+                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp,
+                ),
+                onCopy = { onEvent(ChatEvent.CopyText(it)) },
+                onOriginal = { showReceipts = false },
+                onOlder = { onEvent(ChatEvent.Older) },
+            )
+        }
+        if (receipts == null) LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().then(behind),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+            contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items(state.rows, key = { it.key }) {
@@ -268,8 +315,10 @@ fun ChatScreen(
             avatarModifier,
             nameModifier,
             Modifier.align(Alignment.TopCenter).then(behind).onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+            tabs = state.receipts?.let { { ReceiptTabs(showReceipts) { showReceipts = it } } },
         )
-        Composer(
+        // Nothing to type at a receipt.
+        if (receipts == null) Composer(
             draft = draft,
             placeholder =
                 stringResource(
@@ -291,6 +340,8 @@ fun ChatScreen(
             focus = focus,
             fade = fade,
             onSendLater = { onEvent(ChatEvent.SendLater) },
+            // Only a number can answer: bKash and groups get none.
+            quickReplies = if (state.callNumber != null && !state.group) quickReplies else emptyList(),
             modifier =
                 Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
                     composerHeight =
@@ -408,8 +459,48 @@ private fun MessageContent(
                 modifier = Modifier.clickable { onEvent(ChatEvent.Retry(row.id)) },
             )
         } else if (row.text.isNotEmpty() || row.attachments.isEmpty()) {
-            MessageBubble(row.text, row.outgoing, tail = row.tail, reaction = row.reaction, look = look)
+            MessageBubble(
+                row.text,
+                row.outgoing,
+                tail = row.tail,
+                reaction = row.reaction,
+                look = look,
+                highlight = row.amount?.range,
+                links = row.links,
+                onLink = { onEvent(ChatEvent.OpenLink(it)) },
+            )
         }
+    }
+}
+
+/** "Copy ৳1,200" under a received amount; it says Copied once tapped. */
+@Composable
+private fun CopyAmountChip(
+    amount: AmountSpan,
+    onEvent: (ChatEvent) -> Unit,
+) {
+    var copied by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(if (copied) R.string.chat_copied_amount else R.string.chat_copy_amount, taka(amount.minor))
+    Row(
+        Modifier
+            .padding(top = 6.pt)
+            .squashClickable(
+                Modifier.clip(CircleShape).background(BubbleColors.Surface).border(1.pt, BubbleColors.Border, CircleShape),
+            ) {
+                copied = true
+                onEvent(ChatEvent.CopyText(plainAmount(amount.minor)))
+            }.heightIn(min = 32.pt)
+            .padding(horizontal = 12.pt),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.pt),
+    ) {
+        Icon(
+            painterResource(if (copied) BubbleIcons.Check else BubbleIcons.Copy),
+            null,
+            tint = BubbleColors.TextPrimary,
+            modifier = Modifier.size(14.pt),
+        )
+        Text(label, style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold), color = BubbleColors.TextPrimary)
     }
 }
 
@@ -453,28 +544,32 @@ private fun BubbleRow(
                 },
         contentAlignment = if (row.outgoing) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Row(
-            modifier =
-                Modifier.combinedClickable(
-                    onClickLabel = if (failed) retry else null,
-                    onLongClickLabel = stringResource(R.string.chat_more_actions),
-                    onLongClick = { onEvent(ChatEvent.LongPress(row.id)) },
-                ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MessageContent(row, onEvent, Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) })
-            if (failed) {
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .size(20.dp)
-                        .background(BubbleColors.Destructive, CircleShape)
-                        .clearAndSetSemantics { contentDescription = notDelivered },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("!", style = BadgeText, color = BubbleColors.TextPrimary)
+        Column {
+            Row(
+                modifier =
+                    Modifier.combinedClickable(
+                        onClickLabel = if (failed) retry else null,
+                        onLongClickLabel = stringResource(R.string.chat_more_actions),
+                        onLongClick = { onEvent(ChatEvent.LongPress(row.id)) },
+                    ) { if (failed) onEvent(ChatEvent.Retry(row.id)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MessageContent(row, onEvent, Modifier.onGloballyPositioned { onBounds(row.id, it.boundsInRoot()) })
+                if (failed) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .background(BubbleColors.Destructive, CircleShape)
+                            .clearAndSetSemantics { contentDescription = notDelivered },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("!", style = BadgeText, color = BubbleColors.TextPrimary)
+                    }
                 }
             }
+            row.amount?.let { CopyAmountChip(it, onEvent) }
+            if (row.reminded) Meta(stringResource(R.string.chat_reminder_set), BubbleColors.TextSecondary, icon = BubbleIcons.Bell)
         }
     }
 }
@@ -538,6 +633,7 @@ private val InfoField.label
             InfoField.Parts -> R.string.chat_info_parts
         }
 
+/** One row (v2): back, the person, call. Messages fade out as they scroll up under it. */
 @Composable
 private fun Header(
     state: ChatUiState,
@@ -546,46 +642,69 @@ private fun Header(
     avatarModifier: Modifier,
     nameModifier: Modifier,
     modifier: Modifier,
+    tabs: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                // Messages fade out as they scroll up under the header.
-                .background(Brush.verticalGradient(0.8f to fade, 1f to Color.Transparent))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                // The buttons' 48dp touch targets add 5dp round each 38dp circle; the mockup pads 6/12/10.
-                .padding(start = 7.dp, end = 7.dp, top = 1.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
-    ) {
-        FloatingCircleButton(BubbleIcons.Back, stringResource(R.string.chat_back), { onEvent(ChatEvent.Back) }, iconSize = 20.dp)
-        Column(
+    Column(modifier.fillMaxWidth().background(fade)) {
+        Row(
             modifier =
                 Modifier
-                    .weight(1f)
-                    .padding(top = 5.dp)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.chat_open_profile),
-                    ) { onEvent(ChatEvent.Profile) },
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 12.pt, vertical = 6.pt),
+            horizontalArrangement = Arrangement.spacedBy(10.pt),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(state.title, state.photoUri, 42.dp, avatarModifier)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.chat_name, state.title),
-                style = NameText,
-                color = BubbleColors.TextBright,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = nameModifier.floatingSurface(RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+            FloatingCircleButton(
+                BubbleIcons.Back,
+                stringResource(R.string.chat_back),
+                { onEvent(ChatEvent.Back) },
+                size = 44.pt,
+                iconSize = 20.pt,
+                tint = BubbleColors.TextPrimary,
             )
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_open_profile)) {
+                        onEvent(ChatEvent.Profile)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.pt),
+            ) {
+                Avatar(state.title, state.photoUri, 40.pt, avatarModifier)
+                Column {
+                    Text(
+                        state.title,
+                        style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.ptSp),
+                        color = BubbleColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = nameModifier,
+                    )
+                    Text(
+                        when {
+                            state.group -> stringResource(R.string.chat_subtitle_group)
+                            state.sim != null -> stringResource(R.string.chat_subtitle_sim, state.sim.slot)
+                            else -> stringResource(R.string.chat_subtitle_sms)
+                        },
+                        style = BubbleType.Default.copy(fontSize = 13.ptSp),
+                        color = BubbleColors.TextSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (state.callNumber != null) {
+                FloatingCircleButton(
+                    BubbleIcons.Call,
+                    stringResource(R.string.chat_call),
+                    { onEvent(ChatEvent.Call) },
+                    size = 44.pt,
+                    iconSize = 19.pt,
+                    tint = BubbleColors.TextPrimary,
+                )
+            }
         }
-        if (state.callNumber != null) {
-            FloatingCircleButton(BubbleIcons.Call, stringResource(R.string.chat_call), { onEvent(ChatEvent.Call) })
-        } else {
-            Spacer(Modifier.size(48.dp))
-        }
+        tabs?.invoke()
+        HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
     }
 }

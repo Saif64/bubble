@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,17 +56,23 @@ data class FilterEntry(
 object Filters {
     const val ALL = "All"
     const val SCHEDULED = "Scheduled"
+    const val UNREAD = "Unread"
 
     fun label(key: String): Int =
         when (key) {
             SmartCategory.People.name -> R.string.filter_people
             SmartCategory.Codes.name -> R.string.filter_codes
             SmartCategory.Money.name -> R.string.filter_money
+            SmartCategory.Deliveries.name -> R.string.filter_deliveries
+            SmartCategory.Bills.name -> R.string.filter_bills
+            SmartCategory.Updates.name -> R.string.filter_updates
             SmartCategory.Promos.name -> R.string.filter_promos
             SmartCategory.Unknown.name -> R.string.filter_unknown
             SmartRepository.BLOCKED -> R.string.filter_blocked
             SCHEDULED -> R.string.filter_scheduled
-            else -> R.string.filter_all
+            UNREAD -> R.string.filter_unread
+            // A home section's "See all", which isn't in the menu.
+            else -> HomeSection.entries.find { it.filter == key }?.label ?: R.string.filter_all
         }
 
     fun icon(key: String): Int =
@@ -71,10 +80,14 @@ object Filters {
             SmartCategory.People.name -> BubbleIcons.Users
             SmartCategory.Codes.name -> BubbleIcons.Key
             SmartCategory.Money.name -> BubbleIcons.Money
+            SmartCategory.Deliveries.name -> BubbleIcons.Delivery
+            SmartCategory.Bills.name -> BubbleIcons.Bill
+            SmartCategory.Updates.name -> BubbleIcons.Updates
             SmartCategory.Promos.name -> BubbleIcons.Tag
             SmartCategory.Unknown.name -> BubbleIcons.Unknown
             SmartRepository.BLOCKED -> BubbleIcons.Block
             SCHEDULED -> BubbleIcons.Scheduled
+            UNREAD -> BubbleIcons.Unread
             else -> BubbleIcons.Chat
         }
 }
@@ -102,7 +115,10 @@ fun BoxScope.FilterMenu(
             .width(IntrinsicSize.Max)
             .widthIn(min = 220.dp)
             .dropShadow(shape, Shadow(radius = 30.dp, color = Color.Black, offset = DpOffset(0.dp, 12.dp), alpha = 0.8f))
-            .background(BubbleColors.Surface2, shape),
+            .background(BubbleColors.Surface2, shape)
+            // Twelve lines don't fit every phone.
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         entries.forEachIndexed { i, entry ->
             val on = entry.key == selected

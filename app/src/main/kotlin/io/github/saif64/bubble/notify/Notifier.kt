@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.RingtoneManager
+import android.net.Uri
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -37,7 +38,6 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
-import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.avatarColor
@@ -46,6 +46,7 @@ import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.smart.mobileIn
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.mms.MmsService
 
@@ -69,6 +70,8 @@ class Notifier(
                 channel(MESSAGES, R.string.channel_messages, NotificationManagerCompat.IMPORTANCE_HIGH),
                 channel(CODES, R.string.channel_codes, NotificationManagerCompat.IMPORTANCE_HIGH),
                 channel(MONEY, R.string.channel_money, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(DELIVERIES, R.string.channel_deliveries, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+                channel(UPDATES, R.string.channel_updates, NotificationManagerCompat.IMPORTANCE_DEFAULT),
                 channel(PROMOS, R.string.channel_promos, NotificationManagerCompat.IMPORTANCE_LOW),
                 channel(UNKNOWN, R.string.channel_unknown, NotificationManagerCompat.IMPORTANCE_DEFAULT),
                 channel(OTHER, R.string.channel_other, NotificationManagerCompat.IMPORTANCE_DEFAULT),
@@ -130,6 +133,12 @@ class Notifier(
                 code?.let { builder.addAction(copyAction(threadId, it)) }
             }
 
+            SmartCategory.Deliveries -> {
+                mobileIn(sms.body)?.let { builder.addAction(callAction(threadId, it)) }
+                // A rider texting from their own number can be answered; "REDX" can't.
+                if (sms.address.none(Char::isLetter)) builder.addAction(replyAction(threadId, sms.address, name, options.quickReplies))
+            }
+
             SmartCategory.People, SmartCategory.Unknown -> {
                 builder.addAction(replyAction(threadId, sms.address, name, options.quickReplies))
             }
@@ -149,6 +158,41 @@ class Notifier(
             base(OTHER, message.threadId)
                 .setContentTitle(context.getString(R.string.notify_not_sent_title, name))
                 .setContentText(message.body)
+                .build(),
+        )
+    }
+
+    /** "Remind me": the message again, on the Messages channel so it is heard. A tap opens its chat. */
+    fun onReminder(message: Message) {
+        val name = contacts.find(message.address).name ?: message.address
+        val body = message.body.ifEmpty { MmsService.PHOTO }
+        post(
+            TAG_REMINDER,
+            message.id.toInt(),
+            base(MESSAGES, message.threadId)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentTitle(context.getString(R.string.notify_reminder, name))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPublicVersion(publicVersion(MESSAGES, 1))
+                .build(),
+        )
+    }
+
+    /** A reply typed in a notification couldn't be stored: shows it in full, so it can be typed or copied again. */
+    fun onReplyNotSaved(
+        threadId: Long,
+        address: String,
+        reply: String,
+    ) {
+        val name = contacts.find(address).name ?: address
+        post(
+            TAG_FAILED,
+            -threadId.toInt(),
+            base(OTHER, threadId)
+                .setContentTitle(context.getString(R.string.notify_reply_not_saved_title, name))
+                .setContentText(reply)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(reply))
                 .build(),
         )
     }
@@ -252,6 +296,23 @@ class Notifier(
                 putExtra(NotificationActionReceiver.EXTRA_CODE, code)
             },
         ).build()
+
+    /** Opens the dialer with the number filled in, so Bubble needs no call permission. */
+    private fun callAction(
+        threadId: Long,
+        number: String,
+    ) = NotificationCompat.Action
+        .Builder(
+            IconCompat.createWithResource(context, BubbleIcons.Call),
+            context.getString(R.string.notify_call),
+            PendingIntent.getActivity(
+                context,
+                (threadId * 4 + 3).toInt(),
+                Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_CALL)
+        .build()
 
     private fun markReadAction(threadId: Long) =
         NotificationCompat.Action
@@ -367,29 +428,19 @@ class Notifier(
         importance: Int,
     ) = NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build()
 
-    private fun IncomingSms.asMessage(threadId: Long) =
-        Message(
-            id = -1,
-            threadId = threadId,
-            address = address,
-            body = body,
-            date = receivedAt,
-            dateSent = sentAt,
-            outgoing = false,
-            status = MessageStatus.Received,
-            subId = subId,
-        )
-
     companion object {
         const val MESSAGES = "messages"
         const val CODES = "codes"
         const val MONEY = "money"
+        const val DELIVERIES = "deliveries"
+        const val UPDATES = "updates"
         const val PROMOS = "promos"
         const val UNKNOWN = "unknown"
         const val OTHER = "other"
         const val TAG_THREAD = "thread"
         private const val TAG_UNSAVED = "unsaved"
         private const val TAG_FAILED = "failed"
+        private const val TAG_REMINDER = "reminder"
         private const val MAX_MESSAGES = 8
         private const val AVATAR_PX = 128
 
@@ -397,6 +448,8 @@ class Notifier(
             when (category) {
                 SmartCategory.Codes -> CODES
                 SmartCategory.Money -> MONEY
+                SmartCategory.Deliveries -> DELIVERIES
+                SmartCategory.Bills, SmartCategory.Updates -> UPDATES
                 SmartCategory.Promos -> PROMOS
                 SmartCategory.Unknown -> UNKNOWN
                 SmartCategory.People -> MESSAGES

@@ -6,7 +6,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+
+// Building a formatter costs far more than using one, and lists format hundreds of times.
+private val formatters = ConcurrentHashMap<Pair<String, Locale>, DateTimeFormatter>()
+
+private fun pattern(
+    pattern: String,
+    locale: Locale,
+) = formatters.getOrPut(pattern to locale) { DateTimeFormatter.ofPattern(pattern, locale) }
+
+private fun shortTime(locale: Locale) =
+    formatters.getOrPut("" to locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
 
 /** Inbox timestamps like the mockups: "9:12", "Yesterday", "Mon", "4 Dec". */
 fun listTime(
@@ -19,10 +31,10 @@ fun listTime(
     val time = Instant.ofEpochMilli(millis).atZone(zone)
     val days = ChronoUnit.DAYS.between(time.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
     return when {
-        days <= 0 -> time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+        days <= 0 -> time.format(shortTime(locale))
         days == 1L -> yesterday
-        days < 7 -> time.format(DateTimeFormatter.ofPattern("EEE", locale))
-        else -> time.format(DateTimeFormatter.ofPattern("d MMM", locale))
+        days < 7 -> time.format(pattern("EEE", locale))
+        else -> time.format(pattern("d MMM", locale))
     }
 }
 
@@ -45,13 +57,13 @@ fun chatStamp(
 ): String {
     val time = Instant.ofEpochMilli(millis).atZone(zone)
     val days = ChronoUnit.DAYS.between(time.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
-    val clock = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    val clock = time.format(shortTime(locale))
     val day =
         when {
             days <= 0 -> today
             days == 1L -> yesterday
-            days < 7 -> time.format(DateTimeFormatter.ofPattern("EEE", locale))
-            else -> time.format(DateTimeFormatter.ofPattern("d MMM", locale))
+            days < 7 -> time.format(pattern("EEE", locale))
+            else -> time.format(pattern("d MMM", locale))
         }
     return "$day $clock"
 }

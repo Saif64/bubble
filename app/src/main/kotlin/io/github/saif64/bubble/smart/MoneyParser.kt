@@ -49,13 +49,20 @@ internal object MoneyParser {
     /** True when the SMS reports a completed transaction (as opposed to an offer from the same sender). */
     fun isTransaction(text: String): Boolean = transactionMarker.containsMatchIn(text)
 
-    private fun amountMinor(text: String): Long? =
+    private fun amountMinor(text: String): Long? = mainMatch(text)?.let { toMinor(it.groupValues[1]) }
+
+    /** The first amount that isn't a fee or a balance. */
+    private fun mainMatch(text: String): MatchResult? =
         (prefixed.findAll(text) + suffixed.findAll(text))
             .sortedBy { it.range.first }
             .firstOrNull { m ->
                 val before = text.substring(max(0, m.range.first - 16), m.range.first).lowercase()
                 !secondaryLabel.containsMatchIn(before)
-            }?.let { toMinor(it.groupValues[1]) }
+            }
+
+    /** Where the main amount sits in [text], currency included, and its value in poisha: for highlighting it. */
+    fun mainAmount(text: String): Pair<IntRange, Long>? =
+        mainMatch(text)?.let { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
 
     private fun direction(text: String): MoneyDirection? {
         val m = direction.find(text) ?: return null

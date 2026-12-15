@@ -3,9 +3,9 @@ package io.github.saif64.bubble.smart
 /**
  * Sorts one SMS into a smart inbox category, on the device and deterministically (spec §10).
  *
- * Order: Codes, then Money, then Promos, then Unknown, then People. The caller applies a saved
- * "Move to …" override and block rules before calling this. Pure Kotlin with no Android calls, and
- * it doesn't log, so it is safe to run in the receive path.
+ * Order: Codes, Money, Deliveries, Bills, Promos, Updates for businesses; Unknown or People for numbers. A business
+ * text is a promo only when it reads like one. The caller applies block rules and a saved "Move to …".
+ * Pure Kotlin with no Android calls, and it doesn't log, so it is safe to run in the receive path.
  */
 object SmartClassifier {
     private val promoWords =
@@ -13,6 +13,32 @@ object SmartClassifier {
             """(?<![a-z])(?:offer|discount|cashback|bonus|free|win|winner|gift|deal|sale|limited""" +
                 """|unsubscribe|dial|pack|buy|reward|campaign|prize|exclusive)(?![a-z])""" +
                 """|[0-9]\s*(?:mb|gb|%)|\*[0-9]+[*#0-9]*#|অফার|ডিসকাউন্ট|ক্যাশব্যাক|বোনাস|ফ্রি|জিতুন|উপহার|প্যাক|ডায়াল|ক্যাম্পেইন|পুরস্কার|ছাড়""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** Wording only an offer uses: it makes a text a promo even when it also mentions a delivery or a bill. */
+    private val offerWords =
+        Regex(
+            """(?<![a-z])(?:offer|discount|cashback|bonus|free|win|winner|won|prize|voucher|sale|campaign|promo)(?![a-z])""" +
+                """|অফার|ডিসকাউন্ট|ক্যাশব্যাক|বোনাস|ফ্রি|জিতুন|ক্যাম্পেইন|পুরস্কার|ছাড়(?!া)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val deliveryWords =
+        Regex(
+            """(?<![a-z])(?:parcel|shipment|consignment|courier|out for delivery|delivery (?:man|agent|hero|rider)""" +
+                """|(?:your|the) (?:order|rider|package)|(?:been|be|is) delivered)(?![a-z])""" +
+                """|পার্সেল|কুরিয়ার|ডেলিভারি|আপনার অর্ডার""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val billWords =
+        Regex(
+            """(?<![a-z])(?:bill|due date|last date|overdue|payable|prepaid token|meter)(?![a-z])""" +
+                """|(?<![a-z])(?:your|new|main|current)(?: [a-z]+)? balance""" +
+                """|(?<![a-z])(?:recharge|top[- ]?up).{0,40}(?:success|complet)""" +
+                """|(?<![a-z])your .{0,40}expire""" +
+                """|বিল|রিচার্জ.{0,40}সফল|মেয়াদ.{0,20}শেষ""",
             RegexOption.IGNORE_CASE,
         )
 
@@ -35,12 +61,19 @@ object SmartClassifier {
             val money = MoneyParser.parse(text)
             return SmartResult(SmartCategory.Money, amountMinor = money.amountMinor, direction = money.direction)
         }
-        val alphanumeric = Senders.isAlphanumeric(sender)
-        return when {
-            alphanumeric && !Senders.isKnown(sender) -> SmartResult(SmartCategory.Promos)
-            promo && (alphanumeric || Senders.isShortCode(sender)) -> SmartResult(SmartCategory.Promos)
-            !alphanumeric && !isKnownContact && !hasOutgoing -> SmartResult(SmartCategory.Unknown)
-            else -> SmartResult(SmartCategory.People)
-        }
+        val business = Senders.isAlphanumeric(sender) || (Senders.isShortCode(sender) && !isKnownContact)
+        val stranger = !business && !isKnownContact && !hasOutgoing
+        val offer = offerWords.containsMatchIn(text)
+        val delivery = !offer && (deliveryWords.containsMatchIn(text) || Senders.isCourier(sender))
+        return SmartResult(
+            when {
+                delivery && (business || stranger) -> SmartCategory.Deliveries
+                stranger -> SmartCategory.Unknown
+                !business -> SmartCategory.People
+                !offer && billWords.containsMatchIn(text) -> SmartCategory.Bills
+                promo || offer -> SmartCategory.Promos
+                else -> SmartCategory.Updates
+            },
+        )
     }
 }

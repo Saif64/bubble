@@ -4,6 +4,10 @@ import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.chatStamp
+import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.TextLink
+import io.github.saif64.bubble.smart.linksIn
+import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.smsParts
 import java.time.ZoneId
@@ -32,6 +36,11 @@ sealed interface ChatRow {
         val attachments: List<Attachment> = emptyList(),
         /** An MMS still to be downloaded. */
         val downloadable: Boolean = false,
+        /** The amount a received text asks about or reports, to highlight and copy. */
+        val amount: AmountSpan? = null,
+        val links: List<TextLink> = emptyList(),
+        /** "Remind me" is set on it. */
+        val reminded: Boolean = false,
     ) : ChatRow {
         override val key = "m$id"
     }
@@ -71,6 +80,14 @@ sealed interface ChatRow {
     }
 }
 
+data class AmountSpan(
+    val range: IntRange,
+    val minor: Long,
+)
+
+private fun amountIn(m: Message): AmountSpan? =
+    if (m.outgoing) null else MoneyParser.mainAmount(normalizeDigits(m.body))?.let { (range, minor) -> AmountSpan(range, minor) }
+
 enum class InfoField { Sent, Received, Delivered, From, To, Parts }
 
 data class InfoEntry(
@@ -97,6 +114,7 @@ fun chatRows(
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
     local: Map<Long, String> = emptyMap(),
+    reminded: Set<Long> = emptySet(),
 ): List<ChatRow> {
     val reactions = HashMap(local)
     val messages = mutableListOf<Message>()
@@ -132,6 +150,9 @@ fun chatRows(
                 reaction = reactions[m.id],
                 attachments = m.attachments,
                 downloadable = m.downloadable,
+                amount = amountIn(m),
+                links = linksIn(m.body),
+                reminded = m.id in reminded,
             )
         when {
             m.status == MessageStatus.Failed -> rows += ChatRow.Failed(m.id)

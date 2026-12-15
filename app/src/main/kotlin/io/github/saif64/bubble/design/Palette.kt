@@ -26,71 +26,88 @@ data class Palette(
     val textTertiary: Color,
     val incomingBubble: Color,
     val toggleOff: Color,
-    val accent: Color = BubbleColors.Green,
-    val onAccent: Color = Color(0xFF00210C),
+    val accent: Color = Color(0xFF8FA3FF),
+    val onAccent: Color = Color(0xFF111113),
+    /** Lime: codes and amounts (v2). */
+    val highlight: Color = Color(0xFFD4F54A),
+    val onHighlight: Color = Color(0xFF111113),
+    /** Text for money that came in. */
+    val moneyIn: Color = Color(0xFF4BE07A),
+    /** The solid button: New, and the code ticket's Copy. */
+    val ink: Color = Color(0xFFF3F3EE),
+    val onInk: Color = Color(0xFF111113),
     val light: Boolean = false,
     val highContrast: Boolean = false,
 )
 
-/** The approved design (spec §6). */
+/** v2's darkest theme (spec `2026-12-13-bubble-v2-design.md`); Dark lifts its surfaces. */
 val BlackPalette =
     Palette(
         background = Color(0xFF000000),
-        surface = Color(0xFF1C1C1E),
-        surface2 = Color(0xFF2C2C2E),
-        surface3 = Color(0xFF3A3A3C),
+        surface = Color(0xFF161618),
+        surface2 = Color(0xFF232326),
+        surface3 = Color(0xFF303036),
         sheet = Color(0xFF0C0C0D),
         muted = Color(0xFF48484A),
-        chipFill = Color(0xFF173D24),
-        border = Color(0x1AFFFFFF),
-        separator = Color(0xFF2C2C2E),
-        textPrimary = Color(0xFFFFFFFF),
+        chipFill = Color(0xFF1A2547),
+        border = Color(0xFF26262A),
+        separator = Color(0xFF26262A),
+        textPrimary = Color(0xFFF3F3EE),
         textBright = Color(0xFFE5E5EA),
         textSoft = Color(0xFFC7C7CC),
         iconSoft = Color(0xFFAEAEB2),
-        textSecondary = Color(0xFF8E8E93),
-        textTertiary = Color(0xFF636366),
-        incomingBubble = Color(0xFF262628),
+        textSecondary = Color(0xFFA6A6AD),
+        textTertiary = Color(0xFF8E8E95),
+        incomingBubble = Color(0xFF1F1F22),
         toggleOff = Color(0xFF39393D),
     )
 
 private val DarkPalette =
     BlackPalette.copy(
-        background = Color(0xFF141416),
-        surface = Color(0xFF232326),
-        surface2 = Color(0xFF303033),
-        surface3 = Color(0xFF3E3E41),
-        sheet = Color(0xFF1B1B1D),
-        separator = Color(0xFF303033),
-        incomingBubble = Color(0xFF2E2E31),
+        background = Color(0xFF121214),
+        surface = Color(0xFF1C1C1F),
+        surface2 = Color(0xFF2A2A2E),
+        surface3 = Color(0xFF38383D),
+        sheet = Color(0xFF171719),
+        border = Color(0xFF2C2C30),
+        separator = Color(0xFF2C2C30),
+        incomingBubble = Color(0xFF26262A),
     )
 
 private val LightPalette =
     Palette(
-        background = Color(0xFFFFFFFF),
-        surface = Color(0xFFF2F2F7),
-        surface2 = Color(0xFFE9E9EE),
-        surface3 = Color(0xFFD9D9DE),
-        sheet = Color(0xFFF9F9FB),
-        muted = Color(0xFFC4C4C9),
-        chipFill = Color(0xFFD7F5DF),
-        border = Color(0x14000000),
-        separator = Color(0xFFE0E0E5),
-        textPrimary = Color(0xFF000000),
-        textBright = Color(0xFF1C1C1E),
-        textSoft = Color(0xFF3A3A3C),
-        iconSoft = Color(0xFF55555A),
-        textSecondary = Color(0xFF6C6C70),
-        textTertiary = Color(0xFF8E8E93),
-        incomingBubble = Color(0xFFE9E9EB),
-        toggleOff = Color(0xFFD1D1D6),
+        background = Color(0xFFF3F3EE),
+        surface = Color(0xFFFFFFFF),
+        surface2 = Color(0xFFECECE6),
+        surface3 = Color(0xFFDEDED7),
+        sheet = Color(0xFFFAFAF6),
+        muted = Color(0xFFC4C4C0),
+        chipFill = Color(0xFFE0E5FF),
+        border = Color(0xFFE3E3DC),
+        separator = Color(0xFFE3E3DC),
+        textPrimary = Color(0xFF111113),
+        textBright = Color(0xFF1C1C1F),
+        textSoft = Color(0xFF3A3A40),
+        iconSoft = Color(0xFF55555C),
+        textSecondary = Color(0xFF55555C),
+        textTertiary = Color(0xFF6A6A71),
+        incomingBubble = Color(0xFFFFFFFF),
+        toggleOff = Color(0xFFD6D6CF),
+        accent = Color(0xFF2D4BFF),
+        onAccent = Color(0xFFFFFFFF),
+        moneyIn = Color(0xFF0F7A3A),
+        ink = Color(0xFF111113),
+        onInk = Color(0xFFFFFFFF),
         light = true,
     )
+
+/** The theme's own accent, before the user's choice. */
+fun themeAccent(light: Boolean): Color = if (light) LightPalette.accent else BlackPalette.accent
 
 /** The "Their bubbles" swatches, and their light-theme versions. The first is the theme's own. */
 fun theirBubbles(light: Boolean) = if (light) TheirBubblesLight else TheirBubbles
 
-private val TheirBubbles = listOf(Color(0xFF262628), Color(0xFF3A3A3C), Color(0xFF1C2A3A), Color(0xFF2A1F33))
+private val TheirBubbles = listOf(Color(0xFF1F1F22), Color(0xFF3A3A3C), Color(0xFF1C2A3A), Color(0xFF2A1F33))
 private val TheirBubblesLight = listOf(Color(0xFFE9E9EB), Color(0xFFD6D6DB), Color(0xFFDBEAF9), Color(0xFFEEE0F6))
 
 fun paletteOf(

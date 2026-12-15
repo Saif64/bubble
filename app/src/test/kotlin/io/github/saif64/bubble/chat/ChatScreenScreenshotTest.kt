@@ -2,7 +2,9 @@ package io.github.saif64.bubble.chat
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.MessageStatus
+import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import io.github.saif64.bubble.testing.PHONE
@@ -152,6 +154,28 @@ class ChatScreenScreenshotTest {
             )
         }
 
+    private val amounts =
+        ChatFixtures.mockup.copy(
+            rows =
+                ChatFixtures.mockup.rows +
+                    ChatRow.Bubble(
+                        6,
+                        "৳1,200 for both",
+                        outgoing = false,
+                        tail = true,
+                        gap = true,
+                        status = MessageStatus.Received,
+                        amount = AmountSpan(0..5, 120_000),
+                    ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun chat_412x915_lightAmountAndReplies() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
+            ChatScreen(amounts, TextFieldState(), {}, quickReplies = listOf("On it", "How much each?", "Sent!"))
+        }
+
     @Test
     @Config(qualifiers = PHONE)
     fun chat_412x915_deleteMessage() = compose.snap { ChatScreen(ChatFixtures.mockup.copy(deleting = 3), TextFieldState(), {}) }
@@ -160,4 +184,35 @@ class ChatScreenScreenshotTest {
         org.junit.Assert.assertEquals("2500", plainAmount(250_000))
         org.junit.Assert.assertEquals("8140.50", plainAmount(814_050))
     }
+
+    private val bkash =
+        ChatUiState(
+            title = "bKash",
+            receipts =
+                listOf(
+                    ReceiptItem(
+                        4, "Cash In", "Today 9:12 AM", "+৳2,500", incoming = true, fee = "৳0", balance = "৳14,210.40",
+                        trxId = "BLC4J9K2QX", party = "01712XXX512", text = "Cash In Tk 2,500.00 successful.",
+                    ),
+                    ReceiptItem(
+                        3, "Send Money", "Thu 7:48 PM", "−৳3,000", incoming = false, balance = "৳11,710.40",
+                        party = "01552XXX087", text = "Send Money Tk 3,000.00 successful.",
+                    ),
+                    ReceiptItem(2, "Recharge", "8 Dec 1:30 PM", "−৳500", incoming = false, balance = "৳14,710.40", text = "Recharge"),
+                    ReceiptItem(1, "", "2 Dec 6:05 PM", "", incoming = false, text = "Dial *247# to check your account."),
+                ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun receipts_412x915() = compose.snap { ChatScreen(bkash, TextFieldState(), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun receipts_412x915_light() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { ChatScreen(bkash, TextFieldState(), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun receipts_360x800_font130() = compose.snap(fontScale = 1.3f) { ChatScreen(bkash, TextFieldState(), {}) }
 }

@@ -15,6 +15,7 @@ import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.maskedNumber
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.sms.carrierOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ class ProfileViewModel(
     private val prefs: ThreadPrefsRepository,
     private val blocks: BlockRepository,
     private val notifier: Notifier,
+    private val index: SearchIndex,
     private val io: CoroutineDispatcher,
 ) : ViewModel() {
     /** What the Block sheet will block; prefilled with this person's number. */
@@ -72,9 +74,10 @@ class ProfileViewModel(
                     if (address == null) {
                         c?.addresses?.joinToString(", ").orEmpty()
                     } else {
-                        listOfNotNull(info.label, carrierOf(address), maskedNumber(address)).joinToString(" · ")
+                        listOfNotNull(info.label, carrierOf(address)).joinToString(" · ")
                     },
-                callNumber = address?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) },
+                maskedNumber = address?.takeIf(::isNumber)?.let(::maskedNumber),
+                callNumber = address?.takeIf(::isNumber),
                 address = address,
                 pinned = p.pinnedAt != null,
                 muted = p.mutedUntil != null,
@@ -106,13 +109,18 @@ class ProfileViewModel(
     /** Every Android thread of this chat, and every spelling of its sender (ADR-008). */
     private fun threads() = conversation.value?.threadIds ?: listOf(threadId)
 
+    private fun isNumber(address: String) = address.any(Char::isDigit) && address.none(Char::isLetter)
+
     private fun senderNames() = listOfNotNull(address) + conversation.value?.aliases.orEmpty()
 
     /** Opens the Block sheet with the number filled in, or unblocks straight away when already blocked. */
     fun block() {
         val address = address ?: return
         if (state.value.blocked) {
-            launch { senderNames().forEach { blocks.unblockNumber(it) } }
+            launch {
+                senderNames().forEach { blocks.unblockNumber(it) }
+                refile()
+            }
         } else {
             blockValue.setTextAndPlaceCursorAtEnd(address)
             sheet.value = ProfileSheet.Block
@@ -128,8 +136,12 @@ class ProfileViewModel(
             blocks.block(type, value)
             // Blocking the sender blocks every spelling of it.
             if (type == BlockType.Number && value == address) conversation.value?.aliases?.forEach { blocks.block(type, it) }
+            refile()
         }
     }
+
+    /** Moves the chat into or out of Spam & blocked now, not when its next text comes. */
+    private suspend fun refile() = withContext(io) { index.refile(threads()) }
 
     fun askDelete() {
         sheet.value = ProfileSheet.Delete
