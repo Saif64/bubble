@@ -125,7 +125,7 @@ class InboxViewModel(
                 when (sel.filter) {
                     Filters.ALL -> inAll(c.threadId)
                     Filters.UNREAD -> c.unread && cats[c.threadId] != SmartRepository.BLOCKED
-                    Filters.SERVICES -> cats[c.threadId] in SERVICES
+                    Filters.SERVICES -> cats[c.threadId] in SERVICES || (!s.promosOutOfInbox && cats[c.threadId] == SmartCategory.Promos.name)
                     else -> cats[c.threadId] == sel.filter
                 }
             val home = sel.filter == Filters.ALL && !sel.on

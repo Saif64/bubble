@@ -324,10 +324,8 @@ private fun LazyListScope.homeItems(
     onEvent: (InboxEvent) -> Unit,
     placement: FiniteAnimationSpec<IntOffset>,
 ) {
-    home.featured?.let { featured ->
-        item(key = featured.threadId) {
-            Box(Modifier.animateItem(placementSpec = placement)) { FeaturedCard(featured, home.featuredNew, home.featuredCategory, onEvent) }
-        }
+    if (home.stack.isNotEmpty()) {
+        item(key = "stack") { Box(Modifier.animateItem(placementSpec = placement)) { UnreadStack(home.stack, onEvent) } }
     }
     if (home.pinned.isNotEmpty()) {
         item(key = "pinned-title") { SectionTitle(stringResource(R.string.inbox_pinned)) }
@@ -356,7 +354,7 @@ private fun LazyListScope.homeItems(
         }
     }
     val moreServices = home.servicesCount > home.services.size
-    val folded = listOfNotNull(home.servicesCount.takeIf { moreServices }, home.promos.takeIf { it > 0 }, home.unknown.takeIf { it > 0 }, home.month).size
+    val folded = listOf(moreServices, home.promos > 0, home.unknown > 0, home.month != null).count { it }
     val rows = home.services.size + folded
     if (rows == 0) return
     item(key = "services-title") { SectionTitle(stringResource(R.string.inbox_services), home.servicesUnread, onEvent) }

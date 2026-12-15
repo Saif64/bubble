@@ -9,6 +9,9 @@ const val PEOPLE_SHOWN = 5
 /** The Services section lists this many; "See all" opens the rest. */
 const val SERVICES_SHOWN = 5
 
+/** How many unread chats the big cards go through. */
+const val STACK_SHOWN = 8
+
 /** The categories behind the Services section, besides promos the user keeps in the inbox. */
 val SERVICES =
     setOf(
@@ -50,10 +53,8 @@ data class HomeRow(
 data class Home(
     val date: String,
     val digest: Digest = Digest(),
-    /** The newest unread chat that isn't a promo, pinned or not, as the big card on top. */
-    val featured: ConversationItem? = null,
-    val featuredNew: Int = 0,
-    val featuredCategory: String = SmartCategory.People.name,
+    /** The unread chats that aren't promos, newest first and pinned or not, up to [STACK_SHOWN]: the stack of big cards. */
+    val stack: List<UnreadCard> = emptyList(),
     /** Pinned chats of any kind, in pin order: the card grid. */
     val pinned: List<HomeRow> = emptyList(),
     /** The newest unpinned people, up to [PEOPLE_SHOWN]. */
@@ -69,6 +70,16 @@ data class Home(
     /** The unread chats each section's "Mark read" clears, hidden rows included. */
     val peopleUnread: List<Long> = emptyList(),
     val servicesUnread: List<Long> = emptyList(),
+) {
+    /** The card on top. The others are also in their sections; this one isn't. */
+    val featured: ConversationItem? get() = stack.firstOrNull()?.item
+}
+
+/** One big card: an unread chat, how many texts wait in it, and its category. */
+data class UnreadCard(
+    val item: ConversationItem,
+    val count: Int,
+    val category: String,
 )
 
 /** One chat with what the home screen needs to sort it. */
@@ -97,7 +108,8 @@ fun homeOf(
 ): Home {
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
     val people = shown.filter { it.category == SmartCategory.People.name }
-    val featured = shown.firstOrNull { it.item.unread && it.category != SmartCategory.Promos.name && !it.onTicket }
+    val waiting = shown.filter { it.item.unread && it.category != SmartCategory.Promos.name && !it.onTicket }
+    val featured = waiting.firstOrNull()
     val loose = shown.filter { it.pinnedAt == null && it != featured }
     val listed = loose.filter { it.category == SmartCategory.People.name }
     val services =
@@ -110,9 +122,7 @@ fun homeOf(
     return Home(
         date = date,
         digest = digestOf(shown),
-        featured = featured?.item,
-        featuredNew = featured?.unreadCount?.coerceAtLeast(1) ?: 0,
-        featuredCategory = featured?.category ?: SmartCategory.People.name,
+        stack = waiting.take(STACK_SHOWN).map { UnreadCard(it.item, it.unreadCount.coerceAtLeast(1), it.category) },
         pinned = shown.filter { it.pinnedAt != null && it != featured }.sortedBy { it.pinnedAt }.map { it.row() },
         people = listed.take(PEOPLE_SHOWN).map { it.row() },
         peopleCount = people.size,

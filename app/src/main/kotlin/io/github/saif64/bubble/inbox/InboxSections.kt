@@ -188,16 +188,17 @@ internal fun SectionTitle(
 /** The newest unread chat: the big accent card with the text itself, and a call button for a rider's number. */
 @Composable
 internal fun FeaturedCard(
-    item: ConversationItem,
-    count: Int,
-    category: String,
+    card: UnreadCard,
+    /** The top card's picture and name fly to its chat; a card further down is also a row, which flies instead. */
+    flies: Boolean,
     onEvent: (InboxEvent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val (item, count, category) = card
     val ink = BubbleColors.OnAccent
     val label = if (category == SmartCategory.People.name) null else stringResource(Filters.label(category))
     Column(
-        Modifier
-            .padding(horizontal = 16.pt, vertical = 5.pt)
+        modifier
             .fillMaxWidth()
             .chatCard(Modifier.clip(RoundedCornerShape(24.pt)).background(BubbleColors.Accent), item.threadId, onEvent)
             .padding(horizontal = 18.pt, vertical = 16.pt),
@@ -208,7 +209,7 @@ internal fun FeaturedCard(
                 item.title,
                 item.photoUri,
                 40.pt,
-                Modifier.hero(avatarHeroKey(item.threadId)).border(2.pt, ink.copy(alpha = 0.6f), CircleShape),
+                (if (flies) Modifier.hero(avatarHeroKey(item.threadId)) else Modifier).border(2.pt, ink.copy(alpha = 0.6f), CircleShape),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -217,7 +218,7 @@ internal fun FeaturedCard(
                     color = ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.heroText(nameHeroKey(item.threadId)),
+                    modifier = if (flies) Modifier.heroText(nameHeroKey(item.threadId)) else Modifier,
                 )
                 Text(
                     listOfNotNull(label, item.time).joinToString(" · "),

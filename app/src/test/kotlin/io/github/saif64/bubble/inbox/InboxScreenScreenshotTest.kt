@@ -1,11 +1,20 @@
 package io.github.saif64.bubble.inbox
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThemeMode
+import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
 import io.github.saif64.bubble.testing.snap
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,8 +36,7 @@ class InboxScreenScreenshotTest {
         Home(
             date = "Sunday 13 December",
             digest = Digest(payments = 1, texts = 2, people = 1, name = "Rafi"),
-            featured = rafi,
-            featuredNew = 2,
+            stack = listOf(UnreadCard(rafi, 2, "People")),
             pinned =
                 listOf(
                     HomeRow(ConversationItem(1, "Ammu", "Did you eat breakfast? Call me when you are free", "7:58", unread = false)),
@@ -55,9 +63,20 @@ class InboxScreenScreenshotTest {
             home =
                 home.copy(
                     digest = Digest(texts = 1, people = 1, name = "আম্মু"),
-                    featured =
-                        ConversationItem(20, "আম্মু", "বাসায় পৌঁছে গেছি, চিন্তা করো না। রাতে কথা হবে ইনশাআল্লাহ।", "9:40", unread = true),
-                    featuredNew = 1,
+                    stack =
+                        listOf(
+                            UnreadCard(
+                                ConversationItem(
+                                    20,
+                                    "আম্মু",
+                                    "বাসায় পৌঁছে গেছি, চিন্তা করো না। রাতে কথা হবে ইনশাআল্লাহ।",
+                                    "9:40",
+                                    unread = true,
+                                ),
+                                1,
+                                "People",
+                            ),
+                        ),
                     services =
                         listOf(
                             HomeRow(
@@ -86,6 +105,47 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_bangla() = compose.snap { InboxScreen(bangla, {}) }
+
+    private val stacked =
+        mockup.copy(
+            home =
+                home.copy(
+                    stack =
+                        listOf(
+                            UnreadCard(rafi, 2, "People"),
+                            UnreadCard(
+                                ConversationItem(30, "REDX", "Your parcel arrives today. Rider: 01712345678", "8:30", unread = true),
+                                1,
+                                "Deliveries",
+                            ),
+                            UnreadCard(ConversationItem(31, "DESCO", "Your bill is BDT 2,340, due 20 Dec", "8:02", unread = true), 1, "Bills"),
+                        ),
+                ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_stack() = compose.snap { InboxScreen(stacked, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun swipingUpGoesThroughTheStack_thenScrollsThePage() {
+        val events = mutableListOf<InboxEvent>()
+        compose.setContent { BubbleTheme { InboxScreen(stacked, events::add) } }
+        val rider = compose.onNodeWithText("Call 01712345678")
+        compose.onNodeWithText(rafi.snippet).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        rider.assertIsDisplayed().performClick()
+        assertEquals(listOf<InboxEvent>(InboxEvent.Call("01712345678")), events)
+        val bill = compose.onNodeWithText("Your bill is BDT 2,340, due 20 Dec")
+        compose.onNodeWithText("REDX").performTouchInput { swipeUp(startY = bottom, endY = top - 400f) }
+        compose.waitForIdle()
+        val before = bill.assertIsDisplayed().getBoundsInRoot().top
+        // The last card: the same swipe now moves the page.
+        bill.performTouchInput { swipeUp(startY = bottom, endY = top - 300f) }
+        compose.waitForIdle()
+        assertTrue(bill.getBoundsInRoot().top < before)
+    }
 
     @Test
     @Config(qualifiers = PHONE)

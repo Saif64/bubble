@@ -2,9 +2,9 @@ package io.github.saif64.bubble.smart
 
 import io.github.saif64.bubble.smart.MoneyDirection.In
 import io.github.saif64.bubble.smart.MoneyDirection.Out
-import io.github.saif64.bubble.smart.SmartCategory.People
 import io.github.saif64.bubble.smart.SmartCategory.Bills
 import io.github.saif64.bubble.smart.SmartCategory.Deliveries
+import io.github.saif64.bubble.smart.SmartCategory.People
 import io.github.saif64.bubble.smart.SmartCategory.Promos
 import io.github.saif64.bubble.smart.SmartCategory.Unknown
 import io.github.saif64.bubble.smart.SmartCategory.Updates

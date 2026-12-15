@@ -72,6 +72,8 @@
         <item quantity="one">See %d service</item>
         <item quantity="other">See all %d services</item>
     </plurals>
+    <string name="stack_next">Next unread</string>
+    <string name="stack_previous">Previous unread</string>
     <string name="inbox_call">Call %1$s</string>
     <string name="inbox_draft">Draft: %1$s</string>
     <string name="inbox_not_sent">Not sent: %1$s</string>
@@ -141,6 +143,7 @@
     <string name="menu_select_text">Select text</string>
     <string name="menu_remind">Remind me</string>
     <string name="menu_remind_cancel">Cancel reminder</string>
+    <string name="chat_open_link">Open %1$s</string>
     <string name="chat_reminder_set">Reminder set</string>
     <string name="remind_pick">Pick a time…</string>
     <string name="notify_reminder">Reminder · %1$s</string>

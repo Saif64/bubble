@@ -23,7 +23,7 @@ class HomeTest {
     fun theNewestUnreadPersonIsFeatured_pinnedOrNot_andNeverRepeatedBelow() {
         val home = home(chat(1), chat(2, unread = 2, pinnedAt = 0), chat(3, unread = 1), chat(4, pinnedAt = 1))
         assertEquals(2L, home.featured?.threadId)
-        assertEquals(2, home.featuredNew)
+        assertEquals(2, home.stack.first().count)
         assertEquals(listOf(4L), home.pinned.map { it.item.threadId })
         assertEquals(listOf(1L, 3L), home.people.map { it.item.threadId })
         assertEquals(4, home.peopleCount)
@@ -108,7 +108,7 @@ class HomeTest {
         assertNull(home(chat(1, category = "Promos", unread = 1)).featured)
         for (category in listOf("People", "Unknown", "Codes", "Money", "Deliveries", "Bills", "Updates")) {
             val home = home(chat(1, category = "Promos", unread = 1), chat(2, category = category, unread = 1))
-            assertEquals(category, 2L to category, home.featured?.threadId to home.featuredCategory)
+            assertEquals(category, 2L to category, home.featured?.threadId to home.stack.first().category)
         }
         assertNull(home(chat(1, category = "Codes", unread = 1).copy(onTicket = true)).featured)
     }

@@ -21,7 +21,8 @@ object ProfileFixtures {
     val mockup =
         ProfileUiState(
             title = "Rafi",
-            detail = "Mobile · GP · +880 1••• ••• 456",
+            detail = "Mobile · GP",
+            maskedNumber = "+880 1••• ••• 456",
             callNumber = "01711000456",
             address = "01711000456",
             pinned = true,
