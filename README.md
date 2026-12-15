@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.1.0 is out. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.2.0 is out. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
@@ -25,7 +25,8 @@ The names, banks and amounts are made up.
 - **Unread first:** unread chats are a stack of cards you swipe through, and a fresh code (OTP) sits on top, ready to copy.
 - **Readable bank texts:** bKash, Nagad and bank conversations open as receipts, with the original SMS one tap away.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too), number blocking, quick replies, photos by MMS, dual-SIM sending.
-- **Private:** no internet permission at all, and hidden previews on the lock screen.
+- **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
+- **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
 - **Yours to tweak:** light, dark or black theme, bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
 - **Bangla SMS done right:** shows, counts, searches and reads codes and amounts correctly.
 
