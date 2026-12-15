@@ -3,6 +3,8 @@
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
 **Updated:** 2026-12-13
 
+**v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Phases 0–3 done, building. Main goal: less CPU and battery than v1.0.2.
+
 **v2 (2026-12-13, branch `v2`, not `main`):** spec `specs/2026-12-13-bubble-v2-design.md` approved. Built: slices 1–7 on `v2` (`decisions/sde/bubble-v2.md`). CI command green on JDK 17. Since: pinned card grid for any chat, People as a list with See all, long-press menu, Mark read, mute icons, restricted-settings guide on welcome. Left: ktlint 1.8.0, device QA.
 
 **v1.0.1 (2026-12-07):** inbox speed (contact cache, taps no longer wait for reloads), a smart-inbox read crash, no automatic deletion without a chosen window, and the motion slice (spec `specs/2026-12-07-bubble-motion-design.md`, ADR-007: one spring, header on frame one, name flight, predictive back, rising texts). QA: `reviews/2026-12-07-qa-report.md`.

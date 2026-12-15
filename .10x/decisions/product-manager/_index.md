@@ -9,3 +9,4 @@
 - [bubble-sms-app](bubble-sms-app.md): v1 scope, user stories, success criteria.
 - [Motion v1.1](bubble-motion.md)
 - [Bubble v2](bubble-v2.md): owner picks, first delivery, success.
+- [bubble-v21](bubble-v21.md): v2.1, owner's picks and success measures.
