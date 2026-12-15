@@ -25,4 +25,11 @@ class SmartFormatTest {
         assertEquals("Cash In", moneyKind("ক্যাশ ইন ৳২,৫০০ সফল হয়েছে"))
         assertNull(moneyKind("Tk 500"))
     }
+
+    @Test fun anAmountIsSignedOnlyWhenTheTextSaysWhichWay() {
+        assertEquals("+৳2,500", signedTaka(250_000, "In"))
+        assertEquals("−৳2,500", signedTaka(250_000, "Out"))
+        assertEquals("৳2,500", signedTaka(250_000, null))
+        assertEquals("", signedTaka(null, "In"))
+    }
 }

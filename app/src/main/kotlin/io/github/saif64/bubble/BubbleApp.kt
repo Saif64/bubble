@@ -53,8 +53,8 @@ class AppGraph(
 ) {
     val io = Dispatchers.IO
     val contacts = ContactLookup(app)
-    val conversations = ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted)
-    val messages = MessageRepository(app.contentResolver, io, onDeleted = ::onDeleted)
+    val conversations: ConversationRepository = ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted)
+    val messages: MessageRepository = MessageRepository(app.contentResolver, io, onRead = { notifier.cancel(it) }, onDeleted = ::onDeleted)
     val sender = SmsSender(app)
     val sims = Sims(app)
     val mms = MmsService(app, MmsStore(app.contentResolver), onReceived = { sms, thread -> onSmsReceived(sms, true, thread) })
@@ -146,6 +146,9 @@ class AppGraph(
         withContext(NonCancellable) { syncIndex() }
     }
 
+    /** The user's settings for work done without a screen; the defaults if they can't be read. */
+    suspend fun options(): AppSettings = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
+
     private suspend fun syncIndex() {
         try {
             search.sync()
@@ -170,8 +173,7 @@ class AppGraph(
         if (filed != null && id != null && !indexing) runCatching { search.fileNow(filed) }
         if (filed?.category == SmartRepository.BLOCKED || runCatching { threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
         val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
-        val options = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
-        notifier.onReceived(sms, threadId, saved, smart, options)
+        notifier.onReceived(sms, threadId, saved, smart, options())
     }
 }
 

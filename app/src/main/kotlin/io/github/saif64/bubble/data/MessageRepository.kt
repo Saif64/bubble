@@ -50,6 +50,8 @@ class MessageRepository(
     private val resolver: ContentResolver,
     private val io: CoroutineDispatcher,
     private val mms: MmsStore = MmsStore(resolver),
+    /** Told which thread was read, on whatever screen that was. */
+    private val onRead: (threadId: Long) -> Unit = {},
     /** Told which threads lost messages, right after they are gone. */
     private val onDeleted: suspend (threadIds: Set<Long>) -> Unit = {},
 ) {
@@ -196,6 +198,7 @@ class MessageRepository(
                     arrayOf(threadId.toString()),
                 )
             }
+            onRead(threadId)
         }
 
     companion object {

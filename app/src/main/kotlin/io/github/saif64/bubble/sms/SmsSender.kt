@@ -20,12 +20,12 @@ class SmsSender(
 ) {
     private val resolver = context.contentResolver
 
-    /** Returns the new message's URI, or null if it couldn't even be stored. */
+    /** Returns the new message's URI, or null if it couldn't even be stored. [deliveryReports] is the user's setting. */
     fun send(
         address: String,
         body: String,
         subId: Int,
-        deliveryReports: Boolean = true,
+        deliveryReports: Boolean,
     ): Uri? {
         val values =
             ContentValues().apply {
@@ -52,14 +52,17 @@ class SmsSender(
     fun threadId(address: String) = Telephony.Threads.getOrCreateThreadId(context, address)
 
     /** Re-sends a failed message from its stored row. */
-    fun retry(messageId: Long) {
+    fun retry(
+        messageId: Long,
+        deliveryReports: Boolean,
+    ) {
         val uri = ContentUris.withAppendedId(Sms.CONTENT_URI, messageId)
         val row =
             resolver.query(uri, arrayOf(Sms.ADDRESS, Sms.BODY, Sms.SUBSCRIPTION_ID), null, null, null)?.use { c ->
                 if (c.moveToFirst()) Triple(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getInt(2)) else null
             } ?: return
         setType(uri, Sms.MESSAGE_TYPE_OUTBOX)
-        transmit(uri, row.first, row.second, row.third, deliveryReports = true)
+        transmit(uri, row.first, row.second, row.third, deliveryReports)
     }
 
     private fun transmit(

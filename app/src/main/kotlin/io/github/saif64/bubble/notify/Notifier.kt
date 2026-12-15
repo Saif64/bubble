@@ -152,6 +152,24 @@ class Notifier(
         )
     }
 
+    /** A reply typed in a notification couldn't be stored: shows it in full, so it can be typed or copied again. */
+    fun onReplyNotSaved(
+        threadId: Long,
+        address: String,
+        reply: String,
+    ) {
+        val name = contacts.find(address).name ?: address
+        post(
+            TAG_FAILED,
+            -threadId.toInt(),
+            base(OTHER, threadId)
+                .setContentTitle(context.getString(R.string.notify_reply_not_saved_title, name))
+                .setContentText(reply)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(reply))
+                .build(),
+        )
+    }
+
     fun cancel(threadId: Long) = manager.cancel(TAG_THREAD, threadId.toInt())
 
     /**

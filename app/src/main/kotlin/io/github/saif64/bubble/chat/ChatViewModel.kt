@@ -178,7 +178,7 @@ class ChatViewModel(
 
             is ChatEvent.Retry -> {
                 // Negative ids are MMS: a failed send, or a download to try again.
-                viewModelScope.launch(io) { if (event.id < 0) mms.retry(event.id) else sender.retry(event.id) }
+                viewModelScope.launch(io) { if (event.id < 0) mms.retry(event.id) else sender.retry(event.id, prefs.value.deliveryReports) }
             }
 
             ChatEvent.RemoveAttachment -> {
@@ -384,7 +384,7 @@ class ChatViewModel(
                     title = moneyKind(m.body).orEmpty(),
                     time = chatStamp(m.date, now, today = today, yesterday = yesterday),
                     amount = signedTaka(r.amountMinor, r.direction?.name),
-                    incoming = r.direction == MoneyDirection.In,
+                    incoming = r.direction?.let { it == MoneyDirection.In },
                     fee = r.feeMinor?.let(::taka).orEmpty(),
                     balance = r.balanceMinor?.let(::taka).orEmpty(),
                     trxId = r.trxId.orEmpty(),

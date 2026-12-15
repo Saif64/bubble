@@ -177,6 +177,7 @@
     <string name="money_month">%1$s so far</string>
     <string name="money_received">Received</string>
     <string name="money_paid">Paid</string>
+    <string name="money_notice">Account notice</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>
@@ -284,6 +285,7 @@
     <string name="notify_money_out">Sent %1$s</string>
     <string name="notify_not_saved_title">Message couldn\'t be saved</string>
     <string name="notify_not_saved_text">%1$s: %2$s</string>
+    <string name="notify_reply_not_saved_title">Reply to %1$s wasn\'t sent</string>
     <string name="notify_not_sent_title">Not delivered to %1$s · Tap to try again</string>
     <plurals name="notify_new_messages">
         <item quantity="one">%d new message</item>

@@ -1,6 +1,9 @@
 package io.github.saif64.bubble
 
+import io.github.saif64.bubble.data.BlockType
+import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.testing.FakeTelephony
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,5 +36,42 @@ class FilingTest {
             store.sms("26969", "You have won another free pack!", 2_000)
             graph.search.sync()
             assertEquals("People", category("26969"))
+        }
+
+    @Test fun blockingMovesTheChatToSpam_andUnblockingBringsItBack_withoutANewText() =
+        runBlocking {
+            store.sms("01700000001", "Bhai, ami station e achi.", 1_000)
+            store.sms("01700000001", "ok", 2_000, sent = true)
+            graph.search.sync()
+            assertEquals("People", category("01700000001"))
+            graph.blocks.block(BlockType.Number, "+8801700000001")
+            graph.search.refile(listOf(store.thread("01700000001")))
+            assertEquals(SmartRepository.BLOCKED, category("01700000001"))
+            graph.blocks.unblockNumber("01700000001")
+            graph.search.refile(listOf(store.thread("01700000001")))
+            assertEquals("People", category("01700000001"))
+        }
+
+    @Test fun aTextReceivedInTheBackground_isFiledAtOnce_andFoundOnceTheAppOpens() =
+        runBlocking {
+            graph.search.sync()
+            val id = store.sms("bKash", "Cash In Tk 500.00 from 01XXXXXXXXX successful. TrxID BFK7Q2XW1P", 1_000)
+            graph.onSmsReceived(IncomingSms("bKash", "Cash In Tk 500.00 successful.", 1_000, 1_000, 1), saved = true, id = id)
+            assertEquals("Money", category("bKash"))
+            assertEquals(emptyList<Long>(), graph.search.search("cash"))
+            graph.search.sync()
+            assertEquals(listOf(id), graph.search.search("cash"))
+        }
+
+    @Test fun deletingTheNewestText_neverHidesTheNextOneFromSearch() =
+        runBlocking {
+            val first = store.sms("GOOGLE", "Your code is 482913", 1_000)
+            graph.search.sync()
+            graph.messages.delete(listOf(first))
+            // Android hands the freed id to the next text.
+            assertEquals(first, store.sms("Rafi", "See you at the station", 2_000))
+            graph.search.sync()
+            assertEquals(listOf(first), graph.search.search("station"))
+            assertEquals(emptyList<Long>(), graph.search.search("482913"))
         }
 }

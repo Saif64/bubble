@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentUris
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import org.robolectric.shadows.ShadowContentResolver
@@ -58,6 +59,8 @@ class FakeTelephony : ContentProvider() {
         selectionArgs: Array<String>?,
         sortOrder: String?,
     ): Cursor {
+        // Telephony.Threads.getOrCreateThreadId asks for a conversation by its recipient.
+        uri.getQueryParameter("recipient")?.let { return MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf(thread(it))) } }
         val table = table(uri)
         reads += if (table == THREADS) "threads" else table
         return db.query(table, projection, where(uri, selection), selectionArgs, null, null, sortOrder)

@@ -147,7 +147,7 @@ class NewMessageViewModel(
                 withContext(io) {
                     if (attached == null) {
                         sender
-                            .send(address, body, subId)
+                            .send(address, body, subId, settings.settings.first().deliveryReports)
                             ?.lastPathSegment
                             ?.toLongOrNull()
                             ?.let { messages.find(it)?.threadId }

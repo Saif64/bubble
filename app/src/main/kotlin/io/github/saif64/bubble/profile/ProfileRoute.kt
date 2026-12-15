@@ -45,7 +45,16 @@ fun ProfileRoute(
 ) {
     val vm =
         viewModel(key = "profile/$threadId") {
-            ProfileViewModel(threadId, graph.conversations, graph.contacts, graph.threadPrefs, graph.blocks, graph.notifier, graph.io)
+            ProfileViewModel(
+                threadId,
+                graph.conversations,
+                graph.contacts,
+                graph.threadPrefs,
+                graph.blocks,
+                graph.notifier,
+                graph.search,
+                graph.io,
+            )
         }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current

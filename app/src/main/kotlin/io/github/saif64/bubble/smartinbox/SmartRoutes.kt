@@ -25,6 +25,7 @@ private fun smartLists(graph: AppGraph): SmartListsViewModel {
             yesterday = stringResource(R.string.time_yesterday),
             received = stringResource(R.string.money_received),
             paid = stringResource(R.string.money_paid),
+            notice = stringResource(R.string.money_notice),
             monthSoFar = { resources.getString(R.string.money_month, it) },
             monthName = {
                 Instant

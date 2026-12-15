@@ -56,11 +56,19 @@ fun monthTotals(
     return total(MoneyDirection.In) to total(MoneyDirection.Out)
 }
 
-/** A payment as lists show it: "+৳2,500", "−৳1,820"; empty when the amount couldn't be read. */
+/** A payment as lists show it: "+৳2,500", "−৳1,820", "৳500" when the text doesn't say which way; empty without an amount. */
 fun signedTaka(
     amountMinor: Long?,
     direction: String?,
 ): String =
     amountMinor
-        ?.let { (if (direction == MoneyDirection.In.name) "+" else "−") + taka(it) }
+        ?.let {
+            val sign =
+                when (direction) {
+                    MoneyDirection.In.name -> "+"
+                    MoneyDirection.Out.name -> "−"
+                    else -> ""
+                }
+            sign + taka(it)
+        }
         .orEmpty()

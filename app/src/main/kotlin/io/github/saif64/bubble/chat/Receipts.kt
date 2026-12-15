@@ -73,7 +73,8 @@ data class ReceiptItem(
     val time: String,
     /** Signed; empty when no amount could be read, so the text is shown instead. */
     val amount: String,
-    val incoming: Boolean,
+    /** Null when the text doesn't say which way the money went. */
+    val incoming: Boolean?,
     val fee: String = "",
     val balance: String = "",
     val trxId: String = "",
@@ -172,20 +173,34 @@ internal fun ReceiptList(
 
 @Composable
 private fun title(receipt: ReceiptItem) =
-    receipt.title.ifEmpty { stringResource(if (receipt.incoming) R.string.money_received else R.string.money_paid) }
+    receipt.title.ifEmpty {
+        stringResource(
+            when (receipt.incoming) {
+                true -> R.string.money_received
+                false -> R.string.money_paid
+                null -> R.string.money_notice
+            },
+        )
+    }
 
 @Composable
 private fun DirectionTile(
-    incoming: Boolean,
+    incoming: Boolean?,
     size: Dp,
 ) {
-    val tint = if (incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary
+    val tint = if (incoming == true) BubbleColors.MoneyIn else BubbleColors.TextPrimary
     Box(
         Modifier.size(size).clip(RoundedCornerShape(14.pt)).background(tint.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(if (incoming) BubbleIcons.MoneyIn else BubbleIcons.MoneyOut),
+            painterResource(
+                when (incoming) {
+                    true -> BubbleIcons.MoneyIn
+                    false -> BubbleIcons.MoneyOut
+                    null -> BubbleIcons.Money
+                },
+            ),
             null,
             tint = tint,
             modifier = Modifier.size(20.pt),
@@ -231,14 +246,14 @@ private fun FullReceipt(
                     fontSize = 42.ptSp,
                     fontFeatureSettings = "tnum",
                 ),
-            color = if (receipt.incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
+            color = if (receipt.incoming == true) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
             modifier = Modifier.padding(top = 14.pt),
         )
         Perforation()
         val fields =
             listOfNotNull(
                 receipt.party.takeIf { it.isNotEmpty() }?.let {
-                    stringResource(if (receipt.incoming) R.string.receipt_from else R.string.receipt_to) to maskParty(it)
+                    stringResource(if (receipt.incoming == true) R.string.receipt_from else R.string.receipt_to) to maskParty(it)
                 },
                 receipt.fee.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.receipt_fee) to it },
                 receipt.balance.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.receipt_balance) to it },
@@ -367,7 +382,7 @@ private fun ReceiptRow(
                 Text(
                     receipt.amount,
                     style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                    color = if (receipt.incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
+                    color = if (receipt.incoming == true) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
                 )
                 if (receipt.balance.isNotEmpty()) {
                     Text(

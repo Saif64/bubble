@@ -27,6 +27,8 @@ data class SmartWords(
     val yesterday: String,
     val received: String,
     val paid: String,
+    /** For a money text that says neither. */
+    val notice: String,
     /** "December so far" for a month name. */
     val monthSoFar: (String) -> String,
     val monthName: (Long) -> String,
@@ -93,7 +95,11 @@ class SmartListsViewModel(
         return MoneyRow(
             m.threadId,
             m.id,
-            moneyKind(m.body) ?: if (incoming) words.received else words.paid,
+            moneyKind(m.body) ?: when (s.meta.direction) {
+                MoneyDirection.In.name -> words.received
+                MoneyDirection.Out.name -> words.paid
+                else -> words.notice
+            },
             amount,
             incoming,
             who,

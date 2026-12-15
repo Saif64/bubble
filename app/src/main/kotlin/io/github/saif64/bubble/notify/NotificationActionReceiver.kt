@@ -45,13 +45,17 @@ class NotificationActionReceiver : BroadcastReceiver() {
         graph.scope.launch {
             try {
                 if (intent.action == ACTION_REPLY && !reply.isNullOrEmpty() && address != null) {
-                    val sims = graph.sims.active()
-                    val subId =
-                        simFor(sims, graph.messages.load(threadId), null, graph.sims.defaultSubId())?.subId ?: graph.sims.defaultSubId()
-                    graph.sender.send(address, reply, subId)
+                    val options = graph.options()
+                    val default = graph.sims.defaultSubId()
+                    val chosen = options.sendFrom.takeIf { it >= 0 }
+                    // The last SIM used in the chat, as the chat itself picks it.
+                    val sim = simFor(graph.sims.active(), graph.messages.load(listOf(threadId), RECENT), chosen, default)
+                    if (graph.sender.send(address, reply, sim?.subId ?: default, options.deliveryReports) == null) {
+                        // Nothing was stored, so the typed words must come back rather than vanish with the notification.
+                        graph.notifier.onReplyNotSaved(threadId, address, reply)
+                    }
                 }
                 graph.messages.markRead(threadId)
-                graph.notifier.cancel(threadId)
             } finally {
                 pending.finish()
             }
@@ -66,5 +70,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val EXTRA_CODE = "code"
         const val EXTRA_ADDRESS = "address"
         const val KEY_REPLY = "reply"
+        private const val RECENT = 50
     }
 }

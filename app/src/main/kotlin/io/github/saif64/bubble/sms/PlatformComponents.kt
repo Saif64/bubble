@@ -55,9 +55,18 @@ class HeadlessSmsSendService : Service() {
                 .orEmpty()
         if (intent?.action == TelephonyManager.ACTION_RESPOND_VIA_MESSAGE && !text.isNullOrBlank()) {
             val graph = (application as BubbleApp).graph
-            recipients.forEach { graph.sender.send(it, text, graph.sims.defaultSubId()) }
+            graph.scope.launch {
+                try {
+                    val options = graph.options()
+                    val subId = options.sendFrom.takeIf { it >= 0 } ?: graph.sims.defaultSubId()
+                    recipients.forEach { graph.sender.send(it, text, subId, options.deliveryReports) }
+                } finally {
+                    stopSelf(startId)
+                }
+            }
+        } else {
+            stopSelf(startId)
         }
-        stopSelf(startId)
         return START_NOT_STICKY
     }
 }
