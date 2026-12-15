@@ -4,6 +4,8 @@
 
 **v2.1.1, Hide message (2026-12-15) · From:** PM · **To:** owner + next session, same weekend. Scope and pitfalls: `specs/2026-12-15-bubble-v211-hide-message.md`. Ask its four questions, then write the design and get it approved before any code.
 
+**Next to bubblePhone (2026-12-15) · From:** PM · **To:** next session. Two small, separate PRs: `specs/2026-12-15-bubble-with-bubblephone.md`. Opening the existing chat can start at once. Blocking through Android's list needs ADR-013 and a redrawn block sheet first, because Android deletes a blocked number's texts.
+
 **v2.1 (2026-12-15) · From:** DevOps · **To:** owner. `v2.1.0` is released from the `v2.1` branch; `v2` and `main` are untouched. Next: check smoothness, reminders and "Not sent" on the phone, then profile the per-text cost.
 
 **v2 (2026-12-13) · From:** SDE + QA · **To:** owner. All seven slices are on `origin/v2`; `main` is untouched. Next: device QA on the owner's phone, ktlint 1.8.0, then decide on merging to `main`. Records: `decisions/{sde,qa,security,dba}/bubble-v2.md`.

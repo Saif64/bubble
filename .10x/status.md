@@ -5,7 +5,9 @@
 
 **Play Store (2026-12-15):** planned, not started; the owner does it on the weekend. Four repo fixes, then Play Console: `plans/2026-12-15-play-store-release.md`.
 
-**v2.1.1, Hide message (2026-12-15):** scope agreed, design not started, also for the weekend: `specs/2026-12-15-bubble-v211-hide-message.md`. Possible later: sharing with a Bubble dialer and bubbleMail.
+**Next to bubblePhone (2026-12-15):** the apps won't sync. Two small changes agreed, nothing built: open the existing chat when another app asks to text someone, and block numbers through Android's list. `specs/2026-12-15-bubble-with-bubblephone.md`.
+
+**v2.1.1, Hide message (2026-12-15):** scope agreed, design not started, also for the weekend: `specs/2026-12-15-bubble-v211-hide-message.md`.
 
 **v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Built and released as `v2.1.0`: 63 ms of CPU per text against 97 (v1.0.2) and 145 (v2.0.0). QA: `decisions/qa/bubble-v21.md`. Left: the owner's phone.
 
