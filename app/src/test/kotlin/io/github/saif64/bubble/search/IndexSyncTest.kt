@@ -25,6 +25,7 @@ class IndexSyncTest {
     private val app = RuntimeEnvironment.getApplication()
     private val store = FakeTelephony.install()
     private val db = Room.inMemoryDatabaseBuilder(app, BubbleDatabase::class.java).allowMainThreadQueries().build()
+
     // As in the app: a delete updates the index before anything else can arrive.
     private val messages = MessageRepository(app.contentResolver, Dispatchers.Unconfined, onDeleted = { index.sync() })
     private val filed = mutableListOf<Long>()
@@ -42,7 +43,14 @@ class IndexSyncTest {
 
     @After fun close() = db.close()
 
-    private fun categories() = runBlocking { db.messageMeta().newestCategories().first().associate { it.threadId to it.category } }
+    private fun categories() =
+        runBlocking {
+            db
+                .messageMeta()
+                .newestCategories()
+                .first()
+                .associate { it.threadId to it.category }
+        }
 
     private fun found(query: String) = runBlocking { index.search(query) }
 

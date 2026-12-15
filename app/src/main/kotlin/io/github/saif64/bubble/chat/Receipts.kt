@@ -100,7 +100,13 @@ internal fun ReceiptTabs(
     ) {
         val half = maxWidth / 2
         val x by animateDpAsState(if (receipts) 0.dp else half, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "tab")
-        Box(Modifier.offset(x = x).width(half).height(40.pt).background(BubbleColors.Ink, CircleShape))
+        Box(
+            Modifier
+                .offset(x = x)
+                .width(half)
+                .height(40.pt)
+                .background(BubbleColors.Ink, CircleShape),
+        )
         Row(Modifier.fillMaxWidth().height(40.pt)) {
             labels.forEachIndexed { i, label ->
                 val on = (i == 0) == receipts

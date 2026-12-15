@@ -70,5 +70,4 @@ fun signedTaka(
                     else -> ""
                 }
             sign + taka(it)
-        }
-        .orEmpty()
+        }.orEmpty()

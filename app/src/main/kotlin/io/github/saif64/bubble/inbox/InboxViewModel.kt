@@ -106,7 +106,8 @@ class InboxViewModel(
                 emit(Fresh(state, count))
                 if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fresh(null, 0))
+        }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fresh(null, 0))
 
     private val money = combine(payments, month, ::Pair)
     private val perChat =

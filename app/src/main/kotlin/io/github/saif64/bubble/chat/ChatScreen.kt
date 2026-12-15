@@ -298,14 +298,16 @@ fun ChatScreen(
                 onOlder = { onEvent(ChatEvent.Older) },
             )
         }
-        if (receipts == null) LazyColumn(
-            state = list,
-            modifier = Modifier.fillMaxSize().then(behind),
-            contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            items(state.rows, key = { it.key }) {
-                Box(Modifier.animateItem()) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
+        if (receipts == null) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize().then(behind),
+                contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(state.rows, key = { it.key }) {
+                    Box(Modifier.animateItem()) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
+                }
             }
         }
         Header(
@@ -318,36 +320,38 @@ fun ChatScreen(
             tabs = state.receipts?.let { { ReceiptTabs(showReceipts) { showReceipts = it } } },
         )
         // Nothing to type at a receipt.
-        if (receipts == null) Composer(
-            draft = draft,
-            placeholder =
-                stringResource(
-                    when {
-                        state.group -> R.string.chat_field_group
-                        state.attachment != null -> R.string.chat_field_mms
-                        else -> R.string.chat_field_sms
+        if (receipts == null) {
+            Composer(
+                draft = draft,
+                placeholder =
+                    stringResource(
+                        when {
+                            state.group -> R.string.chat_field_group
+                            state.attachment != null -> R.string.chat_field_mms
+                            else -> R.string.chat_field_sms
+                        },
+                    ),
+                attachment = state.attachment,
+                onRemoveAttachment = { onEvent(ChatEvent.RemoveAttachment) },
+                sim = state.sim,
+                parts = state.parts,
+                canSend = state.canSend,
+                onAttach = { onEvent(ChatEvent.Attach) },
+                onVoice = { onEvent(ChatEvent.Voice) },
+                onSend = { onEvent(ChatEvent.Send) },
+                onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
+                focus = focus,
+                fade = fade,
+                onSendLater = { onEvent(ChatEvent.SendLater) },
+                // Only a number can answer: bKash and groups get none.
+                quickReplies = if (state.callNumber != null && !state.group) quickReplies else emptyList(),
+                modifier =
+                    Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
+                        composerHeight =
+                            with(density) { it.height.toDp() }
                     },
-                ),
-            attachment = state.attachment,
-            onRemoveAttachment = { onEvent(ChatEvent.RemoveAttachment) },
-            sim = state.sim,
-            parts = state.parts,
-            canSend = state.canSend,
-            onAttach = { onEvent(ChatEvent.Attach) },
-            onVoice = { onEvent(ChatEvent.Voice) },
-            onSend = { onEvent(ChatEvent.Send) },
-            onSwitchSim = { onEvent(ChatEvent.SwitchSim) },
-            focus = focus,
-            fade = fade,
-            onSendLater = { onEvent(ChatEvent.SendLater) },
-            // Only a number can answer: bKash and groups get none.
-            quickReplies = if (state.callNumber != null && !state.group) quickReplies else emptyList(),
-            modifier =
-                Modifier.align(Alignment.BottomCenter).then(behind).onSizeChanged {
-                    composerHeight =
-                        with(density) { it.height.toDp() }
-                },
-        )
+            )
+        }
         if (menu != null) {
             MessageMenuOverlay(menu, bounds[menu.id], onEvent, onReply = {
                 onEvent(ChatEvent.Dismiss)

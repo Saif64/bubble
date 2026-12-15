@@ -127,11 +127,11 @@ internal fun UnreadStack(
                     }
                     val speed = -tracker.calculateVelocity().y / travel
                     val from = (start - moved / travel).coerceIn(0f, last.toFloat())
+                    // Let go slowly, a third of the way is enough to mean it.
                     val target =
                         when {
                             speed > FLICK -> floor(from) + 1
                             speed < -FLICK -> ceil(from) - 1
-                            // A third of the way is enough to mean it.
                             from > start -> floor(from + 1 - ENOUGH)
                             else -> ceil(from - 1 + ENOUGH)
                         }

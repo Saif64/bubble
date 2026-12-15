@@ -148,8 +148,20 @@ private fun CodeTicket(
             CopyOrDelete(ticket, onEvent)
         }
         // The ticket's two notches, punched in the screen's colour.
-        Box(Modifier.align(Alignment.CenterStart).offset(x = (-10).dp).size(20.pt).background(BubbleColors.Background, CircleShape))
-        Box(Modifier.align(Alignment.CenterEnd).offset(x = 10.dp).size(20.pt).background(BubbleColors.Background, CircleShape))
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = (-10).dp)
+                .size(20.pt)
+                .background(BubbleColors.Background, CircleShape),
+        )
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = 10.dp)
+                .size(20.pt)
+                .background(BubbleColors.Background, CircleShape),
+        )
     }
 }
 
@@ -161,7 +173,13 @@ private fun Countdown(
 ) {
     // Not animated between ticks: five minutes of animation would keep the phone drawing every frame.
     val fraction = (remainingMs.toFloat() / FRESH_CODE_MS).coerceIn(0f, 1f)
-    Box(modifier.fillMaxWidth().height(4.pt).clip(CircleShape).background(BubbleColors.OnHighlight.copy(alpha = 0.15f))) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(4.pt)
+            .clip(CircleShape)
+            .background(BubbleColors.OnHighlight.copy(alpha = 0.15f)),
+    ) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(BubbleColors.OnHighlight, CircleShape))
     }
 }

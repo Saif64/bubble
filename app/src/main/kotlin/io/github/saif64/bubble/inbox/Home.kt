@@ -168,6 +168,7 @@ private fun digestOf(chats: List<HomeChat>): Digest {
     val unread = chats.filter { it.item.unread }
 
     fun count(list: List<HomeChat>) = list.sumOf { it.unreadCount.coerceAtLeast(1) }
+
     fun count(vararg categories: SmartCategory) = count(unread.filter { c -> categories.any { it.name == c.category } })
     val texting = unread.filter { it.category == SmartCategory.People.name || it.category == SmartCategory.Unknown.name }
     return Digest(

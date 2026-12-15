@@ -58,6 +58,7 @@ object Filters {
     const val SCHEDULED = "Scheduled"
     const val UNREAD = "Unread"
 
+    /** Also names a home section's "See all" filter, which isn't in the menu. */
     fun label(key: String): Int =
         when (key) {
             SmartCategory.People.name -> R.string.filter_people
@@ -71,7 +72,6 @@ object Filters {
             SmartRepository.BLOCKED -> R.string.filter_blocked
             SCHEDULED -> R.string.filter_scheduled
             UNREAD -> R.string.filter_unread
-            // A home section's "See all", which isn't in the menu.
             else -> HomeSection.entries.find { it.filter == key }?.label ?: R.string.filter_all
         }
 

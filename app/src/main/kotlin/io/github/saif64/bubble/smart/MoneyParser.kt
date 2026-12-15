@@ -61,8 +61,7 @@ internal object MoneyParser {
             }
 
     /** Where the main amount sits in [text], currency included, and its value in poisha: for highlighting it. */
-    fun mainAmount(text: String): Pair<IntRange, Long>? =
-        mainMatch(text)?.let { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
+    fun mainAmount(text: String): Pair<IntRange, Long>? = mainMatch(text)?.let { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
 
     private fun direction(text: String): MoneyDirection? {
         val m = direction.find(text) ?: return null
