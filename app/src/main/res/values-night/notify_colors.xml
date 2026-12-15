@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notify_bubble">#3A3A3F</color>
+    <color name="notify_bubble_edge">#3A3A3F</color>
+    <color name="notify_on_bubble">#F3F3EE</color>
+    <color name="notify_soft">#B4B4BA</color>
+    <color name="notify_card">#111113</color>
+    <color name="notify_card_edge">#38383D</color>
+    <color name="notify_money_in">#4BE07A</color>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification colours (ADR-015). Android's process reads them, so they are resources, with a night variant. -->
+<resources>
+    <!-- White with an edge: the light shade is anything from white to lavender. -->
+    <color name="notify_bubble">#FFFFFF</color>
+    <color name="notify_bubble_edge">#D3D3DA</color>
+    <color name="notify_on_bubble">#111113</color>
+    <color name="notify_soft">#55555C</color>
+    <color name="notify_card">#FFFFFF</color>
+    <color name="notify_card_edge">#D3D3DA</color>
+    <color name="notify_money_in">#0F7A3A</color>
+    <!-- The ticket is lime in both. -->
+    <color name="notify_ticket">#D4F54A</color>
+    <color name="notify_on_ticket">#111113</color>
+    <color name="notify_on_ticket_soft">#CC111113</color>
+</resources>

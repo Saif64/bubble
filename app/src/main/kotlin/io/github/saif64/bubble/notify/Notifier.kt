@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -38,10 +40,10 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
-import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.initialOf
+import io.github.saif64.bubble.design.paletteOf
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
@@ -51,15 +53,19 @@ import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.mms.MmsService
 
 /**
- * Posts Bubble's notifications (spec §8, screen 13): one conversation notification per thread on the channel its
- * smart category picks, with Copy code, Reply and Mark read. Never logs or stores message content.
+ * Posts Bubble's notifications (spec §8, ADR-015): one conversation notification per thread on the channel its
+ * smart category picks, drawn by [NotificationArtist], with Copy code, Reply and Mark read. Never logs or stores
+ * message content.
  */
 class Notifier(
     private val context: Context,
     private val contacts: ContactLookup,
     private val messages: MessageRepository,
+    /** A hidden message, or one in a hidden chat (ADR-014): its notifications say nothing about it. */
+    private val isHidden: suspend (Message) -> Boolean = { false },
 ) {
     private val manager = NotificationManagerCompat.from(context)
+    private val artist = NotificationArtist(context)
 
     /** The threads of the chat on screen right now: new texts there are read in the chat, not announced. */
     @Volatile var visibleThreads: Set<Long> = emptySet()
@@ -97,7 +103,7 @@ class Notifier(
         if (!saved) {
             val text = context.getString(R.string.notify_not_saved_text, name, sms.body)
             val builder =
-                base(channel, threadId)
+                base(channel, threadId, options)
                     .setContentTitle(context.getString(R.string.notify_not_saved_title))
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -105,7 +111,8 @@ class Notifier(
             post(TAG_UNSAVED, sms.receivedAt.toInt(), builder.build())
             return
         }
-        val icon = avatarIcon(name, contact.photoUri)
+        val avatar = avatar(name, contact.photoUri)
+        val icon = IconCompat.createWithBitmap(avatar)
         val person =
             Person
                 .Builder()
@@ -115,18 +122,21 @@ class Notifier(
                 .build()
         val unread = messages.unreadIncoming(threadId).ifEmpty { listOf(sms.asMessage(threadId)) }.takeLast(MAX_MESSAGES)
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.notify_you)).build())
-        unread.forEachIndexed { i, m ->
-            val body = m.body.ifEmpty { MmsService.PHOTO }
-            val text = if (i == unread.lastIndex) highlight(body, smart) else body
-            style.addMessage(text, m.date, person)
-        }
+        val texts = unread.map { it.body.ifEmpty { MmsService.PHOTO } }
+        val newest = highlight(texts.last(), smart)
+        unread.forEachIndexed { i, m -> style.addMessage(if (i == unread.lastIndex) newest else texts[i], m.date, person) }
         val shortcut = pushShortcut(threadId, name, person, icon)
         val builder =
-            base(channel, threadId)
+            base(channel, threadId, options)
+                .setContentTitle(name)
+                .setContentText(newest)
                 .setStyle(style)
                 .setShortcutId(shortcut)
+                // Its own group, or Android folds four chats into one plain list (up to Android 15; later ones always may).
+                .setGroup(shortcut)
                 .setWhen(sms.receivedAt)
-                .setPublicVersion(publicVersion(channel, unread.size))
+                .setPublicVersion(publicVersion(channel, unread.size, options))
+                .drawn(isPriority(channel, shortcut)) { artist.draw(name, avatar, texts, smart) }
         if (smart.category == SmartCategory.Unknown && options.silentUnknown) builder.setSilent(true)
         when (smart.category) {
             SmartCategory.Codes -> {
@@ -146,35 +156,57 @@ class Notifier(
             else -> {}
         }
         builder.addAction(markReadAction(threadId))
+        // Android offers to copy the code as well, once per unread text.
+        if (code != null) builder.setAllowSystemGeneratedContextualActions(false)
         post(TAG_THREAD, threadId.toInt(), builder.build())
     }
 
+    /** A text in a hidden chat: that something came, but not from whom or what. A tap asks for the fingerprint. */
+    fun onHidden(
+        threadId: Long,
+        options: AppSettings = AppSettings(),
+    ) {
+        if (threadId in visibleThreads) return
+        post(TAG_THREAD, threadId.toInt(), discreet(threadId, R.string.notify_hidden, options))
+    }
+
     /** A sent message failed: says so on the Other channel, and a tap opens the chat to try again. */
-    fun onSendFailed(message: Message) {
+    suspend fun onSendFailed(message: Message) {
         val name = contacts.find(message.address).name ?: message.address
         post(
             TAG_FAILED,
             message.id.toInt(),
-            base(OTHER, message.threadId)
-                .setContentTitle(context.getString(R.string.notify_not_sent_title, name))
-                .setContentText(message.body)
-                .build(),
+            if (isHidden(message)) {
+                discreet(message.threadId, R.string.notify_hidden_failed)
+            } else {
+                base(OTHER, message.threadId)
+                    .setContentTitle(context.getString(R.string.notify_not_sent_title, name))
+                    .setContentText(message.body)
+                    .build()
+            },
         )
     }
 
     /** "Remind me": the message again, on the Messages channel so it is heard. A tap opens its chat. */
-    fun onReminder(message: Message) {
-        val name = contacts.find(message.address).name ?: message.address
+    suspend fun onReminder(message: Message) {
+        if (isHidden(message)) {
+            post(TAG_REMINDER, message.id.toInt(), discreet(message.threadId, R.string.notify_hidden_reminder))
+            return
+        }
+        val contact = contacts.find(message.address)
+        val name = contact.name ?: message.address
+        val title = context.getString(R.string.notify_reminder, name)
         val body = message.body.ifEmpty { MmsService.PHOTO }
         post(
             TAG_REMINDER,
             message.id.toInt(),
             base(MESSAGES, message.threadId)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setContentTitle(context.getString(R.string.notify_reminder, name))
+                .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPublicVersion(publicVersion(MESSAGES, 1))
+                .drawn { artist.bubbles(title, avatar(name, contact.photoUri), listOf(body)) }
                 .build(),
         )
     }
@@ -199,6 +231,12 @@ class Notifier(
 
     fun cancel(threadId: Long) = manager.cancel(TAG_THREAD, threadId.toInt())
 
+    /** A chat was hidden: takes its notification away, and its name out of the launcher and the share sheet. */
+    fun forget(threadId: Long) {
+        cancel(threadId)
+        ShortcutManagerCompat.removeLongLivedShortcuts(context, listOf(shortcutId(threadId)))
+    }
+
     /**
      * Android's own settings for one conversation: its sound, and priority to ring through Do Not Disturb
      * ("always ring"). Pushes the conversation shortcut first, so the page exists even before a first notification.
@@ -209,7 +247,7 @@ class Notifier(
         address: String,
     ): Intent {
         val contact = contacts.find(address)
-        val icon = avatarIcon(name, contact.photoUri)
+        val icon = IconCompat.createWithBitmap(avatar(name, contact.photoUri))
         val person =
             Person
                 .Builder()
@@ -226,7 +264,7 @@ class Notifier(
     /** The sound picked for this conversation in Android's settings; null while it uses the default. */
     fun soundName(threadId: Long): String? {
         val channel =
-            context.getSystemService(NotificationManager::class.java).getNotificationChannel(MESSAGES, "thread/$threadId") ?: return null
+            context.getSystemService(NotificationManager::class.java).getNotificationChannel(MESSAGES, shortcutId(threadId)) ?: return null
         val sound = channel.sound ?: return context.getString(R.string.profile_sound_none)
         return RingtoneManager.getRingtone(context, sound)?.getTitle(context)
     }
@@ -234,14 +272,51 @@ class Notifier(
     private fun base(
         channel: String,
         threadId: Long,
+        options: AppSettings = AppSettings(),
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(BubbleColors.Green.toArgb())
+        .setColor(accent(options))
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
         .setContentIntent(openChat(threadId))
+
+    /** The app's accent, which Android gives the icon and the buttons. */
+    private fun accent(options: AppSettings): Int {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        return paletteOf(options, night).accent.toArgb()
+    }
+
+    /**
+     * Adds Bubble's own content (ADR-015). Android keeps the buttons only on its decorated style, which takes the place
+     * of the conversation style. A [priority] person rings through Do Not Disturb only as a conversation, so they keep
+     * that style, and Bubble draws just the collapsed line. If nothing can be drawn, Android's plain layout goes out:
+     * no text is lost to its looks.
+     */
+    private fun NotificationCompat.Builder.drawn(
+        priority: Boolean = false,
+        draw: () -> NotificationViews,
+    ): NotificationCompat.Builder {
+        val views = runCatching(draw).getOrNull() ?: return this
+        setCustomContentView(views.small)
+        if (priority) return this
+        return setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomHeadsUpContentView(views.small)
+            .setCustomBigContentView(views.big)
+    }
+
+    /** True when the user made this person a priority conversation in Android's settings. */
+    private fun isPriority(
+        channel: String,
+        shortcut: String,
+    ) = context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel, shortcut)?.isImportantConversation == true
+
+    private fun discreet(
+        threadId: Long,
+        text: Int,
+        options: AppSettings = AppSettings(),
+    ) = base(MESSAGES, threadId, options).setContentTitle(context.getString(text)).build()
 
     private fun post(
         tag: String,
@@ -257,10 +332,11 @@ class Notifier(
     private fun publicVersion(
         channel: String,
         count: Int,
+        options: AppSettings = AppSettings(),
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(BubbleColors.Green.toArgb())
+        .setColor(accent(options))
         .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
         .build()
 
@@ -379,7 +455,7 @@ class Notifier(
         person: Person,
         icon: IconCompat,
     ): String {
-        val id = "thread/$threadId"
+        val id = shortcutId(threadId)
         val shortcut =
             ShortcutInfoCompat
                 .Builder(context, id)
@@ -394,10 +470,10 @@ class Notifier(
     }
 
     /** The contact photo, or the same coloured initial the app's avatars use. */
-    private fun avatarIcon(
+    private fun avatar(
         name: String,
         photoUri: String?,
-    ): IconCompat {
+    ): Bitmap {
         val size = AVATAR_PX
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
@@ -414,12 +490,12 @@ class Notifier(
             canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
             paint.color = android.graphics.Color.WHITE
             paint.textSize = size * 0.45f
-            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.typeface = context.resources.getFont(R.font.inter_bold)
             paint.textAlign = Paint.Align.CENTER
             val baseline = size / 2f - (paint.descent() + paint.ascent()) / 2
             canvas.drawText(initialOf(name), size / 2f, baseline, paint)
         }
-        return IconCompat.createWithBitmap(bitmap)
+        return bitmap
     }
 
     private fun channel(
@@ -443,6 +519,8 @@ class Notifier(
         private const val TAG_REMINDER = "reminder"
         private const val MAX_MESSAGES = 8
         private const val AVATAR_PX = 128
+
+        private fun shortcutId(threadId: Long) = "thread/$threadId"
 
         fun channelFor(category: SmartCategory) =
             when (category) {

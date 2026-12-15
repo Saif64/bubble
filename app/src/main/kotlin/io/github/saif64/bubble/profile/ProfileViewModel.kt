@@ -11,6 +11,7 @@ import io.github.saif64.bubble.data.BlockType
 import io.github.saif64.bubble.data.ContactInfo
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.maskedNumber
@@ -32,6 +33,7 @@ class ProfileViewModel(
     private val contacts: ContactLookup,
     private val prefs: ThreadPrefsRepository,
     private val blocks: BlockRepository,
+    private val hidden: HiddenRepository,
     private val notifier: Notifier,
     private val index: SearchIndex,
     private val io: CoroutineDispatcher,
@@ -65,7 +67,7 @@ class ProfileViewModel(
     private val header = combine(conversation, contact, sound) { c, info, s -> Triple(c, info, s) }
 
     val state: StateFlow<ProfileUiState> =
-        combine(header, prefs.observe(threadId), blocks.rules(), sheet) { (c, info, s), p, rules, open ->
+        combine(header, prefs.observe(threadId), blocks.rules(), sheet, hidden.items()) { (c, info, s), p, rules, open, marks ->
             val address = c?.addresses?.singleOrNull()
             ProfileUiState(
                 title = c?.title.orEmpty(),
@@ -84,6 +86,7 @@ class ProfileViewModel(
                 blocked =
                     address != null &&
                         (listOf(address) + c.aliases).any { isBlocked(rules.filter { r -> r.type == BlockType.Number }, it, "") },
+                hidden = c != null && marks.hidesChat(c),
                 bubbleColor = p.bubbleColor?.let(::Color),
                 sound = s,
                 sheet = open,
@@ -142,6 +145,14 @@ class ProfileViewModel(
 
     /** Moves the chat into or out of Spam & blocked now, not when its next text comes. */
     private suspend fun refile() = withContext(io) { index.refile(threads()) }
+
+    /** Hides the chat and calls [onHidden], or shows it again. */
+    fun toggleHidden(onHidden: () -> Unit) {
+        val chat = conversation.value ?: return
+        val hide = !state.value.hidden
+        launch { if (hide) hidden.hide(chat) else hidden.unhide(chat) }
+        if (hide) onHidden()
+    }
 
     fun askDelete() {
         sheet.value = ProfileSheet.Delete

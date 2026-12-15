@@ -27,7 +27,7 @@ data class ChatMenu(
     val pinned: Boolean,
 )
 
-/** Pin, read, mute, select or delete one chat. Pin and read answer with a tick under the finger. */
+/** Pin, read, mute, select, hide or delete one chat. Pin and read answer with a tick under the finger. */
 @Composable
 internal fun BoxScope.ChatMenuSheet(
     menu: ChatMenu,
@@ -54,6 +54,7 @@ internal fun BoxScope.ChatMenuSheet(
             ) { onEvent(InboxEvent.Act(id, SwipeAction.Mute)) }
             Row(stringResource(R.string.move_to), BubbleIcons.Move) { onEvent(InboxEvent.AskMove(id)) }
             Row(stringResource(R.string.select_title), BubbleIcons.Check) { onEvent(InboxEvent.LongPress(id)) }
+            Row(stringResource(R.string.menu_hide), BubbleIcons.EyeOff) { onEvent(InboxEvent.Hide(id)) }
             Row(stringResource(R.string.select_delete), BubbleIcons.Trash, BubbleColors.Destructive, last = true) {
                 onEvent(InboxEvent.Act(id, SwipeAction.Delete))
             }

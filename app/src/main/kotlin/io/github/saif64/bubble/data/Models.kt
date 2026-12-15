@@ -17,6 +17,8 @@ data class Conversation(
     val threadIds: List<Long> = listOf(threadId),
     /** The sender's other spellings, like "CITYAMEX." beside "CITY_AMEX". */
     val aliases: List<String> = emptyList(),
+    /** Hidden by the user (ADR-014): only behind the fingerprint. */
+    val hidden: Boolean = false,
 )
 
 enum class MessageStatus { Received, Pending, Sent, Delivered, Failed }

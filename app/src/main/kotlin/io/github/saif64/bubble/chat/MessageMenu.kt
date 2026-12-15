@@ -153,7 +153,7 @@ private fun ReactionBar(
     }
 }
 
-/** `.menu`: Reply, Copy, Copy code or amount when found, Forward, Info, Delete. */
+/** `.menu`: Reply, Copy, Copy code or amount when found, Forward, Info, Hide, Delete. */
 @Composable
 private fun Actions(
     menu: MessageMenu,
@@ -176,6 +176,7 @@ private fun Actions(
         Item(if (menu.reminded) R.string.menu_remind_cancel else R.string.menu_remind, BubbleIcons.Bell) { onEvent(ChatEvent.Remind) }
         Item(R.string.menu_forward, BubbleIcons.Forward) { onEvent(ChatEvent.Forward) }
         Item(R.string.menu_info, BubbleIcons.Info) { onEvent(ChatEvent.Info) }
+        Item(R.string.menu_hide, BubbleIcons.EyeOff) { onEvent(ChatEvent.Hide) }
         Item(R.string.menu_delete, BubbleIcons.Trash, BubbleColors.Destructive, last = true) { onEvent(ChatEvent.AskDelete) }
     }
 }

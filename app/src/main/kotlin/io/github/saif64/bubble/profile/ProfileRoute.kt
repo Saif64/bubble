@@ -31,6 +31,8 @@ import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
+import io.github.saif64.bubble.hidden.HideGuardSheet
+import io.github.saif64.bubble.hidden.rememberHideGuard
 import io.github.saif64.bubble.notify.copyText
 import kotlinx.coroutines.launch
 
@@ -42,6 +44,7 @@ fun ProfileRoute(
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onDeleted: () -> Unit,
+    onHidden: () -> Unit,
     onMedia: () -> Unit = {},
 ) {
     val vm =
@@ -52,6 +55,7 @@ fun ProfileRoute(
                 graph.contacts,
                 graph.threadPrefs,
                 graph.blocks,
+                graph.hidden,
                 graph.notifier,
                 graph.search,
                 graph.io,
@@ -69,6 +73,7 @@ fun ProfileRoute(
             result.data?.data?.let { uri -> graph.contacts.picked(uri)?.let { vm.blockValue.setTextAndPlaceCursorAtEnd(it.number) } }
         }
     val label = stringResource(R.string.profile_number)
+    val guard = rememberHideGuard()
     var picking by remember { mutableStateOf(false) }
 
     fun colour(argb: Int?) {
@@ -121,6 +126,11 @@ fun ProfileRoute(
                     context.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), picker::launch)
                 }
 
+                ProfileEvent.Hide -> {
+                    // Showing it again needs no lock: it is open already.
+                    if (state.hidden) vm.toggleHidden(onHidden) else guard.hide { vm.toggleHidden(onHidden) }
+                }
+
                 ProfileEvent.Delete -> {
                     vm.askDelete()
                 }
@@ -147,6 +157,7 @@ fun ProfileRoute(
                 }
             }
         })
+        HideGuardSheet(guard)
         if (picking) {
             ColorSheet(
                 stringResource(R.string.colour_title_theirs),

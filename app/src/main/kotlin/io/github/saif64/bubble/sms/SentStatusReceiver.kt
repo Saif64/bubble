@@ -9,6 +9,7 @@ import android.content.Intent
 import android.provider.Telephony.Sms
 import android.telephony.SmsMessage
 import io.github.saif64.bubble.BubbleApp
+import kotlinx.coroutines.launch
 
 /** Updates a sent message's row when the radio reports sent, failed or delivered. Not exported. */
 class SentStatusReceiver : BroadcastReceiver() {
@@ -53,7 +54,15 @@ class SentStatusReceiver : BroadcastReceiver() {
         }
         if (values.getAsInteger(Sms.TYPE) == Sms.MESSAGE_TYPE_FAILED) {
             val graph = (context.applicationContext as BubbleApp).graph
-            graph.messages.find(ContentUris.parseId(uri))?.let(graph.notifier::onSendFailed)
+            // Whether it is hidden is in Room, which must stay off the main thread.
+            val pending = goAsync()
+            graph.scope.launch {
+                try {
+                    graph.messages.find(ContentUris.parseId(uri))?.let { graph.notifier.onSendFailed(it) }
+                } finally {
+                    pending.finish()
+                }
+            }
         }
     }
 

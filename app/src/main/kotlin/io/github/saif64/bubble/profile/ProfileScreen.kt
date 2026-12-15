@@ -61,6 +61,7 @@ data class ProfileUiState(
     val pinned: Boolean = false,
     val muted: Boolean = false,
     val blocked: Boolean = false,
+    val hidden: Boolean = false,
     /** This person's own bubble colour; null when they use the app's. */
     val bubbleColor: Color? = null,
     /** The conversation's sound in Android's settings; null while it's the default. */
@@ -93,6 +94,9 @@ sealed interface ProfileEvent {
 
     /** Block opens the sheet; when already blocked, it unblocks. */
     data object Block : ProfileEvent
+
+    /** Puts the chat behind the phone's lock, or shows it again. */
+    data object Hide : ProfileEvent
 
     data object Delete : ProfileEvent
 
@@ -186,6 +190,14 @@ fun ProfileScreen(
                 )
             }
             Group {
+                GroupRow(
+                    stringResource(if (state.hidden) R.string.profile_unhide else R.string.profile_hide),
+                    onClick = { onEvent(ProfileEvent.Hide) },
+                    leading = {
+                        val icon = if (state.hidden) BubbleIcons.Eye else BubbleIcons.EyeOff
+                        Icon(painterResource(icon), null, tint = BubbleColors.TextPrimary, modifier = Modifier.size(16.dp))
+                    },
+                )
                 if (state.address != null) {
                     GroupRow(
                         stringResource(if (state.blocked) R.string.profile_unblock else R.string.profile_block, state.title),
