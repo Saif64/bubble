@@ -3,9 +3,6 @@ package io.github.saif64.bubble.inbox
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -162,11 +159,8 @@ private fun Countdown(
     remainingMs: Long,
     modifier: Modifier,
 ) {
-    val fraction by animateFloatAsState(
-        (remainingMs.toFloat() / FRESH_CODE_MS).coerceIn(0f, 1f),
-        tween(1_000, easing = LinearEasing),
-        label = "countdown",
-    )
+    // Not animated between ticks: five minutes of animation would keep the phone drawing every frame.
+    val fraction = (remainingMs.toFloat() / FRESH_CODE_MS).coerceIn(0f, 1f)
     Box(modifier.fillMaxWidth().height(4.pt).clip(CircleShape).background(BubbleColors.OnHighlight.copy(alpha = 0.15f))) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(BubbleColors.OnHighlight, CircleShape))
     }
