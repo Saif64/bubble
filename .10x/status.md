@@ -3,7 +3,7 @@
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
 **Updated:** 2026-12-13
 
-**v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Phases 0–3 done, building. Main goal: less CPU and battery than v1.0.2.
+**v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Built and released as `v2.1.0`: 63 ms of CPU per text against 97 (v1.0.2) and 145 (v2.0.0). QA: `decisions/qa/bubble-v21.md`. Left: the owner's phone.
 
 **v2 (2026-12-13, branch `v2`, not `main`):** spec `specs/2026-12-13-bubble-v2-design.md` approved. Built: slices 1–7 on `v2` (`decisions/sde/bubble-v2.md`). CI command green on JDK 17. Since: pinned card grid for any chat, People as a list with See all, long-press menu, Mark read, mute icons, restricted-settings guide on welcome. Left: ktlint 1.8.0, device QA.
 

@@ -60,6 +60,12 @@ People · Codes · **Finance** (was Money) · **Deliveries** · **Bills & rechar
 - **Select text** in the message menu, to copy a part.
 - Chats whose newest text failed show "Not sent" in the inbox.
 
+## Changed while building (owner, 2026-12-15)
+- **Swipeable stack:** up to 8 unread chats are a stack of big cards. Swipe up for the next, down for the last one; past either end the page scrolls. Nothing animates at rest.
+- **Sections instead of Services:** People, Banking, Courier, Updates (codes, bills, every other business), Promos, Spam, 7 rows each with "See all". A bank stays in Banking whatever its newest text is, unless moved. Labels: Finance became Banking, Deliveries became Courier.
+- Block rules come before "Move to", so a block always wins; moving a blocked chat unblocks it.
+- The profile's Number copies as sensitive, so Android's clipboard preview stays masked.
+
 ## Not in v2.1
 Backup and restore (owner), fake money alert warning (offered, not picked), starred messages, undo send, search filters, drafts for a new message without a chat, on/off switches for the new categories.
 

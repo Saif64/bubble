@@ -1,6 +1,6 @@
 # Handoff
 
-**v2.1 (2026-12-15) · From:** EM · **To:** SDE. Build the eight steps in `decisions/engineering-manager/bubble-v21.md`. The owner asked to commit, push `v2.1` and release `v2.1.0`.
+**v2.1 (2026-12-15) · From:** DevOps · **To:** owner. `v2.1.0` is released from the `v2.1` branch; `v2` and `main` are untouched. Next: check smoothness, reminders and "Not sent" on the phone, then profile the per-text cost.
 
 **v2 (2026-12-13) · From:** SDE + QA · **To:** owner. All seven slices are on `origin/v2`; `main` is untouched. Next: device QA on the owner's phone, ktlint 1.8.0, then decide on merging to `main`. Records: `decisions/{sde,qa,security,dba}/bubble-v2.md`.
 
