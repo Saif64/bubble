@@ -5,6 +5,8 @@
 
 **Play Store (2026-12-15):** planned, not started; the owner does it on the weekend. Four repo fixes, then Play Console: `plans/2026-12-15-play-store-release.md`.
 
+**v2.1.1, Hide message (2026-12-15):** scope agreed, design not started, also for the weekend: `specs/2026-12-15-bubble-v211-hide-message.md`. Possible later: sharing with a Bubble dialer and bubbleMail.
+
 **v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Built and released as `v2.1.0`: 63 ms of CPU per text against 97 (v1.0.2) and 145 (v2.0.0). QA: `decisions/qa/bubble-v21.md`. Left: the owner's phone.
 
 **v2 (2026-12-13, branch `v2`, not `main`):** spec `specs/2026-12-13-bubble-v2-design.md` approved. Built: slices 1–7 on `v2` (`decisions/sde/bubble-v2.md`). CI command green on JDK 17. Since: pinned card grid for any chat, People as a list with See all, long-press menu, Mark read, mute icons, restricted-settings guide on welcome. Left: ktlint 1.8.0, device QA.
