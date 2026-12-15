@@ -1,7 +1,9 @@
 # Bubble · status
 
 **Phase:** v1 build in progress in three parallel tracks (UI, Logic, Release; see `handoff.md`), straight to `main`. Device QA when the whole app is done, then release v1.0.0.
-**Updated:** 2026-12-13
+**Updated:** 2026-12-15
+
+**Play Store (2026-12-15):** planned, not started; the owner does it on the weekend. Four repo fixes, then Play Console: `plans/2026-12-15-play-store-release.md`.
 
 **v2.1 (2026-12-15, branch `v2.1`):** spec `specs/2026-12-15-bubble-v21-design.md`, ADR-011. Built and released as `v2.1.0`: 63 ms of CPU per text against 97 (v1.0.2) and 145 (v2.0.0). QA: `decisions/qa/bubble-v21.md`. Left: the owner's phone.
 

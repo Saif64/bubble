@@ -1,5 +1,7 @@
 # Handoff
 
+**Play Store (2026-12-15) · From:** DevOps · **To:** owner + next session, at home on the weekend. Start with `plans/2026-12-15-play-store-release.md`: ask its three owner questions, write ADR-012, then do the fixes in order. Nothing is built yet.
+
 **v2.1 (2026-12-15) · From:** DevOps · **To:** owner. `v2.1.0` is released from the `v2.1` branch; `v2` and `main` are untouched. Next: check smoothness, reminders and "Not sent" on the phone, then profile the per-text cost.
 
 **v2 (2026-12-13) · From:** SDE + QA · **To:** owner. All seven slices are on `origin/v2`; `main` is untouched. Next: device QA on the owner's phone, ktlint 1.8.0, then decide on merging to `main`. Records: `decisions/{sde,qa,security,dba}/bubble-v2.md`.
