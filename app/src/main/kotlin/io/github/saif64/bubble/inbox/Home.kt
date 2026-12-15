@@ -1,26 +1,60 @@
 package io.github.saif64.bubble.inbox
 
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.SmartRepository
+import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.smart.SmartCategory
 
-/** The People section lists this many; "See all" opens the rest. */
-const val PEOPLE_SHOWN = 5
-
-/** The Services section lists this many; "See all" opens the rest. */
-const val SERVICES_SHOWN = 5
+/** Each section lists this many; "See all" opens the rest. */
+const val SECTION_SHOWN = 7
 
 /** How many unread chats the big cards go through. */
 const val STACK_SHOWN = 8
 
-/** The categories behind the Services section, besides promos the user keeps in the inbox. */
-val SERVICES =
-    setOf(
-        SmartCategory.Codes.name,
-        SmartCategory.Money.name,
-        SmartCategory.Deliveries.name,
-        SmartCategory.Bills.name,
-        SmartCategory.Updates.name,
-    )
+/** The home's sections, in the order they show. Unknown numbers are the one line under People. */
+enum class HomeSection(
+    val label: Int,
+    val icon: Int,
+) {
+    People(R.string.filter_people, BubbleIcons.Users),
+    Banking(R.string.filter_money, BubbleIcons.Money),
+    Courier(R.string.filter_deliveries, BubbleIcons.Delivery),
+
+    /** Codes, bills and every other business: what fits nowhere else. */
+    Updates(R.string.filter_updates, BubbleIcons.Updates),
+    Promos(R.string.filter_promos, BubbleIcons.Tag),
+    Spam(R.string.filter_blocked, BubbleIcons.Block),
+    ;
+
+    /** "See all" filters the inbox by this. */
+    val filter = "Section$name"
+}
+
+/**
+ * The section for a chat whose newest text is filed under [category]; null for unknown numbers. A [bank]'s chat stays
+ * in Banking whether its newest text is a payment, a code or an offer, so it doesn't hop between sections.
+ */
+fun sectionOf(
+    category: String,
+    bank: Boolean,
+): HomeSection? =
+    when {
+        category == SmartRepository.BLOCKED -> HomeSection.Spam
+        category == SmartCategory.People.name -> HomeSection.People
+        category == SmartCategory.Unknown.name -> null
+        bank || category == SmartCategory.Money.name -> HomeSection.Banking
+        category == SmartCategory.Deliveries.name -> HomeSection.Courier
+        category == SmartCategory.Promos.name -> HomeSection.Promos
+        else -> HomeSection.Updates
+    }
+
+/** One section: its newest unpinned chats, how many there are, and the unread ones its "Mark read" clears. */
+data class SectionRows(
+    val section: HomeSection,
+    val rows: List<HomeRow>,
+    val count: Int,
+    val unread: List<Long> = emptyList(),
+)
 
 /** Everything unread but promos, for the inbox's headline. */
 data class Digest(
@@ -57,19 +91,10 @@ data class Home(
     val stack: List<UnreadCard> = emptyList(),
     /** Pinned chats of any kind, in pin order: the card grid. */
     val pinned: List<HomeRow> = emptyList(),
-    /** The newest unpinned people, up to [PEOPLE_SHOWN]. */
-    val people: List<HomeRow> = emptyList(),
-    /** Every person chat, for "See all". */
-    val peopleCount: Int = 0,
-    /** The newest unpinned services, up to [SERVICES_SHOWN]. */
-    val services: List<HomeRow> = emptyList(),
-    val servicesCount: Int = 0,
-    val promos: Int = 0,
+    /** The sections that have chats, in order. */
+    val sections: List<SectionRows> = emptyList(),
     val unknown: Int = 0,
     val month: MonthLine? = null,
-    /** The unread chats each section's "Mark read" clears, hidden rows included. */
-    val peopleUnread: List<Long> = emptyList(),
-    val servicesUnread: List<Long> = emptyList(),
 ) {
     /** The card on top. The others are also in their sections; this one isn't. */
     val featured: ConversationItem? get() = stack.firstOrNull()?.item
@@ -92,47 +117,47 @@ data class HomeChat(
     val pinnedAt: Int? = null,
     val amount: String = "",
     val incoming: Boolean = false,
+    /** A bank or mobile wallet, unless the user moved it elsewhere. */
+    val bank: Boolean = false,
     /** Its code is on the ticket, so the big card doesn't repeat it. */
     val onTicket: Boolean = false,
 )
 
 /**
  * Sorts [chats] (newest first) into the home screen's parts. A pinned chat, of any kind, leaves its section for the
- * grid; the featured chat is never shown twice. Blocked chats appear nowhere.
+ * grid; the chat on the top card is never shown twice. Blocked chats show in Spam only.
  */
 fun homeOf(
     chats: List<HomeChat>,
-    promosOutOfInbox: Boolean,
     date: String,
     month: MonthLine? = null,
 ): Home {
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
-    val people = shown.filter { it.category == SmartCategory.People.name }
     val waiting = shown.filter { it.item.unread && it.category != SmartCategory.Promos.name && !it.onTicket }
     val featured = waiting.firstOrNull()
-    val loose = shown.filter { it.pinnedAt == null && it != featured }
-    val listed = loose.filter { it.category == SmartCategory.People.name }
-    val services =
-        loose.filter { it.category in SERVICES || (!promosOutOfInbox && it.category == SmartCategory.Promos.name) }
-
-    fun unread(list: List<HomeChat>) = list.filter { it.item.unread }.map { it.item.threadId }
-
-    // The big card belongs to its section too: that section's "Mark read" clears it, unless it is pinned.
-    fun card(category: (String) -> Boolean) = listOfNotNull(featured?.takeIf { it.pinnedAt == null && category(it.category) })
+    val bySection =
+        chats
+            .filter { it.pinnedAt == null || it.category == SmartRepository.BLOCKED }
+            .groupBy { sectionOf(it.category, it.bank) }
     return Home(
         date = date,
         digest = digestOf(shown),
         stack = waiting.take(STACK_SHOWN).map { UnreadCard(it.item, it.unreadCount.coerceAtLeast(1), it.category) },
         pinned = shown.filter { it.pinnedAt != null && it != featured }.sortedBy { it.pinnedAt }.map { it.row() },
-        people = listed.take(PEOPLE_SHOWN).map { it.row() },
-        peopleCount = people.size,
-        services = services.take(SERVICES_SHOWN).map { it.row() },
-        servicesCount = services.size,
-        promos = if (promosOutOfInbox) loose.count { it.category == SmartCategory.Promos.name } else 0,
-        unknown = loose.count { it.category == SmartCategory.Unknown.name },
+        sections =
+            HomeSection.entries.mapNotNull { section ->
+                val all = bySection[section] ?: return@mapNotNull null
+                // The top card belongs to its section too: the section counts it, and "Mark read" clears it.
+                val listed = all.filter { it != featured }
+                SectionRows(
+                    section,
+                    listed.take(SECTION_SHOWN).map { it.row() },
+                    all.size,
+                    all.filter { it.item.unread }.map { it.item.threadId },
+                ).takeIf { it.rows.isNotEmpty() }
+            },
+        unknown = bySection[null].orEmpty().count { it != featured },
         month = month,
-        peopleUnread = unread(card { it == SmartCategory.People.name } + listed),
-        servicesUnread = unread(card { it in SERVICES } + services),
     )
 }
 

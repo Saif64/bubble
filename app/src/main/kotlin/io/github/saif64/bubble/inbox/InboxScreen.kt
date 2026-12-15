@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -275,8 +276,8 @@ fun InboxScreen(
                     Box(Modifier.animateItem(placementSpec = placement)) { ConversationRow(it, state, onEvent) }
                 }
             }
-            // Promos kept out of the main list still count: a home with a folded row isn't empty.
-            val homeHasRows = home != null && home.promos + home.unknown + home.services.size + home.peopleCount + home.pinned.size > 0
+            val homeHasRows =
+                home != null && (home.sections.isNotEmpty() || home.pinned.isNotEmpty() || home.stack.isNotEmpty() || home.unknown > 0)
             if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
                 item(key = "empty") { EmptyInbox(onEvent) }
             }
@@ -317,7 +318,7 @@ fun InboxScreen(
     }
 }
 
-/** The big card, the pinned grid, then the People and Services cards of rows. */
+/** The big cards, the pinned grid, then a card of rows per section. */
 private fun LazyListScope.homeItems(
     home: Home,
     state: InboxUiState,
@@ -333,76 +334,60 @@ private fun LazyListScope.homeItems(
             Box(Modifier.animateItem(placementSpec = placement)) { PinPair(pair, onEvent) }
         }
     }
-    if (home.people.isNotEmpty()) {
-        item(key = "people-title") { SectionTitle(stringResource(R.string.filter_people), home.peopleUnread, onEvent) }
-        val more = home.peopleCount > home.people.size
-        val rows = home.people.size + if (more) 1 else 0
-        itemsIndexed(home.people, key = { _, row -> row.item.threadId }) { i, row ->
-            Box(Modifier.animateItem(placementSpec = placement)) {
-                HomeRowView(row, cardShape(i == 0, i == rows - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
-            }
-        }
-        if (more) {
-            item(key = "people-all") {
-                FoldedRow(
-                    BubbleIcons.Users,
-                    pluralStringResource(R.plurals.inbox_see_all_people, home.peopleCount, home.peopleCount),
-                    cardShape(false, true, 24.pt),
-                    true,
-                ) { onEvent(InboxEvent.PickFilter(SmartCategory.People.name)) }
-            }
-        }
+    home.sections.forEach { section(it, home, state, onEvent, placement) }
+    // A home without people still says that strangers wrote.
+    if (home.unknown > 0 && home.sections.none { it.section == HomeSection.People }) {
+        item(key = "unknown") { UnknownRow(home.unknown, cardShape(true, true, 24.pt), false, onEvent) }
     }
-    val moreServices = home.servicesCount > home.services.size
-    val folded = listOf(moreServices, home.promos > 0, home.unknown > 0, home.month != null).count { it }
-    val rows = home.services.size + folded
-    if (rows == 0) return
-    item(key = "services-title") { SectionTitle(stringResource(R.string.inbox_services), home.servicesUnread, onEvent) }
-    itemsIndexed(home.services, key = { _, row -> row.item.threadId }) { i, row ->
+}
+
+/** One section as a card of rows: its newest chats, then "See all" and the lines that belong to it. */
+private fun LazyListScope.section(
+    shown: SectionRows,
+    home: Home,
+    state: InboxUiState,
+    onEvent: (InboxEvent) -> Unit,
+    placement: FiniteAnimationSpec<IntOffset>,
+) {
+    val section = shown.section
+    val more = shown.count > shown.rows.size
+    val unknown = home.unknown.takeIf { section == HomeSection.People && it > 0 }
+    val month = home.month?.takeIf { section == HomeSection.Banking }
+    val lines = shown.rows.size + listOf(more, unknown != null, month != null).count { it }
+    item(key = section.name) { SectionTitle(stringResource(section.label), shown.unread, onEvent) }
+    itemsIndexed(shown.rows, key = { _, row -> row.item.threadId }) { i, row ->
         Box(Modifier.animateItem(placementSpec = placement)) {
-            HomeRowView(row, cardShape(i == 0, i == rows - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
+            HomeRowView(row, cardShape(i == 0, i == lines - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
         }
     }
-    var index = home.services.size
-    if (moreServices) {
-        val i = index++
-        item(key = "services-all") {
-            FoldedRow(
-                BubbleIcons.Updates,
-                pluralStringResource(R.plurals.inbox_see_all_services, home.servicesCount, home.servicesCount),
-                cardShape(false, i == rows - 1, 24.pt),
-                true,
-            ) { onEvent(InboxEvent.PickFilter(Filters.SERVICES)) }
+    var line = shown.rows.size
+    if (more) {
+        val last = ++line == lines
+        item(key = section.filter) {
+            FoldedRow(section.icon, stringResource(R.string.inbox_see_all, shown.count), cardShape(false, last, 24.pt), true) {
+                onEvent(InboxEvent.PickFilter(section.filter))
+            }
         }
     }
-    if (home.promos > 0) {
-        val i = index++
-        item(key = "promos") {
-            FoldedRow(
-                BubbleIcons.Tag,
-                pluralStringResource(R.plurals.inbox_promos_folded, home.promos, home.promos),
-                cardShape(i == 0, i == rows - 1, 24.pt),
-                i > 0,
-            ) { onEvent(InboxEvent.PickFilter(SmartCategory.Promos.name)) }
-        }
+    if (unknown != null) {
+        val last = ++line == lines
+        item(key = "unknown") { UnknownRow(unknown, cardShape(false, last, 24.pt), true, onEvent) }
     }
-    if (home.unknown > 0) {
-        val i = index++
-        item(key = "unknown") {
-            FoldedRow(
-                BubbleIcons.Unknown,
-                pluralStringResource(R.plurals.inbox_unknown_folded, home.unknown, home.unknown),
-                cardShape(i == 0, i == rows - 1, 24.pt),
-                i > 0,
-            ) { onEvent(InboxEvent.PickFilter(SmartCategory.Unknown.name)) }
-        }
-    }
-    home.month?.let { month ->
-        val i = index
+    if (month != null) {
         item(key = "month") {
-            MonthRow(month, cardShape(i == 0, true, 24.pt), i > 0) { onEvent(InboxEvent.PickFilter(SmartCategory.Money.name)) }
+            MonthRow(month, cardShape(false, true, 24.pt), true) { onEvent(InboxEvent.PickFilter(SmartCategory.Money.name)) }
         }
     }
+}
+
+@Composable
+private fun UnknownRow(
+    count: Int,
+    shape: Shape,
+    divider: Boolean,
+    onEvent: (InboxEvent) -> Unit,
+) = FoldedRow(BubbleIcons.Unknown, pluralStringResource(R.plurals.inbox_unknown_folded, count, count), shape, divider) {
+    onEvent(InboxEvent.PickFilter(SmartCategory.Unknown.name))
 }
 
 /** A section title with "Mark read" while any of [unread] is unread. */

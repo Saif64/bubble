@@ -19,6 +19,7 @@ import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.signedTaka
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private const val TICK_MS = 5_000L
+
+private val sectionKeys = HomeSection.entries.mapTo(HashSet()) { it.filter }
 
 /** Inbox selection (select mode, what's chosen, what waits for the delete sheet) and the smart inbox filter. */
 private data class Selection(
@@ -107,8 +110,8 @@ class InboxViewModel(
 
     private val money = combine(payments, month, ::Pair)
     private val perChat =
-        combine(muted, drafts, ticket.map { it.ticket?.threadId }.distinctUntilChanged()) { m, d, t ->
-            PerChat(m.toSet(), d.associate { it.threadId to it.body }, t)
+        combine(muted, drafts, ticket.map { it.ticket?.threadId }.distinctUntilChanged(), smart.movedSenders()) { m, d, t, moved ->
+            PerChat(m.toSet(), d.associate { it.threadId to it.body }, t, moved)
         }
     private val smartData = combine(categories, scheduled, money, perChat) { c, n, (p, m), chats -> SmartData(c, n, p, m, chats) }
 
@@ -125,14 +128,14 @@ class InboxViewModel(
                 when (sel.filter) {
                     Filters.ALL -> inAll(c.threadId)
                     Filters.UNREAD -> c.unread && cats[c.threadId] != SmartRepository.BLOCKED
-                    Filters.SERVICES -> cats[c.threadId] in SERVICES || (!s.promosOutOfInbox && cats[c.threadId] == SmartCategory.Promos.name)
+                    in sectionKeys -> sectionOf(cats.getValue(c.threadId), c.isBank(data.chats))?.filter == sel.filter
                     else -> cats[c.threadId] == sel.filter
                 }
             val home = sel.filter == Filters.ALL && !sel.on
 
             fun Conversation.item() = toItem(data.chats)
             InboxUiState(
-                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, s, data) else null,
+                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, data) else null,
                 conversations =
                     if (home) {
                         emptyList()
@@ -175,7 +178,6 @@ class InboxViewModel(
         list: List<Conversation>,
         pinnedIds: List<Long>,
         cats: Map<Long, String>,
-        s: AppSettings,
         data: SmartData,
     ): Home {
         val (moneyIn, moneyOut) = data.month
@@ -191,10 +193,10 @@ class InboxViewModel(
                         pinnedAt = pinnedIds.indexOf(c.threadId).takeIf { it >= 0 },
                         amount = signedTaka(payment?.amountMinor, payment?.direction),
                         incoming = payment?.direction == MoneyDirection.In.name,
+                        bank = c.isBank(data.chats),
                         onTicket = data.chats.ticket in c.threadIds,
                     )
                 },
-            promosOutOfInbox = s.promosOutOfInbox,
             date = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(today),
             month =
                 if (moneyIn + moneyOut > 0) {
@@ -461,6 +463,8 @@ class InboxViewModel(
         val drafts: Map<Long, String>,
         /** The thread whose code is on the ticket. */
         val ticket: Long?,
+        /** Senders the user filed with "Move to …". */
+        val moved: Set<String>,
     )
 
     /** The ticket to show, and how many codes are fresh. */
@@ -500,6 +504,8 @@ class InboxViewModel(
             draft = chats.drafts[threadId],
             failed = failed,
         )
+
+    private fun Conversation.isBank(chats: PerChat) = addresses.singleOrNull()?.let { Senders.isMoney(it) && it !in chats.moved } ?: false
 
     /**
      * A merged chat (ADR-008) takes the category of its newest thread that has one; people when nothing filed it.

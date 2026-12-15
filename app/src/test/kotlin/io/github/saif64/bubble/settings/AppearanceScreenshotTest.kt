@@ -76,7 +76,6 @@ class AppearanceScreenshotTest {
                 Home(
                     date = "Sunday 13 December",
                     stack = listOf(UnreadCard(ConversationItem(1, "Ammu", "Reached home?", "8:02", unread = true), 1, "People")),
-                    peopleCount = 1,
                 ),
             conversations =
                 listOf(

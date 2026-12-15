@@ -103,6 +103,9 @@ class SmartRepository(
         category: SmartCategory,
     ) = addresses.forEach { overrides.upsert(CategoryOverride(it, category.name)) }
 
+    /** The senders the user has filed with "Move to …". */
+    fun movedSenders(): Flow<Set<String>> = overrides.observe().map { list -> list.mapTo(HashSet()) { it.address } }
+
     /** The user's categories by sender, which win over the classifier. */
     suspend fun overrides(): Map<String, String> = overrides.all().associate { it.address to it.category }
 

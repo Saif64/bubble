@@ -62,25 +62,13 @@
     <string name="inbox_mark_read">Mark read</string>
     <string name="inbox_muted">Muted</string>
     <string name="inbox_more">More actions</string>
-    <plurals name="inbox_see_all_people">
-        <item quantity="one">See %d person</item>
-        <item quantity="other">See all %d people</item>
-    </plurals>
     <string name="inbox_new_count">%d new</string>
-    <string name="inbox_services">Services</string>
-    <plurals name="inbox_see_all_services">
-        <item quantity="one">See %d service</item>
-        <item quantity="other">See all %d services</item>
-    </plurals>
     <string name="stack_next">Next unread</string>
     <string name="stack_previous">Previous unread</string>
+    <string name="inbox_see_all">See all %1$d</string>
     <string name="inbox_call">Call %1$s</string>
     <string name="inbox_draft">Draft: %1$s</string>
     <string name="inbox_not_sent">Not sent: %1$s</string>
-    <plurals name="inbox_promos_folded">
-        <item quantity="one">%d promo tucked away</item>
-        <item quantity="other">%d promos tucked away</item>
-    </plurals>
     <plurals name="inbox_unknown_folded">
         <item quantity="one">%d unknown sender</item>
         <item quantity="other">%d unknown senders</item>
@@ -186,8 +174,8 @@
     <string name="filter_all">All messages</string>
     <string name="filter_people">People</string>
     <string name="filter_codes">Codes</string>
-    <string name="filter_money">Finance</string>
-    <string name="filter_deliveries">Deliveries</string>
+    <string name="filter_money">Banking</string>
+    <string name="filter_deliveries">Courier</string>
     <string name="filter_bills">Bills &amp; recharge</string>
     <string name="filter_updates">Updates</string>
     <string name="filter_unread">Unread</string>
@@ -195,7 +183,7 @@
     <string name="move_short">Move</string>
     <string name="filter_promos">Promos</string>
     <string name="filter_unknown">Unknown senders</string>
-    <string name="filter_blocked">Spam &amp; blocked</string>
+    <string name="filter_blocked">Spam</string>
     <string name="filter_scheduled">Scheduled</string>
     <string name="codes_note">Codes delete themselves %1$s after they arrive. Change this in Settings.</string>
     <string name="codes_note_never">Codes stay until you delete them. Change this in Settings.</string>
@@ -224,7 +212,7 @@
     </plurals>
     <string name="smart_delete_codes">Delete codes after</string>
     <string name="smart_never">Never</string>
-    <string name="smart_keep_out">Keep out of main inbox</string>
+    <string name="smart_keep_out">Keep out of All messages</string>
     <string name="smart_delete_promos">Delete promos after</string>
     <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to People.</string>
     <string name="smart_log">Deleted automatically</string>
@@ -300,8 +288,8 @@
 
     <string name="channel_messages">Messages</string>
     <string name="channel_codes">Codes</string>
-    <string name="channel_money">Finance</string>
-    <string name="channel_deliveries">Deliveries</string>
+    <string name="channel_money">Banking</string>
+    <string name="channel_deliveries">Courier</string>
     <string name="channel_updates">Bills and updates</string>
     <string name="notify_call">Call</string>
     <string name="channel_promos">Promos</string>

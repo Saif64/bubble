@@ -238,6 +238,9 @@ interface CategoryOverrideDao {
     @Query("SELECT * FROM category_override")
     suspend fun all(): List<CategoryOverride>
 
+    @Query("SELECT * FROM category_override")
+    fun observe(): Flow<List<CategoryOverride>>
+
     @Upsert
     suspend fun upsert(override: CategoryOverride)
 }

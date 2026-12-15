@@ -28,9 +28,7 @@ class ChatMenuTest {
     private val home =
         Home(
             date = "Sunday 13 December",
-            people = listOf(HomeRow(tanvir)),
-            peopleCount = 1,
-            peopleUnread = listOf(4),
+            sections = listOf(SectionRows(HomeSection.People, listOf(HomeRow(tanvir)), count = 1, unread = listOf(4))),
         )
 
     private fun show(state: InboxUiState): MutableList<InboxEvent> {

@@ -32,6 +32,8 @@ class InboxScreenScreenshotTest {
     private val bkash = ConversationItem(10, "bKash", "Cash In Tk 2,500.00 successful. Balance Tk 14,210.40.", "9:12", unread = true)
     private val amex = ConversationItem(12, "CITY_AMEX", "Card 4412 charged BDT 1,820.00 at Shwapno", "Yesterday", unread = false)
 
+    private fun banking(row: HomeRow) = SectionRows(HomeSection.Banking, listOf(row), count = 1)
+
     private val home =
         Home(
             date = "Sunday 13 December",
@@ -43,15 +45,31 @@ class InboxScreenScreenshotTest {
                     HomeRow(bkash, "+৳2,500", incoming = true),
                     HomeRow(ConversationItem(3, "Nusrat", "Sent you the photos from Cox's Bazar", "Yesterday", unread = false)),
                 ),
-            people =
+            sections =
                 listOf(
-                    HomeRow(ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true)),
-                    HomeRow(ConversationItem(5, "Mitu", "Party is at 8, do not be late this time", "Sat", unread = false, muted = true)),
+                    SectionRows(
+                        HomeSection.People,
+                        listOf(
+                            HomeRow(ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true)),
+                            HomeRow(
+                                ConversationItem(5, "Mitu", "Party is at 8, do not be late this time", "Sat", unread = false, muted = true),
+                            ),
+                        ),
+                        count = 9,
+                        unread = listOf(2, 4),
+                    ),
+                    banking(HomeRow(amex, "−৳1,820")),
+                    SectionRows(
+                        HomeSection.Courier,
+                        listOf(HomeRow(ConversationItem(13, "REDX", "Your parcel is out for delivery", "8:30", unread = false))),
+                        count = 1,
+                    ),
+                    SectionRows(
+                        HomeSection.Promos,
+                        listOf(HomeRow(ConversationItem(14, "Shwapno", "Win a gift voucher! Offer till 15 Dec", "Fri", unread = false))),
+                        count = 12,
+                    ),
                 ),
-            peopleCount = 9,
-            peopleUnread = listOf(2, 4),
-            services = listOf(HomeRow(amex, "−৳1,820")),
-            promos = 3,
             unknown = 1,
             month = MonthLine("December so far", "৳7,500", "৳6,320"),
         )
@@ -77,18 +95,20 @@ class InboxScreenScreenshotTest {
                                 "People",
                             ),
                         ),
-                    services =
+                    sections =
                         listOf(
-                            HomeRow(
-                                ConversationItem(
-                                    21,
-                                    "bKash",
-                                    "আপনার bKash অ্যাকাউন্টে ৳২,৫০০ ক্যাশ ইন সফল হয়েছে।",
-                                    "9:12",
-                                    unread = false,
+                            banking(
+                                HomeRow(
+                                    ConversationItem(
+                                        21,
+                                        "bKash",
+                                        "আপনার bKash অ্যাকাউন্টে ৳২,৫০০ ক্যাশ ইন সফল হয়েছে।",
+                                        "9:12",
+                                        unread = false,
+                                    ),
+                                    "+৳2,500",
+                                    incoming = true,
                                 ),
-                                "+৳2,500",
-                                incoming = true,
                             ),
                         ),
                 ),
@@ -118,7 +138,11 @@ class InboxScreenScreenshotTest {
                                 1,
                                 "Deliveries",
                             ),
-                            UnreadCard(ConversationItem(31, "DESCO", "Your bill is BDT 2,340, due 20 Dec", "8:02", unread = true), 1, "Bills"),
+                            UnreadCard(
+                                ConversationItem(31, "DESCO", "Your bill is BDT 2,340, due 20 Dec", "8:02", unread = true),
+                                1,
+                                "Bills",
+                            ),
                         ),
                 ),
         )
@@ -142,7 +166,7 @@ class InboxScreenScreenshotTest {
         compose.waitForIdle()
         val before = bill.assertIsDisplayed().getBoundsInRoot().top
         // The last card: the same swipe now moves the page.
-        bill.performTouchInput { swipeUp(startY = bottom, endY = top - 300f) }
+        bill.performTouchInput { swipeUp(startY = bottom, endY = bottom - 120f, durationMillis = 600) }
         compose.waitForIdle()
         assertTrue(bill.getBoundsInRoot().top < before)
     }

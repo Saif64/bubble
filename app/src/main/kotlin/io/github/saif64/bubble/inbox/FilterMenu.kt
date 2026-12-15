@@ -58,9 +58,6 @@ object Filters {
     const val SCHEDULED = "Scheduled"
     const val UNREAD = "Unread"
 
-    /** Every service at once: "See all" on the home opens it. Not in the menu. */
-    const val SERVICES = "Services"
-
     fun label(key: String): Int =
         when (key) {
             SmartCategory.People.name -> R.string.filter_people
@@ -74,8 +71,8 @@ object Filters {
             SmartRepository.BLOCKED -> R.string.filter_blocked
             SCHEDULED -> R.string.filter_scheduled
             UNREAD -> R.string.filter_unread
-            SERVICES -> R.string.inbox_services
-            else -> R.string.filter_all
+            // A home section's "See all", which isn't in the menu.
+            else -> HomeSection.entries.find { it.filter == key }?.label ?: R.string.filter_all
         }
 
     fun icon(key: String): Int =
