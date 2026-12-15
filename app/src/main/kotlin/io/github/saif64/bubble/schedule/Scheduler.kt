@@ -150,21 +150,27 @@ class Scheduler(
     }
 }
 
-/** Alarm, boot and update entry point: sends what's due and re-arms the rest. Not exported (system broadcasts only). */
+/** Alarm, boot and update entry point: sends and reminds of what's due and re-arms the rest. Not exported (system broadcasts only). */
 class ScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action !in setOf(Scheduler.ACTION_SEND_DUE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
+        if (intent.action !in ACTIONS) return
         val graph = (context.applicationContext as BubbleApp).graph
         val pending = goAsync()
         graph.scope.launch {
             try {
-                graph.scheduler.sendDue()
+                if (intent.action != Reminders.ACTION_REMIND) graph.scheduler.sendDue()
+                if (intent.action != Scheduler.ACTION_SEND_DUE) graph.reminders.remindDue()
             } finally {
                 pending.finish()
             }
         }
+    }
+
+    private companion object {
+        val ACTIONS =
+            setOf(Scheduler.ACTION_SEND_DUE, Reminders.ACTION_REMIND, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
     }
 }

@@ -23,12 +23,16 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.saif64.bubble.smart.TextLink
 
 /**
  * The colour of your own bubbles here: the theme's by default, or a person's own colour inside their chat
@@ -52,6 +56,8 @@ fun textOnBubble(fill: Color): Color =
 /** How a bubble is drawn: sent or received, waiting to send (dimmed, like a failed one), or scheduled (dashed). */
 enum class BubbleLook { Normal, Dimmed, Scheduled }
 
+private val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+
 private val BubbleText = BubbleType.Default.copy(lineHeight = 18.2.sp)
 
 /**
@@ -69,6 +75,9 @@ fun MessageBubble(
     look: BubbleLook = BubbleLook.Normal,
     /** A part of [text] to mark in the highlight colour: a received amount. */
     highlight: IntRange? = null,
+    /** Web, email and phone links in [text]; a tap hands one to [onLink]. */
+    links: List<TextLink> = emptyList(),
+    onLink: (TextLink) -> Unit = {},
 ) {
     val shape = bubbleShape(outgoing, tail)
     val own = LocalOwnBubble.current.let { if (LocalPalette.current.highContrast) it.readableUnderWhite() else it }
@@ -91,6 +100,13 @@ fun MessageBubble(
                 buildAnnotatedString {
                     append(text)
                     if (highlight != null && highlight.last < text.length) addStyle(mark, highlight.first, highlight.last + 1)
+                    links.filter { it.range.last < text.length }.forEach { link ->
+                        addLink(
+                            LinkAnnotation.Clickable(link.target, underlined) { onLink(link) },
+                            link.range.first,
+                            link.range.last + 1,
+                        )
+                    }
                 }
             Text(styled, style = BubbleText, color = if (look == BubbleLook.Scheduled) BubbleColors.TextSoft else ink)
         }

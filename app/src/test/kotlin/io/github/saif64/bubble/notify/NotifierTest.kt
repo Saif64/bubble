@@ -132,9 +132,11 @@ class NotifierTest {
 
     @Test fun categories_pickTheirChannels() {
         assertEquals(Notifier.PROMOS, Notifier.channelFor(SmartCategory.Promos))
+        assertEquals(Notifier.DELIVERIES, Notifier.channelFor(SmartCategory.Deliveries))
+        assertEquals(Notifier.UPDATES, Notifier.channelFor(SmartCategory.Bills))
         assertEquals(Notifier.UNKNOWN, Notifier.channelFor(SmartCategory.Unknown))
         assertEquals(
-            setOf("messages", "codes", "money", "promos", "unknown", "other"),
+            setOf("messages", "codes", "money", "deliveries", "updates", "promos", "unknown", "other"),
             app
                 .getSystemService(NotificationManager::class.java)
                 .notificationChannels

@@ -18,6 +18,7 @@ import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
@@ -73,6 +74,7 @@ class AppGraph(
                 .first()
                 .deliveryReports
         })
+    val reminders = Reminders(app, db.reminders(), messages, notifier)
     val search = SearchIndex(db.messageFts(), messages, db.messageMeta(), db.indexState(), ::classify)
     val smart = SmartRepository(db.messageMeta(), db.categoryOverrides(), messages, settings, io)
 

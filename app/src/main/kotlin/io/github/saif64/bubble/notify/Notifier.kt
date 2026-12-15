@@ -162,6 +162,23 @@ class Notifier(
         )
     }
 
+    /** "Remind me": the message again, on the Messages channel so it is heard. A tap opens its chat. */
+    fun onReminder(message: Message) {
+        val name = contacts.find(message.address).name ?: message.address
+        val body = message.body.ifEmpty { MmsService.PHOTO }
+        post(
+            TAG_REMINDER,
+            message.id.toInt(),
+            base(MESSAGES, message.threadId)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentTitle(context.getString(R.string.notify_reminder, name))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPublicVersion(publicVersion(MESSAGES, 1))
+                .build(),
+        )
+    }
+
     /** A reply typed in a notification couldn't be stored: shows it in full, so it can be typed or copied again. */
     fun onReplyNotSaved(
         threadId: Long,
@@ -423,6 +440,7 @@ class Notifier(
         const val TAG_THREAD = "thread"
         private const val TAG_UNSAVED = "unsaved"
         private const val TAG_FAILED = "failed"
+        private const val TAG_REMINDER = "reminder"
         private const val MAX_MESSAGES = 8
         private const val AVATAR_PX = 128
 

@@ -21,6 +21,7 @@ object BubbleIcons {
     val Bell = Lucide.drawable.lucide_ic_bell
     val Reply = Lucide.drawable.lucide_ic_reply
     val Copy = Lucide.drawable.lucide_ic_copy
+    val SelectText = Lucide.drawable.lucide_ic_text_cursor_input
     val Forward = Lucide.drawable.lucide_ic_forward
     val Info = Lucide.drawable.lucide_ic_info
     val Trash = Lucide.drawable.lucide_ic_trash

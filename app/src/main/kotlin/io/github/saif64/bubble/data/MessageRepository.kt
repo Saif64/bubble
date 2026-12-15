@@ -139,6 +139,8 @@ class MessageRepository(
     /** One message by id, or null if it's gone. */
     fun find(id: Long): Message? = if (id < 0) mms.find(id) else query("${Sms._ID} = ?", arrayOf(id.toString())).firstOrNull()
 
+    suspend fun threadOf(id: Long): Long? = withContext(io) { find(id)?.threadId }
+
     /** True when the user has ever sent something in this thread (the smart inbox's "Unknown" rule). */
     fun hasOutgoing(threadId: Long): Boolean =
         sentSms(threadId) || mms.heads("thread_id = $threadId AND msg_box != 1").isNotEmpty()

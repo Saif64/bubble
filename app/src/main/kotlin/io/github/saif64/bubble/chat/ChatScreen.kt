@@ -98,6 +98,7 @@ import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.TextLink
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
 import kotlinx.coroutines.flow.drop
@@ -196,6 +197,17 @@ sealed interface ChatEvent {
     data class CopyText(
         val text: String,
     ) : ChatEvent
+
+    /** Tap on a web address, email or number inside a message. */
+    data class OpenLink(
+        val link: TextLink,
+    ) : ChatEvent
+
+    /** "Select text" in the long-press menu: the message on a sheet, to copy a part of it. */
+    data object SelectText : ChatEvent
+
+    /** "Remind me" in the long-press menu, or "Cancel reminder" when one is set. */
+    data object Remind : ChatEvent
 
     /** Tap on a scheduled (dashed) bubble. */
     data class EditScheduled(
@@ -447,7 +459,16 @@ private fun MessageContent(
                 modifier = Modifier.clickable { onEvent(ChatEvent.Retry(row.id)) },
             )
         } else if (row.text.isNotEmpty() || row.attachments.isEmpty()) {
-            MessageBubble(row.text, row.outgoing, tail = row.tail, reaction = row.reaction, look = look, highlight = row.amount?.range)
+            MessageBubble(
+                row.text,
+                row.outgoing,
+                tail = row.tail,
+                reaction = row.reaction,
+                look = look,
+                highlight = row.amount?.range,
+                links = row.links,
+                onLink = { onEvent(ChatEvent.OpenLink(it)) },
+            )
         }
     }
 }
@@ -548,6 +569,7 @@ private fun BubbleRow(
                 }
             }
             row.amount?.let { CopyAmountChip(it, onEvent) }
+            if (row.reminded) Meta(stringResource(R.string.chat_reminder_set), BubbleColors.TextSecondary, icon = BubbleIcons.Bell)
         }
     }
 }

@@ -12,6 +12,8 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.Draft
+import io.github.saif64.bubble.data.DraftDao
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
@@ -20,6 +22,7 @@ import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.design.chatStamp
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
@@ -39,7 +42,9 @@ import io.github.saif64.bubble.sms.mms.contactPart
 import io.github.saif64.bubble.sms.mms.imagePart
 import io.github.saif64.bubble.sms.smsParts
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +66,8 @@ class ChatViewModel(
     private val settings: SettingsRepository,
     private val meta: MessageMetaRepository,
     private val scheduler: Scheduler,
+    private val drafts: DraftDao,
+    private val reminders: Reminders,
     private val words: ScheduleWords,
     private val mms: MmsService,
     private val resolver: ContentResolver,
@@ -89,12 +96,33 @@ class ChatViewModel(
     private val deleting = MutableStateFlow<Long?>(null)
     private val prefs = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    /** The draft as stored, so leaving a chat writes only what changed. */
+    private var savedDraft = ""
+
     init {
+        viewModelScope.launch {
+            val saved = drafts.get(threadId) ?: return@launch
+            savedDraft = saved
+            if (draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(saved)
+        }
         viewModelScope.launch {
             withContext(io) {
                 conversation.value = conversations.conversation(threadId)
                 activeSims.value = sims.active()
                 defaultSubId.value = sims.defaultSubId()
+            }
+        }
+    }
+
+    /** Keeps what is typed when the chat leaves the screen: one write then, none while typing. */
+    fun saveDraft() {
+        val text = draft.text.toString()
+        if (text == savedDraft) return
+        savedDraft = text
+        // Started at once and not cancelled with the screen, so closing the app can't lose it.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                if (text.isBlank()) drafts.delete(threadId) else drafts.upsert(Draft(threadId, text))
             }
         }
     }
@@ -109,13 +137,13 @@ class ChatViewModel(
 
     // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
     private val thread =
-        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting()) { list, s, local, queued ->
+        combine(threadMessages, simSettings, meta.localReactions(), scheduler.waiting(), reminders.ids()) { list, s, local, queued, reminded ->
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
                 }
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local) + waiting,
+                chatRows(list, s.sims, s.infoFor, System.currentTimeMillis(), today, yesterday, local = local, reminded = reminded) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
                 if (isMoneySender(list)) receipts(list) else null,
                 list.size,
@@ -332,7 +360,18 @@ class ChatViewModel(
                     true,
                 )
             }.getOrNull()
-        menu.value = MessageMenu(id, row.text, row.outgoing, code = smart?.code, amount = smart?.amountMinor?.let(::plainAmount))
+        menu.value = MessageMenu(id, row.text, row.outgoing, code = smart?.code, amount = smart?.amountMinor?.let(::plainAmount), reminded = row.reminded)
+    }
+
+    fun remind(
+        messageId: Long,
+        at: Long,
+    ) {
+        viewModelScope.launch { messages.threadOf(messageId)?.let { reminders.set(messageId, it, at) } }
+    }
+
+    fun cancelReminder(messageId: Long) {
+        viewModelScope.launch { reminders.cancel(messageId) }
     }
 
     /** Sends the reaction as iOS-style text by default, or keeps it on this phone (Settings → Reactions). */

@@ -102,4 +102,37 @@ class HomeTest {
             home(chat(1, "Rafi", unread = 2), chat(2, "Ammu", unread = 1)).digest,
         )
     }
+
+    @Test
+    fun anyUnreadChatButAPromoIsFeatured_unlessItsCodeIsOnTheTicket() {
+        assertNull(home(chat(1, category = "Promos", unread = 1)).featured)
+        for (category in listOf("People", "Unknown", "Codes", "Money", "Deliveries", "Bills", "Updates")) {
+            val home = home(chat(1, category = "Promos", unread = 1), chat(2, category = category, unread = 1))
+            assertEquals(category, 2L to category, home.featured?.threadId to home.featuredCategory)
+        }
+        assertNull(home(chat(1, category = "Codes", unread = 1).copy(onTicket = true)).featured)
+    }
+
+    @Test
+    fun theDigestIsEmptyOnlyWhenNothingButPromosIsUnread() {
+        assertEquals(Digest(), home(chat(1, category = "Promos", unread = 3), chat(2)).digest)
+        assertEquals(
+            Digest(codes = 1, payments = 1, updates = 3, texts = 1, people = 1, name = "chat 6"),
+            home(
+                chat(1, category = "Codes", unread = 1),
+                chat(2, category = "Money", unread = 1),
+                chat(3, category = "Deliveries", unread = 1),
+                chat(4, category = "Bills", unread = 1),
+                chat(5, category = "Updates", unread = 1),
+                chat(6, category = "Unknown", unread = 1),
+            ).digest,
+        )
+    }
+
+    @Test
+    fun servicesShowTheNewestFive_andCountAll() {
+        val home = home(*Array(7) { chat(it.toLong(), category = "Updates") })
+        assertEquals(listOf(0L, 1L, 2L, 3L, 4L), home.services.map { it.item.threadId })
+        assertEquals(7, home.servicesCount)
+    }
 }

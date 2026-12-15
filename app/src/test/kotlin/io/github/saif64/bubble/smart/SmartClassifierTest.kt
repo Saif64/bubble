@@ -3,8 +3,11 @@ package io.github.saif64.bubble.smart
 import io.github.saif64.bubble.smart.MoneyDirection.In
 import io.github.saif64.bubble.smart.MoneyDirection.Out
 import io.github.saif64.bubble.smart.SmartCategory.People
+import io.github.saif64.bubble.smart.SmartCategory.Bills
+import io.github.saif64.bubble.smart.SmartCategory.Deliveries
 import io.github.saif64.bubble.smart.SmartCategory.Promos
 import io.github.saif64.bubble.smart.SmartCategory.Unknown
+import io.github.saif64.bubble.smart.SmartCategory.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,7 +144,21 @@ class SmartClassifierTest {
             Sample("26969", "Congratulations! You have won a free 1GB pack. Reply STOP to unsubscribe.", SmartResult(Promos)),
             // Unknown and People
             Sample("01700000001", "Bhai, ami station e achi. Tumi koi?", SmartResult(Unknown)),
-            Sample("2777", "Your complaint has been registered. Thank you.", SmartResult(Unknown)),
+            // Businesses without an offer are never promos
+            Sample("2777", "Your complaint has been registered. Thank you.", SmartResult(Updates)),
+            Sample("DESCO", "Your electricity bill for November is BDT 2,340. Last date of payment 20 Dec 2026.", SmartResult(Bills)),
+            Sample("GP", "Your internet pack expires tomorrow. Dial *121# for details.", SmartResult(Bills)),
+            Sample("Grameenphone", "Recharge of Tk 100.00 successful. Your new balance is Tk 112.50.", SmartResult(Bills)),
+            Sample("Steadfast", "Your parcel is out for delivery today. Rider: 01712345678.", SmartResult(Deliveries)),
+            Sample("PATHAO", "Your parcel #PX123 will be delivered today by Karim, 01712345678.", SmartResult(Deliveries)),
+            Sample("REDX", "Dear customer, your parcel from Daraz has arrived at Mirpur hub.", SmartResult(Deliveries)),
+            Sample("Daraz", "আপনার পার্সেলটি আজ ডেলিভারি করা হবে।", SmartResult(Deliveries)),
+            Sample("01700000011", "Sir apnar parcel niye gate e achi", SmartResult(Deliveries)),
+            Sample("01700000012", "parcel ta niye asho", SmartResult(People), known = true),
+            Sample("SquareHosp", "Your appointment with Dr. Rahman is confirmed for tomorrow 5:30 PM, serial 12.", SmartResult(Updates)),
+            Sample("BDRailway", "Ticket confirmed. Train: Subarna Express, coach KA, seat 21. Journey 18 Dec.", SmartResult(Updates)),
+            Sample("PATHAO", "Get 50% off your next ride!", SmartResult(Promos)),
+            Sample("Daraz", "Free delivery on your order above Tk 499! Offer ends tonight.", SmartResult(Promos)),
             Sample("01700000002", "Ami 10 minute e ashchi", SmartResult(People), known = true),
             Sample("01700000004", "ok thanks", SmartResult(People), outgoing = true),
             Sample("+8801700000003", "Tk 500 pathiye dilam, check koro", SmartResult(People), known = true),

@@ -138,6 +138,12 @@
     <string name="menu_copy">Copy</string>
     <string name="menu_copy_code">Copy code</string>
     <string name="menu_copy_amount">Copy amount</string>
+    <string name="menu_select_text">Select text</string>
+    <string name="menu_remind">Remind me</string>
+    <string name="menu_remind_cancel">Cancel reminder</string>
+    <string name="chat_reminder_set">Reminder set</string>
+    <string name="remind_pick">Pick a time…</string>
+    <string name="notify_reminder">Reminder · %1$s</string>
     <string name="menu_forward">Forward</string>
     <string name="menu_info">Info</string>
     <string name="menu_delete">Delete</string>
@@ -258,6 +264,8 @@
 
     <string name="profile_edit">Edit</string>
     <string name="profile_call">Call</string>
+    <string name="profile_number">Number</string>
+    <string name="profile_copy_number">Copy number</string>
     <string name="profile_search">Search</string>
     <string name="profile_mute">Mute</string>
     <string name="profile_unmute">Unmute</string>

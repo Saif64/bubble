@@ -74,9 +74,10 @@ class ProfileViewModel(
                     if (address == null) {
                         c?.addresses?.joinToString(", ").orEmpty()
                     } else {
-                        listOfNotNull(info.label, carrierOf(address), maskedNumber(address)).joinToString(" · ")
+                        listOfNotNull(info.label, carrierOf(address)).joinToString(" · ")
                     },
-                callNumber = address?.takeIf { a -> a.any(Char::isDigit) && a.none(Char::isLetter) },
+                maskedNumber = address?.takeIf(::isNumber)?.let(::maskedNumber),
+                callNumber = address?.takeIf(::isNumber),
                 address = address,
                 pinned = p.pinnedAt != null,
                 muted = p.mutedUntil != null,
@@ -107,6 +108,8 @@ class ProfileViewModel(
 
     /** Every Android thread of this chat, and every spelling of its sender (ADR-008). */
     private fun threads() = conversation.value?.threadIds ?: listOf(threadId)
+
+    private fun isNumber(address: String) = address.any(Char::isDigit) && address.none(Char::isLetter)
 
     private fun senderNames() = listOfNotNull(address) + conversation.value?.aliases.orEmpty()
 
