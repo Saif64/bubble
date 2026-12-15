@@ -151,8 +151,8 @@ fun ScheduledRoute(
     val words = rememberScheduleWords()
     val notSent = stringResource(R.string.schedule_not_sent)
     val items by produceState<List<ScheduledItem>?>(null) {
-        graph.scheduler
-            .waiting()
+        graph
+            .scheduled()
             .map { list ->
                 list.map { m ->
                     val failed = m.status == ScheduleStatus.Failed

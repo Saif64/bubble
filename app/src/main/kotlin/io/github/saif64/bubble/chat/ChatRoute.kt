@@ -36,6 +36,8 @@ import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
+import io.github.saif64.bubble.hidden.HideGuardSheet
+import io.github.saif64.bubble.hidden.rememberHideGuard
 import io.github.saif64.bubble.notify.copyText
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
@@ -66,6 +68,7 @@ fun ChatRoute(
     var later by remember { mutableStateOf<SendLater?>(null) }
     var selecting by remember { mutableStateOf<String?>(null) }
     var reminding by remember { mutableStateOf<Long?>(null) }
+    val guard = rememberHideGuard()
     val scope = rememberCoroutineScope()
     // shortcut: chat ViewModels stay in the activity's store until it finishes; scope them per back-stack entry if that grows.
     val chat =
@@ -81,6 +84,7 @@ fun ChatRoute(
                 graph.scheduler,
                 graph.drafts,
                 graph.reminders,
+                graph.hidden,
                 words,
                 graph.mms,
                 context.applicationContext.contentResolver,
@@ -146,6 +150,11 @@ fun ChatRoute(
                             chat.onEvent(ChatEvent.Dismiss)
                         }
 
+                        ChatEvent.Hide -> {
+                            guard.hide { chat.onEvent(event) }
+                            if (guard.asking) chat.onEvent(ChatEvent.Dismiss)
+                        }
+
                         ChatEvent.SendLater -> {
                             later = SendLater(sendAt = quickTimes().first())
                         }
@@ -202,6 +211,7 @@ fun ChatRoute(
                         null
                     },
             )
+            HideGuardSheet(guard)
             viewing?.let { PhotoViewer(it) { viewing = null } }
             selecting?.let { SelectTextSheet(it) { selecting = null } }
             reminding?.let { id ->

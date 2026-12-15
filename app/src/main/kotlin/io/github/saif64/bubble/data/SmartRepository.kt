@@ -112,6 +112,9 @@ class SmartRepository(
     companion object {
         /** Texts from blocked numbers or with blocked words: filed under Spam & blocked, never announced. */
         const val BLOCKED = "Blocked"
+
+        /** Hidden texts (ADR-014): in no list, ticket or total. */
+        const val HIDDEN = "Hidden"
         private const val HOUR_MS = 60 * 60 * 1000L
 
         /** Midnight on the first of the month [now] falls in. */

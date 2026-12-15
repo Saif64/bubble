@@ -48,7 +48,7 @@ class Reminders(
         dao.all().filter { it.at <= now + SLACK_MS }.forEach { due ->
             dao.delete(due.messageId)
             // Deleted since, or its id taken by a text in another chat: nothing to bring back.
-            messages.find(due.messageId)?.takeIf { it.threadId == due.threadId }?.let(notifier::onReminder)
+            messages.find(due.messageId)?.takeIf { it.threadId == due.threadId }?.let { notifier.onReminder(it) }
         }
         arm()
     }

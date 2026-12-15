@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.withIndex
@@ -90,9 +91,13 @@ class ConversationRepository(
     private val io: CoroutineDispatcher,
     private val mms: MmsStore = MmsStore(resolver),
     private val onDeleted: suspend (threadIds: Set<Long>) -> Unit = {},
+    private val hidden: HiddenRepository? = null,
 ) {
+    private val messages = MessageRepository(resolver, io, mms)
+
+    /** Every chat, hidden ones included and marked: whoever shows them leaves those out. */
     fun conversations(): Flow<List<Conversation>> =
-        combine(resolver.changes(MMS_SMS), contacts.version) { _, _ -> }
+        combine(resolver.changes(MMS_SMS), contacts.version, hidden?.items() ?: flowOf(HiddenItems())) { _, _, _ -> }
             .conflate()
             .map { loadConversations() }
             .distinctUntilChanged()
@@ -166,7 +171,23 @@ class ConversationRepository(
                     failed = it.failed && (failed[it.threadId] ?: 0) >= it.date,
                 )
             }
-        return mergeSenderSpellings(complete).also { latest = it }
+        val marks = hidden?.read() ?: HiddenItems()
+        val shown = if (marks.messages.isEmpty()) complete else complete.mapNotNull { it.without(marks) }.sortedByDescending { it.date }
+        return mergeSenderSpellings(shown).map { if (marks.hidesChat(it)) it.copy(hidden = true) else it }.also { latest = it }
+    }
+
+    /** This chat as if its hidden messages weren't there. Null when nothing else is left to show. */
+    private fun Conversation.without(marks: HiddenItems): Conversation? {
+        val count = marks.messages.values.count { it.threadId == threadId }
+        if (count == 0) return this
+        val newest = messages.load(listOf(threadId), count + 1)
+        if (newest.isEmpty() || !marks.hidesAlone(newest.last())) return this
+        val visible = newest.lastOrNull { !marks.hidesAlone(it) } ?: return null
+        return copy(
+            snippet = visible.body.ifEmpty { MmsService.PHOTO }.replace('\n', ' '),
+            date = visible.date,
+            failed = visible.status == MessageStatus.Failed,
+        )
     }
 
     /** Unread received messages per thread, for the inbox's "2 new" and its headline. */

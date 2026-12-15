@@ -14,12 +14,14 @@ import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.Draft
 import io.github.saif64.bubble.data.DraftDao
+import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.ScheduleStatus
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
+import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.design.chatStamp
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.schedule.Reminders
@@ -68,6 +70,7 @@ class ChatViewModel(
     private val scheduler: Scheduler,
     private val drafts: DraftDao,
     private val reminders: Reminders,
+    private val hidden: HiddenRepository,
     private val words: ScheduleWords,
     private val mms: MmsService,
     private val resolver: ContentResolver,
@@ -142,17 +145,19 @@ class ChatViewModel(
             simSettings,
             meta.localReactions(),
             scheduler.waiting(),
-            reminders.ids(),
-        ) { list, s, local, queued, reminded ->
+            combine(reminders.ids(), hidden.items(), ::Pair),
+        ) { list, s, local, queued, (reminded, marks) ->
+            // Messages hidden one by one are on the Hidden page only. A hidden chat's own are all here, behind the lock.
+            val shown = list.filterNot(marks::hidesAlone)
             val waiting =
                 queued.filter { it.threadId == threadId }.map {
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
                 }
             val now = System.currentTimeMillis()
             ThreadRows(
-                chatRows(list, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
+                chatRows(shown, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
-                if (isMoneySender(list)) receipts(list) else null,
+                if (isMoneySender(shown)) receipts(shown) else null,
                 list.size,
             )
         }.flowOn(io)
@@ -238,6 +243,11 @@ class ChatViewModel(
 
             ChatEvent.Info -> {
                 menu.value?.let { infoFor.value = it.id }.also { menu.value = null }
+            }
+
+            ChatEvent.Hide -> {
+                val id = menu.value?.id.also { menu.value = null } ?: return
+                viewModelScope.launch(io) { messages.find(id)?.let { hidden.hide(it) } }
             }
 
             ChatEvent.AskDelete -> {
@@ -421,9 +431,17 @@ class ChatViewModel(
                 .filter { !it.outgoing }
                 .take(5)
                 .toList()
-                .firstNotNullOfOrNull { meta.category(it.id) }
+                .firstNotNullOfOrNull { m -> meta.category(m.id)?.let { if (it == SmartRepository.HIDDEN) kindOf(m) else it } }
         return newestFiled == SmartCategory.Money.name
     }
+
+    /** A hidden chat's texts are filed as hidden, so what they are has to be read again. */
+    private fun kindOf(m: Message) =
+        runCatching {
+            SmartClassifier
+                .classify(m.address, m.body, isKnownContact = false, hasOutgoing = true)
+                .category.name
+        }.getOrNull()
 
     /** The received texts as receipts, newest first; null when there are none to show. */
     private fun receipts(list: List<Message>): List<ReceiptItem>? {

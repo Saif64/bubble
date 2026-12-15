@@ -175,6 +175,9 @@ sealed interface ChatEvent {
 
     data object Info : ChatEvent
 
+    /** "Hide" in the long-press menu: the message goes behind the phone's lock. */
+    data object Hide : ChatEvent
+
     data object AskDelete : ChatEvent
 
     data object ConfirmDelete : ChatEvent

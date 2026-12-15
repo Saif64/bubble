@@ -124,7 +124,8 @@ fun MediaRoute(
         value =
             withContext(graph.io) {
                 val chat = graph.conversations.conversation(threadId)
-                val messages = graph.messages.load(chat?.threadIds ?: listOf(threadId))
+                val marks = graph.hidden.now()
+                val messages = graph.messages.load(chat?.threadIds ?: listOf(threadId)).filterNot(marks::hidesAlone)
                 Media(
                     title = chat?.title.orEmpty(),
                     photos = messages.asReversed().flatMap { m -> m.attachments.filter { it.isImage }.map { it.uri } },

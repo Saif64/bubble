@@ -52,11 +52,12 @@ data class FilterEntry(
     val count: Int,
 )
 
-/** The filter menu's keys: "All", the classifier's categories, "Blocked" (Spam & blocked) and "Scheduled". */
+/** The filter menu's keys: "All", the classifier's categories, "Blocked" (Spam & blocked), "Scheduled" and "Hidden". */
 object Filters {
     const val ALL = "All"
     const val SCHEDULED = "Scheduled"
     const val UNREAD = "Unread"
+    const val HIDDEN = SmartRepository.HIDDEN
 
     /** Also names a home section's "See all" filter, which isn't in the menu. */
     fun label(key: String): Int =
@@ -71,6 +72,7 @@ object Filters {
             SmartCategory.Unknown.name -> R.string.filter_unknown
             SmartRepository.BLOCKED -> R.string.filter_blocked
             SCHEDULED -> R.string.filter_scheduled
+            HIDDEN -> R.string.filter_hidden
             UNREAD -> R.string.filter_unread
             else -> HomeSection.entries.find { it.filter == key }?.label ?: R.string.filter_all
         }
@@ -87,6 +89,7 @@ object Filters {
             SmartCategory.Unknown.name -> BubbleIcons.Unknown
             SmartRepository.BLOCKED -> BubbleIcons.Block
             SCHEDULED -> BubbleIcons.Scheduled
+            HIDDEN -> BubbleIcons.Lock
             UNREAD -> BubbleIcons.Unread
             else -> BubbleIcons.Chat
         }

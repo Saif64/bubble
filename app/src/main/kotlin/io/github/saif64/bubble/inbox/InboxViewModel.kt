@@ -7,6 +7,7 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.Draft
+import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.SettingsRepository
@@ -69,6 +70,7 @@ class InboxViewModel(
     private val smart: SmartRepository,
     private val index: SearchIndex,
     private val blocks: BlockRepository,
+    private val hidden: HiddenRepository,
     drafts: Flow<List<Draft>>,
     scheduled: Flow<Int>,
     private val contacts: (String) -> String,
@@ -114,10 +116,14 @@ class InboxViewModel(
         combine(muted, drafts, ticket.map { it.ticket?.threadId }.distinctUntilChanged(), smart.movedSenders()) { m, d, t, moved ->
             PerChat(m.toSet(), d.associate { it.threadId to it.body }, t, moved)
         }
-    private val smartData = combine(categories, scheduled, money, perChat) { c, n, (p, m), chats -> SmartData(c, n, p, m, chats) }
+    private val hiddenMessages = hidden.items().map { it.messages.size }.distinctUntilChanged()
+    private val smartData =
+        combine(categories, scheduled, money, perChat, hiddenMessages) { c, n, (p, m), chats, h -> SmartData(c, n, p, m, chats, h) }
 
     private val inbox: Flow<InboxUiState> =
-        combine(threads, pinned, settings.settings, selection, smartData) { list, pins, s: AppSettings, sel, data ->
+        combine(threads, pinned, settings.settings, selection, smartData) { all, pins, s: AppSettings, sel, data ->
+            val (locked, list) = all.partition { it.hidden }
+            val hiddenCount = locked.size + data.hiddenMessages
             val cats = list.associate { it.threadId to it.category(data.categories) }
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
@@ -162,7 +168,8 @@ class InboxViewModel(
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
                 filters =
-                    filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled),
+                    filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled) +
+                        listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
             )
         }
 
@@ -304,6 +311,11 @@ class InboxViewModel(
             is InboxEvent.Act -> {
                 selection.update { it.copy(menu = null) }
                 swipe(event.threadId, event.action)
+            }
+
+            is InboxEvent.Hide -> {
+                selection.update { it.copy(menu = null) }
+                viewModelScope.launch { conversations.known(event.threadId)?.let { hidden.hide(it) } }
             }
 
             is InboxEvent.MarkRead -> {
@@ -456,6 +468,7 @@ class InboxViewModel(
         val payments: Map<Long, ThreadPayment>,
         val month: MoneyTotals,
         val chats: PerChat,
+        val hiddenMessages: Int,
     )
 
     /** What Bubble itself keeps per Android thread. */

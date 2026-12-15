@@ -24,7 +24,7 @@ fun SearchRoute(
     val vm =
         viewModel(
             key = "search/$threadId",
-        ) { SearchViewModel(graph.search, graph.messages, graph.conversations, threadId, yesterday, graph.io) }
+        ) { SearchViewModel(graph.search, graph.messages, graph.conversations, graph.hidden, threadId, yesterday, graph.io) }
     val state by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     // The keyboard comes up as the screen opens, as in the mockup.

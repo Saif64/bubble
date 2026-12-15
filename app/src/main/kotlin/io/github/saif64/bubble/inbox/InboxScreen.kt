@@ -231,6 +231,11 @@ sealed interface InboxEvent {
         val action: SwipeAction,
     ) : InboxEvent
 
+    /** Puts a chat behind the phone's lock. */
+    data class Hide(
+        val threadId: Long,
+    ) : InboxEvent
+
     /** A section's "Mark read". */
     data class MarkRead(
         val threadIds: List<Long>,

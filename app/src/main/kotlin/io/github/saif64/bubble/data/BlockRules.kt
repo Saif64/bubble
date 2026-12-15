@@ -3,7 +3,7 @@ package io.github.saif64.bubble.data
 import kotlinx.coroutines.flow.Flow
 
 /** The last ten digits identify a Bangladeshi number however it's written (01…, 8801…, +880 1…). */
-private fun numberKey(address: String): String {
+internal fun numberKey(address: String): String {
     val digits = address.filter(Char::isDigit)
     return if (digits.length >= 10) digits.takeLast(10) else address.trim().lowercase()
 }

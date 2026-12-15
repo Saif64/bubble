@@ -3,10 +3,10 @@ package io.github.saif64.bubble.notify
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
-import androidx.core.app.NotificationCompat
 import io.github.saif64.bubble.BubbleApp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -43,13 +44,9 @@ class NotifierTest {
 
     private fun Notification.actionTitles() = actions.orEmpty().map { it.title.toString() }
 
-    private fun Notification.lastText() =
-        NotificationCompat.MessagingStyle
-            .extractMessagingStyleFromNotification(this)!!
-            .messages
-            .last()
-            .text
-            .toString()
+    private fun Notification.lastText() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+    private fun Notification.style() = extras.getString(Notification.EXTRA_TEMPLATE).orEmpty().substringAfter('$')
 
     @Test fun code_goesToCodesWithCopyAndMarkRead() {
         notifier.onReceived(
@@ -90,6 +87,39 @@ class NotifierTest {
         assertEquals(Notifier.MONEY, n.channelId)
         assertEquals("Received ৳2,500 · Cash In Tk 2,500.00 successful.", n.lastText())
         assertEquals(listOf("Mark read"), n.actionTitles())
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun everyText_isDrawnByBubble_onTheStyleThatKeepsTheButtons() {
+        for (category in SmartCategory.entries) {
+            notifier.onReceived(
+                sms("01711000000", "Tk 500 and 482913"),
+                7,
+                saved = true,
+                SmartResult(category, code = "482913", amountMinor = 50_000),
+            )
+            val n = posted()!!
+            assertEquals("$category", "DecoratedCustomViewStyle", n.style())
+            assertTrue("$category", n.contentView != null && n.headsUpContentView != null && n.bigContentView != null)
+        }
+    }
+
+    @Test fun aPriorityPerson_staysAConversation_soTheyRingThroughDoNotDisturb() {
+        app.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("messages-7", "Rafi", NotificationManager.IMPORTANCE_HIGH).apply {
+                setConversationId(Notifier.MESSAGES, "thread/7")
+                // Only Android's settings can set it, so the setter is hidden.
+                javaClass.getMethod("setImportantConversation", Boolean::class.javaPrimitiveType).invoke(this, true)
+            },
+        )
+        notifier.onReceived(sms("01711000000", "Hi"), 7, saved = true, SmartResult(SmartCategory.People))
+        val n = posted()!!
+        assertEquals("MessagingStyle", n.style())
+        assertEquals(listOf("Reply", "Mark read"), n.actionTitles())
+        // Custom content would take the buttons away.
+        assertNull(n.bigContentView)
+        assertNull(n.headsUpContentView)
     }
 
     @Test fun lockedPhone_seesOnlyACount() {

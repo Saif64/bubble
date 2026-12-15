@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.smart.normalizeDigits
@@ -23,6 +24,7 @@ class SearchViewModel(
     private val index: SearchIndex,
     private val messages: MessageRepository,
     private val conversations: ConversationRepository,
+    private val hidden: HiddenRepository,
     private val threadId: Long?,
     private val yesterday: String,
     io: CoroutineDispatcher,
@@ -48,6 +50,7 @@ class SearchViewModel(
                 emptyList()
             } else {
                 all
+                    .filter { c -> !c.hidden }
                     .filter { c -> c.title.contains(q, ignoreCase = true) || c.addresses.any { it.contains(q) } }
                     .map {
                         SearchHit(
@@ -60,10 +63,12 @@ class SearchViewModel(
                         )
                     }
             }
+        // Inside a hidden chat the lock is already open; a message hidden on its own never turns up.
+        val marks = hidden.now()
         val found =
             messages
                 .byIds(index.search(q))
-                .filter { scope == null || it.threadId in scope }
+                .filter { if (scope == null) !marks.hides(it) else it.threadId in scope && !marks.hidesAlone(it) }
                 .sortedByDescending { it.date }
                 .map { m ->
                     val thread = threads[m.threadId]

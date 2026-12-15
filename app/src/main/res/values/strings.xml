@@ -137,6 +137,7 @@
     <string name="notify_reminder">Reminder · %1$s</string>
     <string name="menu_forward">Forward</string>
     <string name="menu_info">Info</string>
+    <string name="menu_hide">Hide</string>
     <string name="menu_delete">Delete</string>
 
     <string name="new_title">New Message</string>
@@ -185,6 +186,21 @@
     <string name="filter_unknown">Unknown senders</string>
     <string name="filter_blocked">Spam</string>
     <string name="filter_scheduled">Scheduled</string>
+    <string name="filter_hidden">Hidden</string>
+    <string name="hidden_chats">Chats</string>
+    <string name="hidden_messages">Messages</string>
+    <string name="hidden_unhide">Unhide %1$s</string>
+    <string name="hidden_note">Only Bubble hides these. Other apps that can read your SMS, such as bubblePhone, can still show them, and uninstalling Bubble brings them back.</string>
+    <string name="hidden_empty_title">Nothing hidden</string>
+    <string name="hidden_empty_body">Hold a message or a chat and choose Hide to put it here.</string>
+    <string name="hidden_done">Hidden. Find it in the filter menu.</string>
+    <string name="hidden_locked_title">Hidden messages</string>
+    <string name="hidden_locked_body">Use your fingerprint or the phone\'s PIN to see them.</string>
+    <string name="hidden_unlock">Unlock</string>
+    <string name="hidden_unlock_title">Open hidden messages</string>
+    <string name="hidden_set_lock_title">Set a screen lock first</string>
+    <string name="hidden_needs_lock">Hidden messages open with your fingerprint or the phone\'s PIN, and this phone has neither yet.</string>
+    <string name="hidden_set_lock">Choose a screen lock</string>
     <string name="codes_note">Codes delete themselves %1$s after they arrive. Change this in Settings.</string>
     <string name="codes_note_never">Codes stay until you delete them. Change this in Settings.</string>
     <string name="money_in">In</string>
@@ -270,6 +286,8 @@
     <string name="profile_photos_links">Photos &amp; links</string>
     <string name="profile_block">Block %1$s</string>
     <string name="profile_unblock">Unblock %1$s</string>
+    <string name="profile_hide">Hide conversation</string>
+    <string name="profile_unhide">Unhide conversation</string>
     <string name="profile_delete">Delete conversation</string>
     <plurals name="delete_conversations_message">
         <item quantity="one">Delete this conversation? It\'ll be removed from this phone and can\'t be recovered.</item>
@@ -305,6 +323,9 @@
     <string name="notify_money_out">Sent %1$s</string>
     <string name="notify_not_saved_title">Message couldn\'t be saved</string>
     <string name="notify_not_saved_text">%1$s: %2$s</string>
+    <string name="notify_hidden">New message</string>
+    <string name="notify_hidden_failed">A message wasn\'t sent</string>
+    <string name="notify_hidden_reminder">Reminder</string>
     <string name="notify_reply_not_saved_title">Reply to %1$s wasn\'t sent</string>
     <string name="notify_not_sent_title">Not delivered to %1$s · Tap to try again</string>
     <plurals name="notify_new_messages">

@@ -44,6 +44,11 @@ sealed interface Route {
         override val key = "scheduled"
     }
 
+    /** Hidden chats and messages, behind the phone's lock (ADR-014). */
+    data object Hidden : Route {
+        override val key = "hidden"
+    }
+
     /** Screen 8. */
     data object Money : Route {
         override val key = "money"
@@ -87,6 +92,10 @@ sealed interface Route {
 
                 key == Scheduled.key -> {
                     Scheduled
+                }
+
+                key == Hidden.key -> {
+                    Hidden
                 }
 
                 key.startsWith("chat/") -> {

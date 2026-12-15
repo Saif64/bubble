@@ -29,6 +29,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,12 @@ import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.LocalSharedScope
 import io.github.saif64.bubble.design.screenMotion
 import io.github.saif64.bubble.design.swipeMotion
+import io.github.saif64.bubble.hidden.Access
+import io.github.saif64.bubble.hidden.HiddenRoute
+import io.github.saif64.bubble.hidden.HideGuardSheet
+import io.github.saif64.bubble.hidden.LockedRoute
+import io.github.saif64.bubble.hidden.rememberAccess
+import io.github.saif64.bubble.hidden.rememberHideGuard
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
@@ -109,6 +117,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pending = routeOf(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Out of sight, hidden messages lock again. Turning the phone isn't leaving.
+        if (!isChangingConfigurations) (application as BubbleApp).graph.hidden.lock()
     }
 
     companion object {
@@ -254,14 +268,26 @@ private fun AppScreens(
                 LocalBackSwipe provides { swipe != null },
             ) {
                 saved.SaveableStateProvider(route.key) {
+                    // Whichever way a hidden chat's screen was reached, the phone's lock comes first (ADR-014).
+                    val access = rememberAccess(graph, route)
+                    if (access != Access.Open) {
+                        LockedRoute(graph, access, onLeave = { stack.popToRoot() })
+                        return@SaveableStateProvider
+                    }
                     when (route) {
                         Route.Inbox -> {
                             val inbox = inboxViewModel(graph)
                             val state by inbox.state.collectAsStateWithLifecycle()
                             val context = LocalContext.current
                             val appName = stringResource(R.string.app_name)
+                            val guard = rememberHideGuard()
                             InboxScreen(state, onEvent = { event ->
                                 when (event) {
+                                    is InboxEvent.Hide -> {
+                                        guard.hide { inbox.onEvent(event) }
+                                        if (guard.asking) inbox.onEvent(InboxEvent.CloseMenu)
+                                    }
+
                                     is InboxEvent.CopyCode -> {
                                         copyText(context, appName, event.code, sensitive = true)
                                         inbox.onEvent(event)
@@ -303,6 +329,10 @@ private fun AppScreens(
                                                 stack.push(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                             }
 
+                                            Filters.HIDDEN -> {
+                                                stack.push(Route.Hidden).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                            }
+
                                             else -> {
                                                 inbox.onEvent(event)
                                             }
@@ -318,6 +348,7 @@ private fun AppScreens(
                                     }
                                 }
                             })
+                            Box(Modifier.fillMaxSize()) { HideGuardSheet(guard) }
                         }
 
                         is Route.Chat -> {
@@ -346,6 +377,10 @@ private fun AppScreens(
                             ScheduledRoute(graph, onBack = back)
                         }
 
+                        Route.Hidden -> {
+                            HiddenRoute(graph, onOpen = { stack.push(Route.Chat(it)) }, onBack = back)
+                        }
+
                         is Route.Search -> {
                             SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { stack.push(Route.Chat(it)) }, onCancel = back)
                         }
@@ -361,6 +396,7 @@ private fun AppScreens(
                                 onBack = back,
                                 onSearch = { stack.push(Route.Search(route.threadId)) },
                                 onDeleted = { stack.popToRoot() },
+                                onHidden = { stack.popToRoot() },
                                 onMedia = { stack.push(Route.Media(route.threadId)) },
                             )
                         }
@@ -460,8 +496,9 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             graph.smart,
             graph.search,
             graph.blocks,
+            graph.hidden,
             graph.drafts.all(),
-            graph.scheduler.waiting().map { it.size },
+            graph.scheduled().map { it.size },
             { graph.contacts.find(it).name ?: it },
             yesterday,
             { month -> monthSoFar.format(month) },

@@ -226,6 +226,54 @@ interface ReminderDao {
     suspend fun delete(messageId: Long)
 }
 
+/** A chat the user hid, by its sender's key (ADR-014), so it holds for threads that come later too. */
+@Entity(tableName = "hidden_sender")
+data class HiddenSender(
+    @PrimaryKey val sender: String,
+)
+
+/** A message the user hid. Android reuses ids, so [date] tells it from a later one. */
+@Entity(tableName = "hidden_message")
+data class HiddenMessage(
+    @PrimaryKey @ColumnInfo(name = "message_id") val messageId: Long,
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+    val date: Long,
+)
+
+@Dao
+interface HiddenDao {
+    @Query("SELECT * FROM hidden_sender")
+    fun senders(): Flow<List<HiddenSender>>
+
+    @Query("SELECT * FROM hidden_message")
+    fun messages(): Flow<List<HiddenMessage>>
+
+    @Query("SELECT * FROM hidden_sender")
+    suspend fun allSenders(): List<HiddenSender>
+
+    @Query("SELECT * FROM hidden_message")
+    suspend fun allMessages(): List<HiddenMessage>
+
+    /** The same for code that can't suspend. Off the main thread only. */
+    @Query("SELECT * FROM hidden_sender")
+    fun readSenders(): List<HiddenSender>
+
+    @Query("SELECT * FROM hidden_message")
+    fun readMessages(): List<HiddenMessage>
+
+    @Upsert
+    suspend fun hide(sender: HiddenSender)
+
+    @Upsert
+    suspend fun hide(message: HiddenMessage)
+
+    @Query("DELETE FROM hidden_sender WHERE sender = :sender")
+    suspend fun unhide(sender: String)
+
+    @Query("DELETE FROM hidden_message WHERE message_id IN (:ids)")
+    suspend fun unhide(ids: List<Long>)
+}
+
 /** "Move to …" (spec §10): the user's own category for a sender, which wins over the classifier. */
 @Entity(tableName = "category_override")
 data class CategoryOverride(
@@ -253,8 +301,11 @@ interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE reaction IS NOT NULL")
     suspend fun allReactions(): List<MessageMeta>
 
-    // With MAX, SQLite takes the other columns from the row holding the maximum.
-    @Query("SELECT thread_id, category, MAX(date) AS date FROM message_meta WHERE category IS NOT NULL GROUP BY thread_id")
+    // With MAX, SQLite takes the other columns from the row holding the maximum. A hidden text doesn't sort its chat.
+    @Query(
+        "SELECT thread_id, category, MAX(date) AS date FROM message_meta " +
+            "WHERE category IS NOT NULL AND category != 'Hidden' GROUP BY thread_id",
+    )
     fun newestCategories(): Flow<List<ThreadCategory>>
 
     @Query(
@@ -348,14 +399,17 @@ interface BlockRuleDao {
         IndexState::class,
         Draft::class,
         Reminder::class,
+        HiddenSender::class,
+        HiddenMessage::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class BubbleDatabase : RoomDatabase() {
@@ -376,6 +430,8 @@ abstract class BubbleDatabase : RoomDatabase() {
     abstract fun drafts(): DraftDao
 
     abstract fun reminders(): ReminderDao
+
+    abstract fun hidden(): HiddenDao
 
     companion object {
         fun open(context: Context): BubbleDatabase = Room.databaseBuilder(context, BubbleDatabase::class.java, "bubble.db").build()

@@ -52,6 +52,7 @@ object BubbleIcons {
     val User = Lucide.drawable.lucide_ic_user
     val Backup = Lucide.drawable.lucide_ic_hard_drive_download
     val Chat = Lucide.drawable.lucide_ic_message_circle
+    val Eye = Lucide.drawable.lucide_ic_eye
     val EyeOff = Lucide.drawable.lucide_ic_eye_off
     val Sim = Lucide.drawable.lucide_ic_smartphone
     val Sparkles = Lucide.drawable.lucide_ic_sparkles

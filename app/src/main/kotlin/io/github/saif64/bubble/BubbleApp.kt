@@ -7,11 +7,13 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.ConversationRepository
+import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MmsStore
+import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
@@ -36,7 +38,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -56,13 +60,17 @@ class AppGraph(
 ) {
     val io = Dispatchers.IO
     val contacts = ContactLookup(app)
-    val conversations: ConversationRepository = ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted)
+    private val db = BubbleDatabase.open(app)
+
+    /** Hidden chats and messages, and whether they are unlocked (ADR-014). */
+    val hidden: HiddenRepository = HiddenRepository(db.hidden(), ::onHiddenChanged)
+    val conversations: ConversationRepository =
+        ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted, hidden = hidden)
     val messages: MessageRepository = MessageRepository(app.contentResolver, io, onRead = { notifier.cancel(it) }, onDeleted = ::onDeleted)
     val sender = SmsSender(app)
     val sims = Sims(app)
     val mms = MmsService(app, MmsStore(app.contentResolver), onReceived = { sms, thread -> onSmsReceived(sms, true, thread) })
-    val notifier = Notifier(app, contacts, messages)
-    private val db = BubbleDatabase.open(app)
+    val notifier = Notifier(app, contacts, messages, isHidden = { hidden.now().hides(it) })
     val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
@@ -99,11 +107,14 @@ class AppGraph(
         // One text needs one lookup; the first index of a whole store needs them all at once.
         val talkedTo = if (threads.size > 1) messages.threadsWithOutgoing() else threads.filter(messages::hasOutgoing).toSet()
         val moved = smart.overrides()
+        val marks = hidden.now()
         return received.map { m ->
             val own = moved[m.address]
             val bare = MessageMeta("sms", m.id, counterparty = m.address, threadId = m.threadId, date = m.date)
             if (isBlocked(rules, m.address, m.body)) {
                 bare.copy(category = SmartRepository.BLOCKED)
+            } else if (marks.hides(m)) {
+                bare.copy(category = SmartRepository.HIDDEN)
             } else {
                 val r =
                     runCatching {
@@ -154,11 +165,30 @@ class AppGraph(
      */
     private suspend fun onDeleted(threadIds: Set<Long>) {
         threadIds.forEach(notifier::cancel)
-        withContext(NonCancellable) { syncIndex() }
+        withContext(NonCancellable) {
+            syncIndex()
+            hidden.prune(messages)
+        }
     }
+
+    /** Texts waiting to go out, without those to hidden chats: these show in the chat itself. */
+    fun scheduled(): Flow<List<ScheduledMessage>> =
+        combine(scheduler.waiting(), hidden.items()) { list, marks -> list.filterNot { marks.hidesChat(it.recipients, it.threadId) } }
 
     /** The user's settings for work done without a screen; the defaults if they can't be read. */
     suspend fun options(): AppSettings = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
+
+    /**
+     * Files the threads of something just hidden or shown again, finishing even if the screen that asked is gone: until
+     * then its codes and payments would still be on the home screen.
+     */
+    private suspend fun onHiddenChanged(
+        threadIds: List<Long>,
+        chatHidden: Boolean,
+    ) = withContext(io + NonCancellable) {
+        if (chatHidden) threadIds.forEach(notifier::forget)
+        search.refile(threadIds)
+    }
 
     private suspend fun syncIndex() {
         try {
@@ -171,7 +201,8 @@ class AppGraph(
     /**
      * Called by the receiver after the SMS is saved (or failed to save), off the main thread. [id] is its row, when
      * known. Blocked texts and muted threads stay quiet; everything else is announced. A failure in any of these
-     * checks errs towards notifying, so an OTP is never lost to a bug (spec §8).
+     * checks errs towards notifying, so an OTP is never lost to a bug (spec §8). A hidden chat's text says only that it
+     * came, unless it couldn't be saved: then the notification is the only place it exists.
      */
     suspend fun onSmsReceived(
         sms: IncomingSms,
@@ -183,6 +214,10 @@ class AppGraph(
         val filed = runCatching { classify(listOf(sms.asMessage(threadId, id ?: -1))).single() }.getOrNull()
         if (filed != null && id != null && !indexing) runCatching { search.fileNow(filed) }
         if (filed?.category == SmartRepository.BLOCKED || runCatching { threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
+        if (saved && runCatching { hidden.now().hidesChat(sms.address, threadId) }.getOrDefault(false)) {
+            notifier.onHidden(threadId, options())
+            return
+        }
         val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
         notifier.onReceived(sms, threadId, saved, smart, options())
     }
