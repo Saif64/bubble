@@ -1,12 +1,7 @@
 package io.github.saif64.bubble.inbox
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +19,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -35,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,12 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,8 +53,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,15 +67,18 @@ import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.design.Avatar
+import io.github.saif64.bubble.design.BoardButton
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ConfirmSheet
+import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
 import io.github.saif64.bubble.design.UndoBar
 import io.github.saif64.bubble.design.avatarHeroKey
+import io.github.saif64.bubble.design.boardShape
 import io.github.saif64.bubble.design.floatingSurface
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroContainer
@@ -251,7 +241,6 @@ fun InboxScreen(
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
-    val folded = rememberScrollingDown(list)
     // "All 6" and the folded rows open a filtered list; back returns to the sorted home.
     BackHandler(enabled = state.filter != Filters.ALL && !state.filterOpen && !state.selecting) {
         onEvent(InboxEvent.PickFilter(Filters.ALL))
@@ -267,12 +256,13 @@ fun InboxScreen(
                     bottom = bottomInset + 96.dp,
                 ),
         ) {
-            item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
             val home = state.home.takeIf { !state.selecting && state.filter == Filters.ALL }
-            item(key = "title") {
-                if (home != null) Heading(home, onEvent) else Title(state.selecting, state.filter, onEvent)
+            if (state.selecting) {
+                item(key = "bar") { SelectBar(state.selected.size, onEvent) }
+                item(key = "title") { Title(true, state.filter, onEvent) }
+            } else {
+                item(key = "bar") { TopBar(state.filter, onEvent) }
             }
-            item(key = "ticket") { CodeTicketSlot(state.ticket.takeIf { home != null }, onEvent) }
             if (home != null) {
                 homeItems(home, state, onEvent, placement)
             } else {
@@ -290,7 +280,7 @@ fun InboxScreen(
         if (state.selecting) {
             SelectActions(onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
-            BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
+            BottomBar(onEvent, Modifier.align(Alignment.BottomCenter))
         }
         UndoBar(
             visible = state.undo,
@@ -310,6 +300,17 @@ fun InboxScreen(
                 state.filter,
                 { onEvent(InboxEvent.PickFilter(it)) },
                 { onEvent(InboxEvent.CloseFilter) },
+                extras =
+                    listOf(
+                        stringResource(R.string.inbox_edit) to {
+                            onEvent(InboxEvent.CloseFilter)
+                            onEvent(InboxEvent.Edit)
+                        },
+                        stringResource(R.string.settings_title) to {
+                            onEvent(InboxEvent.CloseFilter)
+                            onEvent(InboxEvent.Settings)
+                        },
+                    ),
             )
         }
         if (state.deleting.isNotEmpty()) {
@@ -331,8 +332,10 @@ private fun LazyListScope.homeItems(
     placement: FiniteAnimationSpec<IntOffset>,
 ) {
     if (home.stack.isNotEmpty()) {
+        item(key = "waiting") { WaitingLabel(home.stack.size) }
         item(key = "stack") { Box(Modifier.animateItem(placementSpec = placement)) { UnreadStack(home.stack, onEvent) } }
     }
+    item(key = "ticket") { CodeMoneyRow(state.ticket, moneyTile(home), onEvent) }
     if (home.pinned.isNotEmpty()) {
         item(key = "pinned-title") { SectionTitle(stringResource(R.string.inbox_pinned)) }
         items(home.pinned.chunked(2), key = { pair -> "pair-" + pair.joinToString { it.item.threadId.toString() } }) { pair ->
@@ -359,7 +362,9 @@ private fun LazyListScope.section(
     val unknown = home.unknown.takeIf { section == HomeSection.People && it > 0 }
     val month = home.month?.takeIf { section == HomeSection.Banking }
     val lines = shown.rows.size + listOf(more, unknown != null, month != null).count { it }
-    item(key = section.name) { SectionTitle(stringResource(section.label), shown.unread, onEvent) }
+    // The board calls the people section "Everyone".
+    val title = if (section == HomeSection.People) R.string.inbox_everyone else section.label
+    item(key = section.name) { SectionTitle(stringResource(title), shown.unread, onEvent) }
     itemsIndexed(shown.rows, key = { _, row -> row.item.threadId }) { i, row ->
         Box(Modifier.animateItem(placementSpec = placement)) {
             HomeRowView(row, cardShape(i == 0, i == lines - 1, 24.pt), i > 0, state.swipeRight, state.swipeLeft, onEvent)
@@ -405,24 +410,8 @@ private fun SectionTitle(
     if (unread.isEmpty()) {
         SectionTitle(title)
     } else {
-        SectionTitle(title, stringResource(R.string.inbox_mark_read)) { onEvent(InboxEvent.MarkRead(unread)) }
+        SectionTitle(title, stringResource(R.string.inbox_mark_all_read)) { onEvent(InboxEvent.MarkRead(unread)) }
     }
-}
-
-/** True while the last scroll of [list] went down. */
-@Composable
-private fun rememberScrollingDown(list: LazyListState): Boolean {
-    var down by remember { mutableStateOf(false) }
-    LaunchedEffect(list) {
-        var index = 0
-        var offset = 0
-        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (i, o) ->
-            down = i > index || (i == index && o > offset)
-            index = i
-            offset = o
-        }
-    }
-    return down
 }
 
 @Composable
@@ -530,24 +519,64 @@ private fun BarAction(
 }
 
 @Composable
-private fun TopBar(onEvent: (InboxEvent) -> Unit) {
+private fun TopBar(
+    filter: String,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    // The 16 Dec 2026 Inbox board: the big title, then Filter (outlined) and New message (ink, one tight corner).
+    // Select and Settings moved into the filter menu; a long press on the title still opens Settings.
+    val settings = stringResource(R.string.settings_title)
     Row(
-        // The mockup pads 10/14; the filter button's 48dp touch target adds 5dp round its 38dp circle.
-        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 9.dp, top = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(start = 20.pt, end = 20.pt, top = 8.pt),
+        horizontalArrangement = Arrangement.spacedBy(8.pt),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FloatingPill(onClick = { onEvent(InboxEvent.Edit) }) {
-            Text(
-                stringResource(R.string.inbox_edit),
-                color = BubbleColors.Accent,
-                style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), { onEvent(InboxEvent.Filter) })
-            FloatingCircleButton(BubbleIcons.Sliders, stringResource(R.string.settings_title), { onEvent(InboxEvent.Settings) })
-        }
+        Text(
+            // A filtered inbox is titled by its filter ("People").
+            stringResource(if (filter == Filters.ALL) R.string.inbox_title else Filters.label(filter)),
+            style =
+                BubbleType.Default.copy(
+                    fontFamily = Display,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 40.ptSp,
+                    lineHeight = 48.ptSp,
+                    letterSpacing = (-1).ptSp,
+                ),
+            color = BubbleColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { onEvent(InboxEvent.Settings) }) }
+                    .semantics {
+                        heading()
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(settings) {
+                                    onEvent(InboxEvent.Settings)
+                                    true
+                                },
+                            )
+                    },
+        )
+        BoardButton(
+            BubbleIcons.Filter,
+            stringResource(R.string.inbox_filter),
+            { onEvent(InboxEvent.Filter) },
+            fill = BubbleColors.Surface,
+            tint = BubbleColors.TextPrimary,
+            outline = BubbleColors.Border,
+        )
+        BoardButton(
+            BubbleIcons.Plus,
+            stringResource(R.string.inbox_compose),
+            { onEvent(InboxEvent.NewMessage) },
+            fill = BubbleColors.Ink,
+            tint = BubbleColors.OnInk,
+            shape = boardShape(22, 22, 6, 22),
+            modifier = Modifier.heroContainer("compose"),
+        )
     }
 }
 
@@ -677,87 +706,41 @@ private fun EmptyInbox(onEvent: (InboxEvent) -> Unit) {
     }
 }
 
-/**
- * The floating search pill and New button (v2): both solid, their shadows drawn outside them, the list passing
- * underneath. [folded] shrinks New to a circle while the list scrolls down.
- */
+/** The floating search pill: solid ink, its shadow drawn outside it, the list passing underneath. */
 @Composable
 private fun BottomBar(
-    folded: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The board's ink search pill, floating 22pt above the bottom with a soft shadow.
+    val shape = RoundedCornerShape(28.pt)
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(start = 16.pt, end = 16.pt, bottom = 18.dp),
+                .padding(start = 20.pt, end = 20.pt, bottom = 22.pt)
+                .heroContainer("search")
+                .squashClickable(
+                    Modifier
+                        .dropShadow(shape, Shadow(radius = 24.pt, color = BubbleColors.Ink, offset = DpOffset(0.dp, 10.pt), alpha = 0.2f))
+                        .clip(shape)
+                        .background(BubbleColors.Ink),
+                ) { onEvent(InboxEvent.Search) }
+                .height(56.pt)
+                .padding(horizontal = 18.pt),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.pt),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .heroContainer("search")
-                    .squashClickable(Modifier.floatingSurface(RoundedCornerShape(27.pt))) { onEvent(InboxEvent.Search) }
-                    .heightIn(min = 54.pt)
-                    .padding(horizontal = 18.pt),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.pt),
-        ) {
-            Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
-            Text(
-                stringResource(R.string.inbox_search_messages),
-                style = BubbleType.Default.copy(fontSize = 16.ptSp),
-                color = BubbleColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
-        }
-        NewButton(folded) { onEvent(InboxEvent.NewMessage) }
-    }
-}
-
-@Composable
-private fun NewButton(
-    folded: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = CircleShape
-    val compose = stringResource(R.string.inbox_compose)
-    val motion = MaterialTheme.motionScheme
-    Row(
-        modifier =
-            Modifier
-                .heroContainer("compose")
-                .squashClickable(
-                    Modifier
-                        .dropShadow(shape, Shadow(radius = 20.pt, color = Color.Black, offset = DpOffset(0.dp, 8.pt), alpha = 0.3f))
-                        .clip(shape)
-                        .background(BubbleColors.Ink),
-                    onClickLabel = compose,
-                    onClick = onClick,
-                ).heightIn(min = 54.pt)
-                .padding(horizontal = 17.pt),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(BubbleIcons.Compose), compose, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
-        AnimatedVisibility(
-            visible = !folded,
-            enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
-        ) {
-            Text(
-                stringResource(R.string.inbox_new),
-                style = BubbleType.Default.copy(fontSize = 16.ptSp, fontWeight = FontWeight.Bold),
-                color = BubbleColors.OnInk,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 8.pt, end = 4.pt).clearAndSetSemantics {},
-            )
-        }
+        Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
+        Text(
+            stringResource(R.string.inbox_search_hint),
+            style = BubbleType.Default.copy(fontSize = 15.ptSp),
+            color = BubbleColors.OnInk.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
     }
 }

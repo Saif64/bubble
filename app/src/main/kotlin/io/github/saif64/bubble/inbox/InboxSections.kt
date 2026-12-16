@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +44,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubble.R
@@ -53,7 +54,10 @@ import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.Display
+import io.github.saif64.bubble.design.OnPastel
+import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.avatarHeroKey
+import io.github.saif64.bubble.design.avatarSoftInk
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
@@ -163,21 +167,22 @@ internal fun SectionTitle(
     action: String? = null,
     onAction: () -> Unit = {},
 ) {
+    // The board's "Everyone · Mark all read": 15pt bold over the rows, the action in the accent.
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.pt, end = 16.pt, top = 8.pt, bottom = 4.pt),
+        Modifier.fillMaxWidth().padding(start = 20.pt, end = 12.pt, top = 16.pt, bottom = 4.pt).heightIn(min = 30.pt),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             title,
-            style = BubbleType.Default.copy(fontSize = 17.ptSp, fontWeight = FontWeight.Bold),
+            style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.Bold),
             color = BubbleColors.TextPrimary,
             modifier = Modifier.semantics { heading() },
         )
         if (action != null) {
             Text(
                 action,
-                style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.SemiBold),
+                style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold),
                 color = BubbleColors.Accent,
                 modifier = Modifier.squashClickable(Modifier.clip(CircleShape), onClick = onAction).padding(8.pt),
             )
@@ -185,7 +190,21 @@ internal fun SectionTitle(
     }
 }
 
-/** The newest unread chat: the big accent card with the text itself, and a call button for a rider's number. */
+/** "WAITING ON YOU · 3" over the stack of unread cards. */
+@Composable
+internal fun WaitingLabel(count: Int) {
+    Text(
+        stringResource(R.string.inbox_waiting_on_you, count),
+        style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.ptSp),
+        color = BubbleColors.TextSecondary,
+        modifier = Modifier.padding(start = 20.pt, end = 20.pt, top = 14.pt, bottom = 10.pt).semantics { heading() },
+    )
+}
+
+/**
+ * The newest unread chat (16 Dec 2026 Inbox board): the person's pastel card, round but for a tight bottom-start
+ * corner, with their deep avatar, the text itself and Reply / Mark read; a rider's number also gets Call.
+ */
 @Composable
 internal fun FeaturedCard(
     card: UnreadCard,
@@ -193,73 +212,115 @@ internal fun FeaturedCard(
     flies: Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = FeaturedShape,
 ) {
     val (item, count, category) = card
-    val ink = BubbleColors.OnAccent
+    val ink = OnPastel
+    val soft = avatarSoftInk(item.title)
     val label = if (category == SmartCategory.People.name) null else stringResource(Filters.label(category))
     Column(
         modifier
             .fillMaxWidth()
-            .chatCard(Modifier.clip(RoundedCornerShape(24.pt)).background(BubbleColors.Accent), item.threadId, onEvent)
-            .padding(horizontal = 18.pt, vertical = 16.pt),
-        verticalArrangement = Arrangement.spacedBy(12.pt),
+            .height(160.pt)
+            .chatCard(Modifier.clip(shape).background(avatarColor(item.title)), item.threadId, onEvent)
+            .padding(horizontal = 16.pt, vertical = 14.pt),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.pt)) {
             Avatar(
                 item.title,
                 item.photoUri,
-                40.pt,
-                (if (flies) Modifier.hero(avatarHeroKey(item.threadId)) else Modifier).border(2.pt, ink.copy(alpha = 0.6f), CircleShape),
+                36.pt,
+                if (flies) Modifier.hero(avatarHeroKey(item.threadId)) else Modifier,
+                initialSize = 14.ptSp,
+                deep = true,
+                shape = CircleShape,
             )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.title,
-                    style = BubbleType.Default.copy(fontSize = 16.ptSp, fontWeight = FontWeight.Bold),
-                    color = ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (flies) Modifier.heroText(nameHeroKey(item.threadId)) else Modifier,
-                )
-                Text(
-                    listOfNotNull(label, item.time).joinToString(" · "),
-                    style = BubbleType.Default.copy(fontSize = 12.ptSp),
-                    color = ink.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
             Text(
-                stringResource(R.string.inbox_new_count, count),
-                style = BubbleType.Default.copy(fontSize = 12.ptSp, fontWeight = FontWeight.Bold),
-                color = BubbleColors.OnHighlight,
-                modifier =
-                    Modifier
-                        .clip(CircleShape)
-                        .background(BubbleColors.Highlight)
-                        .padding(horizontal = 10.pt, vertical = 4.pt),
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 16.ptSp)) { append(item.title) }
+                    append(' ')
+                    withStyle(SpanStyle(fontWeight = FontWeight.Medium, fontSize = 13.ptSp, color = soft)) {
+                        append(
+                            stringResource(
+                                R.string.inbox_card_meta,
+                                listOfNotNull(label, item.time).joinToString(" · "),
+                                count,
+                            ),
+                        )
+                    }
+                },
+                style = BubbleType.Default.copy(fontSize = 16.ptSp),
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).then(if (flies) Modifier.heroText(nameHeroKey(item.threadId)) else Modifier),
             )
         }
         Text(
-            item.snippet,
-            style = BubbleType.Default.copy(fontSize = 18.ptSp, lineHeight = 23.ptSp, fontWeight = FontWeight.Medium),
+            boldAmounts(item.snippet),
+            style = BubbleType.Default.copy(fontSize = 17.ptSp, lineHeight = 22.1.ptSp, fontWeight = FontWeight.Medium),
             color = ink,
-            maxLines = 3,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.pt),
         )
-        val number = remember(item.snippet, category) { if (category == SmartCategory.Deliveries.name) mobileIn(item.snippet) else null }
-        if (number != null) {
-            Text(
-                stringResource(R.string.inbox_call, number),
-                style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.Bold),
-                color = BubbleColors.Accent,
-                modifier =
-                    Modifier
-                        .squashClickable(Modifier.clip(CircleShape).background(ink)) { onEvent(InboxEvent.Call(number)) }
-                        .padding(horizontal = 16.pt, vertical = 10.pt),
-            )
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.pt)) {
+            CardPill(stringResource(R.string.inbox_card_reply), BubbleColors.Ink, BubbleColors.OnInk) {
+                onEvent(InboxEvent.Open(item.threadId))
+            }
+            CardPill(stringResource(R.string.inbox_card_mark_read), Color.White, ink) {
+                onEvent(InboxEvent.MarkRead(listOf(item.threadId)))
+            }
+            val number =
+                remember(item.snippet, category) {
+                    if (category ==
+                        SmartCategory.Deliveries.name
+                    ) {
+                        mobileIn(item.snippet)
+                    } else {
+                        null
+                    }
+                }
+            if (number != null) {
+                CardPill(stringResource(R.string.inbox_call, number), Color.White, ink) { onEvent(InboxEvent.Call(number)) }
+            }
         }
     }
 }
+
+/** The featured card's shape: 28pt round but for an 8pt bottom-start corner. */
+internal val FeaturedShape = RoundedCornerShape(28.pt, 28.pt, 28.pt, 8.pt)
+
+/** A 34pt pill with 13pt bold text, as on the featured card. */
+@Composable
+internal fun CardPill(
+    text: String,
+    fill: Color,
+    ink: Color,
+    onClick: () -> Unit,
+) {
+    Text(
+        text,
+        style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.Bold),
+        color = ink,
+        maxLines = 1,
+        modifier =
+            Modifier
+                .squashClickable(Modifier.height(34.pt).clip(CircleShape).background(fill), onClick = onClick)
+                .wrapContentHeight()
+                .padding(horizontal = 14.pt),
+    )
+}
+
+private val AmountInText = Regex("""(৳|Tk\.?\s?|BDT\s?)[0-9][0-9,]*(\.[0-9]+)?""")
+
+/** The text with each taka amount in bold, as the board writes the ৳1,200. */
+internal fun boldAmounts(text: String): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        AmountInText.findAll(text).forEach { addStyle(SpanStyle(fontWeight = FontWeight.Bold), it.range.first, it.range.last + 1) }
+    }
 
 /** A row's second line: the newest text, unless a draft waits or the newest text didn't go out. */
 @Composable
@@ -382,41 +443,48 @@ internal fun cardShape(
     )
 }
 
-/** A people or services row: swipes, a long press opens the chat's menu. */
+/**
+ * A people or services row as the 16 Dec 2026 Inbox board draws it: no card, a 46pt pastel avatar, the name and
+ * time, the newest text (ink while unread) and the accent dot. Swipes; a long press opens the chat's menu.
+ * [shape] and [divider] are kept for callers but the board draws neither.
+ */
 @Composable
 internal fun HomeRowView(
     row: HomeRow,
-    shape: Shape,
-    divider: Boolean,
+    @Suppress("UNUSED_PARAMETER") shape: Shape,
+    @Suppress("UNUSED_PARAMETER") divider: Boolean,
     swipeRight: SwipeAction,
     swipeLeft: SwipeAction,
     onEvent: (InboxEvent) -> Unit,
 ) {
     val item = row.item
-    Column(Modifier.padding(horizontal = 16.pt).clip(shape).background(BubbleColors.Surface)) {
-        if (divider) HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
-        SwipeRow(true, swipeRight, swipeLeft, { right -> onEvent(InboxEvent.Swipe(item.threadId, right)) }) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(BubbleColors.Surface)
-                    .combinedClickable(
-                        onLongClickLabel = stringResource(R.string.inbox_more),
-                        onLongClick = { onEvent(InboxEvent.Menu(item.threadId)) },
-                    ) { onEvent(InboxEvent.Open(item.threadId)) }
-                    .padding(horizontal = 16.pt, vertical = 12.pt),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.pt),
-            ) {
-                Avatar(item.title, item.photoUri, 40.pt, Modifier.hero(avatarHeroKey(item.threadId)))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.pt)) {
+    SwipeRow(true, swipeRight, swipeLeft, { right -> onEvent(InboxEvent.Swipe(item.threadId, right)) }) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(BubbleColors.Background)
+                .combinedClickable(
+                    onLongClickLabel = stringResource(R.string.inbox_more),
+                    onLongClick = { onEvent(InboxEvent.Menu(item.threadId)) },
+                ) { onEvent(InboxEvent.Open(item.threadId)) }
+                .padding(horizontal = 20.pt, vertical = 9.pt),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.pt),
+        ) {
+            Avatar(item.title, item.photoUri, 46.pt, Modifier.hero(avatarHeroKey(item.threadId)), initialSize = 17.ptSp)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.pt)) {
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.pt),
+                    ) {
                         Text(
                             item.title,
                             style =
                                 BubbleType.Default.copy(
-                                    fontSize = 15.ptSp,
-                                    fontWeight = if (item.unread) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontSize = 16.ptSp,
+                                    fontWeight = if (item.unread) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 ),
                             color = BubbleColors.TextPrimary,
                             maxLines = 1,
@@ -424,27 +492,31 @@ internal fun HomeRowView(
                             modifier = Modifier.weight(1f, fill = false).heroText(nameHeroKey(item.threadId)),
                         )
                         if (item.muted) MuteIcon()
-                        if (item.unread) UnreadDot()
                     }
-                    Text(
-                        preview(item),
-                        style = BubbleType.Default.copy(fontSize = 13.ptSp),
-                        color = BubbleColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.pt),
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    if (row.amount.isNotEmpty()) Amount(row, 15)
                     Text(
                         item.time,
                         style = BubbleType.Default.copy(fontSize = 12.ptSp),
-                        color = BubbleColors.TextTertiary,
-                        modifier = Modifier.padding(top = 2.pt),
+                        color = BubbleColors.TextSecondary,
+                        maxLines = 1,
                     )
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.pt)) {
+                    Text(
+                        preview(item),
+                        style = BubbleType.Default.copy(fontSize = 14.ptSp),
+                        color = if (item.unread) BubbleColors.TextPrimary else BubbleColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (row.amount.isNotEmpty()) Amount(row, 14)
+                }
             }
+            Box(
+                Modifier
+                    .size(10.pt)
+                    .background(if (item.unread) BubbleColors.Accent else Color.Transparent, CircleShape),
+            )
         }
     }
 }
@@ -454,18 +526,18 @@ internal fun HomeRowView(
 internal fun FoldedRow(
     icon: Int,
     text: String,
-    shape: Shape,
-    divider: Boolean,
+    @Suppress("UNUSED_PARAMETER") shape: Shape,
+    @Suppress("UNUSED_PARAMETER") divider: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.pt).clip(shape).background(BubbleColors.Surface)) {
-        if (divider) HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
+    // A plain row under the others, as the board draws its list; [shape] and [divider] are no longer drawn.
+    Column {
         Row(
             Modifier
                 .fillMaxWidth()
                 .squashClickable(Modifier, onClick = onClick)
                 .heightIn(min = 48.pt)
-                .padding(horizontal = 16.pt, vertical = 12.pt),
+                .padding(horizontal = 20.pt, vertical = 12.pt),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.pt),
         ) {
@@ -485,18 +557,17 @@ internal fun FoldedRow(
 @Composable
 internal fun MonthRow(
     month: MonthLine,
-    shape: Shape,
-    divider: Boolean,
+    @Suppress("UNUSED_PARAMETER") shape: Shape,
+    @Suppress("UNUSED_PARAMETER") divider: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.pt).clip(shape).background(BubbleColors.Surface)) {
-        if (divider) HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
+    Column {
         Row(
             Modifier
                 .fillMaxWidth()
                 .squashClickable(Modifier, onClick = onClick)
                 .heightIn(min = 48.pt)
-                .padding(horizontal = 16.pt, vertical = 13.pt),
+                .padding(horizontal = 20.pt, vertical = 13.pt),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(month.label, style = BubbleType.Default.copy(fontSize = 13.ptSp), color = BubbleColors.TextSecondary)
