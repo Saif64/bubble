@@ -125,7 +125,7 @@ class TextIsland(
             val next = phaseOnArrival(phase, showing, wholeText)
             openedByItself = next == IslandPhase.Expanded
             arrivals++
-            setPhase(next)
+            moveTo(next)
         }
     }
 
@@ -142,18 +142,18 @@ class TextIsland(
     internal fun dismiss() {
         pending = emptyList()
         replying = null
-        setPhase(IslandPhase.Collapsed)
+        moveTo(IslandPhase.Collapsed)
     }
 
     internal fun expand() {
         openedByItself = false
-        setPhase(IslandPhase.Expanded)
+        moveTo(IslandPhase.Expanded)
     }
 
     /** The pill's 5 seconds, or an unasked-for card's time, are up. */
     internal fun toDot() {
         openedByItself = false
-        setPhase(IslandPhase.Dot)
+        moveTo(IslandPhase.Dot)
     }
 
     internal fun startReply(text: IslandText) {
@@ -161,13 +161,13 @@ class TextIsland(
         openedByItself = false
         sim = null
         actions.sim(text.threadId) { label -> main.post { if (replying?.threadId == text.threadId) sim = label } }
-        setPhase(IslandPhase.Replying)
+        moveTo(IslandPhase.Replying)
     }
 
     /** Back, or a tap outside, while replying: the card again, with the words kept for next time. */
     internal fun stopReply() {
         replying = null
-        setPhase(if (pending.isEmpty()) IslandPhase.Collapsed else IslandPhase.Expanded)
+        moveTo(if (pending.isEmpty()) IslandPhase.Collapsed else IslandPhase.Expanded)
     }
 
     internal fun send() {
@@ -176,14 +176,14 @@ class TextIsland(
         if (words.isEmpty()) return
         draft.setTextAndPlaceCursorAtEnd("")
         actions.reply(to.threadId, to.address, words)
-        setPhase(IslandPhase.Sent)
+        moveTo(IslandPhase.Sent)
     }
 
     /** After the tick: the chat that was answered leaves, and the island folds away or shrinks to the dot. */
     internal fun afterSent() {
         replying?.let { pending = pending.without(it.threadId) }
         replying = null
-        setPhase(IslandPhase.Dot)
+        moveTo(IslandPhase.Dot)
     }
 
     internal fun markRead(threadIds: List<Long>) {
@@ -217,10 +217,10 @@ class TextIsland(
 
     /** After [pending] changed: the window goes when nothing is left, and the phase follows what is. */
     private fun refresh() {
-        if (keepsWindow(pending, phase)) place() else setPhase(IslandPhase.Collapsed)
+        if (keepsWindow(pending, phase)) place() else moveTo(IslandPhase.Collapsed)
     }
 
-    private fun setPhase(next: IslandPhase) {
+    private fun moveTo(next: IslandPhase) {
         phase = next
         if (!keepsWindow(pending, next)) {
             detach()
