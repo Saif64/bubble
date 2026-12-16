@@ -55,6 +55,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -81,6 +83,7 @@ import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.design.Avatar
+import io.github.saif64.bubble.design.BoardButton
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleLook
@@ -90,9 +93,12 @@ import io.github.saif64.bubble.design.ChatWallpaper
 import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.FloatingCircleButton
+import io.github.saif64.bubble.design.LocalPalette
 import io.github.saif64.bubble.design.MessageBubble
 import io.github.saif64.bubble.design.UriImage
 import io.github.saif64.bubble.design.Wallpaper
+import io.github.saif64.bubble.design.avatarColor
+import io.github.saif64.bubble.design.avatarSoftInk
 import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.screenMotion
@@ -640,7 +646,10 @@ private val InfoField.label
             InfoField.Parts -> R.string.chat_info_parts
         }
 
-/** One row (v2): back, the person, call. Messages fade out as they scroll up under it. */
+/**
+ * One row: back, the person, call. On the light theme it is the person's own pastel band with rounded bottom
+ * corners (16 Dec 2026 Chat board); on the dark themes messages fade out under it.
+ */
 @Composable
 private fun Header(
     state: ChatUiState,
@@ -651,24 +660,38 @@ private fun Header(
     modifier: Modifier,
     tabs: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxWidth().background(fade)) {
+    val light = LocalPalette.current.light
+    val band = if (light) avatarColor(state.title) else fade
+    val shape = if (light) RoundedCornerShape(bottomStart = 28.pt, bottomEnd = 28.pt) else RectangleShape
+    Column(modifier.fillMaxWidth().background(band, shape)) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 12.pt, vertical = 6.pt),
-            horizontalArrangement = Arrangement.spacedBy(10.pt),
+                    .padding(start = 16.pt, end = 16.pt, top = 8.pt, bottom = 16.pt),
+            horizontalArrangement = Arrangement.spacedBy(12.pt),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FloatingCircleButton(
-                BubbleIcons.Back,
-                stringResource(R.string.chat_back),
-                { onEvent(ChatEvent.Back) },
-                size = 44.pt,
-                iconSize = 20.pt,
-                tint = BubbleColors.TextPrimary,
-            )
+            if (light) {
+                BoardButton(
+                    BubbleIcons.Back,
+                    stringResource(R.string.chat_back),
+                    { onEvent(ChatEvent.Back) },
+                    fill = lerp(band, Color.White, 0.54f),
+                    tint = BubbleColors.TextPrimary,
+                    iconSize = 22.pt,
+                )
+            } else {
+                FloatingCircleButton(
+                    BubbleIcons.Back,
+                    stringResource(R.string.chat_back),
+                    { onEvent(ChatEvent.Back) },
+                    size = 44.pt,
+                    iconSize = 20.pt,
+                    tint = BubbleColors.TextPrimary,
+                )
+            }
             Row(
                 Modifier
                     .weight(1f)
@@ -676,13 +699,19 @@ private fun Header(
                         onEvent(ChatEvent.Profile)
                     },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.pt),
+                horizontalArrangement = Arrangement.spacedBy(12.pt),
             ) {
-                Avatar(state.title, state.photoUri, 40.pt, avatarModifier)
+                Avatar(state.title, state.photoUri, 44.pt, avatarModifier, initialSize = 18.ptSp, deep = light)
                 Column {
                     Text(
                         state.title,
-                        style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.ptSp),
+                        style =
+                            BubbleType.Default.copy(
+                                fontFamily = Display,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.ptSp,
+                                lineHeight = 24.ptSp,
+                            ),
                         color = BubbleColors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -690,28 +719,51 @@ private fun Header(
                     )
                     Text(
                         when {
-                            state.group -> stringResource(R.string.chat_subtitle_group)
-                            state.sim != null -> stringResource(R.string.chat_subtitle_sim, state.sim.slot)
-                            else -> stringResource(R.string.chat_subtitle_sms)
+                            state.group -> {
+                                stringResource(R.string.chat_subtitle_group)
+                            }
+
+                            state.sim != null && state.sim.label.isNotBlank() -> {
+                                stringResource(R.string.chat_subtitle_sim_named, state.sim.label)
+                            }
+
+                            state.sim != null -> {
+                                stringResource(R.string.chat_subtitle_sim, state.sim.slot)
+                            }
+
+                            else -> {
+                                stringResource(R.string.chat_subtitle_sms)
+                            }
                         },
                         style = BubbleType.Default.copy(fontSize = 13.ptSp),
-                        color = BubbleColors.TextSecondary,
+                        color = if (light) avatarSoftInk(state.title) else BubbleColors.TextSecondary,
                         maxLines = 1,
+                        modifier = Modifier.padding(top = 3.pt),
                     )
                 }
             }
             if (state.callNumber != null) {
-                FloatingCircleButton(
-                    BubbleIcons.Call,
-                    stringResource(R.string.chat_call),
-                    { onEvent(ChatEvent.Call) },
-                    size = 44.pt,
-                    iconSize = 19.pt,
-                    tint = BubbleColors.TextPrimary,
-                )
+                if (light) {
+                    BoardButton(
+                        BubbleIcons.Call,
+                        stringResource(R.string.chat_call),
+                        { onEvent(ChatEvent.Call) },
+                        fill = BubbleColors.TextPrimary,
+                        tint = BubbleColors.Background,
+                    )
+                } else {
+                    FloatingCircleButton(
+                        BubbleIcons.Call,
+                        stringResource(R.string.chat_call),
+                        { onEvent(ChatEvent.Call) },
+                        size = 44.pt,
+                        iconSize = 19.pt,
+                        tint = BubbleColors.TextPrimary,
+                    )
+                }
             }
         }
         tabs?.invoke()
-        HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
+        if (!light) HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
     }
 }

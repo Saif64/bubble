@@ -218,7 +218,13 @@ val Int.pt: Dp get() = (this / IPHONE_SCALE).dp
 /** [pt] for type and letter spacing. */
 val Int.ptSp: TextUnit get() = (this / IPHONE_SCALE).sp
 
-/** Applies the chosen theme, colours and text size. The default is the designed black theme. */
+/** [pt] for a fractional board size. */
+val Double.pt: Dp get() = (this / IPHONE_SCALE).dp
+
+/** [ptSp] for a fractional board size, such as a 21.6 line height. */
+val Double.ptSp: TextUnit get() = (this / IPHONE_SCALE).sp
+
+/** Applies the chosen theme, colours and text size. The default is the light theme of the 16 Dec 2026 boards. */
 @Composable
 fun BubbleTheme(
     settings: AppSettings = AppSettings(),
@@ -245,7 +251,8 @@ fun BubbleTheme(
         val system = LocalDensity.current
         CompositionLocalProvider(
             LocalPalette provides palette,
-            LocalOwnBubble provides palette.accent,
+            // The boards draw your own bubbles in ink on the light theme, unless you picked a colour.
+            LocalOwnBubble provides if (palette.light && settings.accent == null) palette.ink else palette.accent,
             LocalDensity provides Density(system.density * scale, system.fontScale * settings.textScale),
             // Plain Text() gets the mockup's base text (Inter 14, normal line height) rather than Material's bodyLarge.
             LocalTextStyle provides BubbleType.Default,

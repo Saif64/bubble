@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.3 redesign (16 Dec 2026 boards). -->
+    <string name="chat_subtitle_sim_named">SMS · %1$s</string>
+    <string name="inbox_waiting_on_you">WAITING ON YOU · %1$d</string>
+    <string name="inbox_everyone">Everyone</string>
+    <string name="inbox_mark_all_read">Mark all read</string>
+    <string name="inbox_search_hint">Search texts, codes, amounts</string>
+    <string name="inbox_card_meta">· %1$s · %2$d new</string>
+    <string name="inbox_card_reply">Reply</string>
+    <string name="inbox_card_mark_read">Mark read</string>
+    <string name="inbox_code_from">%1$s · code</string>
+    <string name="inbox_money_from">%1$s · %2$s</string>
+    <string name="inbox_money_cash_in">Cash in</string>
+    <string name="inbox_money_cash_out">Sent</string>
+    <string name="inbox_money_balance">%1$s · balance %2$s</string>
+    <string name="inbox_copy">Copy</string>
+</resources>

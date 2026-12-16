@@ -29,10 +29,12 @@ import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ThreadPrefs
-import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.LocalOwnBubble
+import io.github.saif64.bubble.design.LocalPalette
+import io.github.saif64.bubble.design.LocalTheirBubble
 import io.github.saif64.bubble.design.PhotoViewer
 import io.github.saif64.bubble.design.avatarHeroKey
+import io.github.saif64.bubble.design.avatarTint
 import io.github.saif64.bubble.design.hero
 import io.github.saif64.bubble.design.heroText
 import io.github.saif64.bubble.design.nameHeroKey
@@ -111,7 +113,13 @@ fun ChatRoute(
     val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
     val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
     val wallpaper = rememberWallpaper(graph, settings)
-    CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
+    // On the light theme their bubbles take the person's own tint, unless a colour was chosen for them.
+    val light = LocalPalette.current.light
+    val theirs = if (light && settings.theirBubble == 0 && !state.group) avatarTint(state.title) else null
+    CompositionLocalProvider(
+        LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: LocalOwnBubble.current),
+        LocalTheirBubble provides theirs,
+    ) {
         Box(Modifier.fillMaxSize()) {
             val avatar = Modifier.hero(avatarHeroKey(threadId))
             val name = Modifier.heroText(nameHeroKey(threadId))
