@@ -70,7 +70,8 @@ class NotifierTest {
         )
         val n = posted()!!
         assertEquals(Notifier.MESSAGES, n.channelId)
-        assertEquals(listOf("Reply", "Mark read"), n.actionTitles())
+        // A number can be called back (fallback B of 16 Dec 2026), from the dialer.
+        assertEquals(listOf("Reply", "Mark read", "Call"), n.actionTitles())
         assertEquals(
             "Reply to 01711000000…",
             n.actions[0]
@@ -116,10 +117,21 @@ class NotifierTest {
         notifier.onReceived(sms("01711000000", "Hi"), 7, saved = true, SmartResult(SmartCategory.People))
         val n = posted()!!
         assertEquals("MessagingStyle", n.style())
-        assertEquals(listOf("Reply", "Mark read"), n.actionTitles())
+        assertEquals(listOf("Reply", "Mark read", "Call"), n.actionTitles())
         // Custom content would take the buttons away.
         assertNull(n.bigContentView)
         assertNull(n.headsUpContentView)
+    }
+
+    @Test fun aSenderWithAName_cantBeCalled() {
+        notifier.onReceived(sms("CITYAMEX", "Hi"), 7, saved = true, SmartResult(SmartCategory.People))
+        assertEquals(listOf("Reply", "Mark read"), posted()!!.actionTitles())
+    }
+
+    @Test fun everyConversation_canBecomeAndroidsChatBubble() {
+        notifier.onReceived(sms("01711000000", "Hi"), 7, saved = true, SmartResult(SmartCategory.People))
+        val bubble = posted()!!.bubbleMetadata!!
+        assertEquals(ChatBubbleActivity::class.java.name, shadowOf(bubble.intent!!).savedIntent.component!!.className)
     }
 
     @Test fun lockedPhone_seesOnlyACount() {

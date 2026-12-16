@@ -34,12 +34,16 @@ class NotificationViews(
 class NotificationArtist(
     private val context: Context,
 ) {
-    /** [texts] are the unread ones, oldest first; the last is the one being announced. */
+    /**
+     * [texts] are the unread ones, oldest first; the last is the one being announced. [tint] colours a person's
+     * bubbles (an ARGB colour; null keeps the plain bubble).
+     */
     fun draw(
         name: String,
         avatar: Bitmap,
         texts: List<String>,
         smart: SmartResult,
+        tint: Int? = null,
     ): NotificationViews {
         val newest = texts.last()
         val code = smart.code
@@ -47,7 +51,7 @@ class NotificationArtist(
         return when {
             smart.category == SmartCategory.Codes && code != null -> ticket(name, code, newest)
             smart.category == SmartCategory.Money && amount != null -> receipt(name, amount, smart.direction, newest)
-            else -> bubbles(name, avatar, texts)
+            else -> bubbles(name, avatar, texts, tint)
         }
     }
 
@@ -55,6 +59,7 @@ class NotificationArtist(
         name: String,
         avatar: Bitmap,
         texts: List<String>,
+        tint: Int? = null,
     ): NotificationViews {
         val small = views(R.layout.notify_bubble)
         small.setImageViewBitmap(R.id.notify_avatar, avatar)
@@ -62,6 +67,10 @@ class NotificationArtist(
         small.setTextViewText(R.id.notify_text, oneLine(texts.last()))
         small.fit(R.id.notify_name, 12f)
         small.fit(R.id.notify_text, 15f)
+        tint?.let {
+            small.tintBubble(it)
+            small.setTextColor(R.id.notify_name, context.getColor(R.color.notify_on_tint_soft))
+        }
         val big = views(R.layout.notify_bubbles)
         big.setImageViewBitmap(R.id.notify_avatar, avatar)
         big.setTextViewText(R.id.notify_name, name)
@@ -69,6 +78,7 @@ class NotificationArtist(
         shown.forEachIndexed { i, text ->
             val bubble = views(if (i == shown.lastIndex) R.layout.notify_bubble_last else R.layout.notify_bubble_line)
             bubble.setTextViewText(R.id.notify_text, text)
+            tint?.let { bubble.tintBubble(it) }
             big.addView(R.id.notify_list, bubble)
         }
         return NotificationViews(small, big)
@@ -146,6 +156,15 @@ class NotificationArtist(
     }
 
     private fun views(layout: Int) = RemoteViews(context.packageName, layout)
+
+    /**
+     * The bubble in [tint], with dark text on it in light and dark mode alike. The bubble is a picture behind the
+     * text because `setColorFilter` is one of the calls every Android's `RemoteViews` takes.
+     */
+    private fun RemoteViews.tintBubble(tint: Int) {
+        setInt(R.id.notify_bubble_bg, "setColorFilter", tint)
+        setTextColor(R.id.notify_text, context.getColor(R.color.notify_on_tint))
+    }
 
     /** [size] with the user's text size, up to [most]: a collapsed notification is never taller than 48dp. */
     private fun RemoteViews.fit(

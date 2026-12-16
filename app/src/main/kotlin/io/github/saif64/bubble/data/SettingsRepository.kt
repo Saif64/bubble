@@ -53,6 +53,10 @@ data class AppSettings(
     val codeCopyButton: Boolean = true,
     val silentPromos: Boolean = true,
     val silentUnknown: Boolean = false,
+    /** New texts wrap the camera (the text island). Off until the user turns it on and allows the overlay. */
+    val island: Boolean = false,
+    /** The island opens into the whole text by itself. */
+    val islandWholeText: Boolean = false,
 )
 
 /**
@@ -108,6 +112,8 @@ class SettingsRepository(
                 codeCopyButton = p[CODE_COPY] ?: true,
                 silentPromos = p[SILENT_PROMOS] ?: true,
                 silentUnknown = p[SILENT_UNKNOWN] ?: false,
+                island = p[ISLAND] ?: false,
+                islandWholeText = p[ISLAND_WHOLE_TEXT] ?: false,
             )
         }
 
@@ -141,6 +147,8 @@ class SettingsRepository(
             p[CODE_COPY] = now.codeCopyButton
             p[SILENT_PROMOS] = now.silentPromos
             p[SILENT_UNKNOWN] = now.silentUnknown
+            p[ISLAND] = now.island
+            p[ISLAND_WHOLE_TEXT] = now.islandWholeText
         }
 
     suspend fun setSwipe(
@@ -186,6 +194,8 @@ class SettingsRepository(
         val CODE_COPY = booleanPreferencesKey("code_copy_button")
         val SILENT_PROMOS = booleanPreferencesKey("silent_promos")
         val SILENT_UNKNOWN = booleanPreferencesKey("silent_unknown")
+        val ISLAND = booleanPreferencesKey("island")
+        val ISLAND_WHOLE_TEXT = booleanPreferencesKey("island_whole_text")
         const val LOG_SIZE = 50
     }
 }
