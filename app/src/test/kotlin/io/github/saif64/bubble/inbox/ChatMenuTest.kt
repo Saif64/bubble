@@ -56,7 +56,7 @@ class ChatMenuTest {
     @Test
     fun aSectionsMarkReadCoversItsUnreadChats() {
         val events = show(InboxUiState(home = home, conversations = listOf(tanvir), loading = false))
-        compose.onNodeWithText("Mark read").performClick()
+        compose.onNodeWithText("Mark all read").performClick()
         assertEquals(InboxEvent.MarkRead(listOf(4)), events.last())
     }
 }

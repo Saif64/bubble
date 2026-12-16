@@ -235,26 +235,28 @@ internal fun FeaturedCard(
                 deep = true,
                 shape = CircleShape,
             )
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 16.ptSp)) { append(item.title) }
-                    append(' ')
-                    withStyle(SpanStyle(fontWeight = FontWeight.Medium, fontSize = 13.ptSp, color = soft)) {
-                        append(
-                            stringResource(
-                                R.string.inbox_card_meta,
-                                listOfNotNull(label, item.time).joinToString(" · "),
-                                count,
-                            ),
-                        )
-                    }
-                },
-                style = BubbleType.Default.copy(fontSize = 16.ptSp),
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).then(if (flies) Modifier.heroText(nameHeroKey(item.threadId)) else Modifier),
-            )
+            // The name and its meta are two texts on one baseline, so the name keeps its own node to fly to the chat.
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.pt)) {
+                Text(
+                    item.title,
+                    style = BubbleType.Default.copy(fontSize = 16.ptSp, fontWeight = FontWeight.Bold),
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .alignByBaseline()
+                            .weight(1f, fill = false)
+                            .then(if (flies) Modifier.heroText(nameHeroKey(item.threadId)) else Modifier),
+                )
+                Text(
+                    stringResource(R.string.inbox_card_meta, listOfNotNull(label, item.time).joinToString(" · "), count),
+                    style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.Medium),
+                    color = soft,
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
         }
         Text(
             boldAmounts(item.snippet),
