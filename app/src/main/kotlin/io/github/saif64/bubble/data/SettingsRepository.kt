@@ -36,7 +36,7 @@ data class AppSettings(
     /** What auto-deletion removed, newest first: "6 Dec · 6 codes". */
     val deletionLog: List<String> = emptyList(),
     // Appearance.
-    val theme: ThemeMode = ThemeMode.Black,
+    val theme: ThemeMode = ThemeMode.Light,
     /** Accent and own-bubble colour as ARGB; null is Bubble's green. */
     val accent: Int? = null,
     /** Index into the "Their bubbles" swatches. */
@@ -99,7 +99,7 @@ class SettingsRepository(
                 promoDays = deletionWindow(p[PROMO_WINDOW], p[PROMO_DAYS], p[PROMO_AGREED], legacyDefault = 30),
                 promosOutOfInbox = p[PROMOS_OUT] ?: true,
                 deletionLog = p[DELETION_LOG]?.split('\n')?.filter(String::isNotEmpty).orEmpty(),
-                theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Black,
+                theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Light,
                 accent = p[ACCENT],
                 theirBubble = p[THEIR_BUBBLE] ?: 0,
                 textScale = p[TEXT_SCALE] ?: 1f,
