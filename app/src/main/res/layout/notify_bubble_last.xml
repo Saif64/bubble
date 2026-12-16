@@ -1,28 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One bubble of notify_bubbles.xml: the newest text, which gets the most room. The bubble is a picture behind the text, to take the sender's colour. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One bubble of notify_bubbles.xml: the newest text, which gets the most room. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notify_text"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginTop="3dp">
-
-    <ImageView
-        android:id="@+id/notify_bubble_bg"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/notify_bubble" />
-
-    <TextView
-        android:id="@+id/notify_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="5"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="7dp"
-        android:textColor="@color/notify_on_bubble"
-        android:textSize="15sp" />
-</FrameLayout>
+    android:layout_marginTop="3dp"
+    android:background="@drawable/notify_bubble"
+    android:ellipsize="end"
+    android:maxLines="5"
+    android:paddingStart="12dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="7dp"
+    android:textColor="@color/notify_on_bubble"
+    android:textSize="15sp" />

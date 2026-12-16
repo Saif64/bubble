@@ -6,7 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,9 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -29,40 +27,14 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The pastels of the 16 Dec 2026 boards: pink, peach, lavender, mint, sky and butter. */
-private val AvatarColors = listOf(0xFFFFC2DC, 0xFFFFD9A8, 0xFFDCCBF5, 0xFFC4F0DC, 0xFFBFDCF0, 0xFFF5E6A8).map { Color(it) }
-
-/** Each pastel's deep partner, for an avatar drawn on its own pastel (a chat's header, the top unread card). */
-private val DeepColors = listOf(0xFFC2146A, 0xFFB4530A, 0xFF6D3FC9, 0xFF0B7A5C, 0xFF1D6FA5, 0xFF8A6D00).map { Color(it) }
-
-/** A number with no name: the boards' warm grey. */
-private val NoName = Color(0xFFE3DDD3)
-
-/** Text on a pastel: the boards' ink. */
-val OnPastel = Color(0xFF16141A)
-
-private fun colorIndex(key: String) = Math.floorMod(key.hashCode(), AvatarColors.size)
+private val AvatarColors =
+    listOf(0xFF3A7BD5, 0xFFC9762A, 0xFFE2136E, 0xFF5E5CE6, 0xFFF15A29, 0xFF0A84FF, 0xFFBF5AF2, 0xFF30A46C).map { Color(it) }
 
 /** Stable colour per person, so the same contact always gets the same avatar colour. */
 fun avatarColor(key: String): Color {
-    if (initialOf(key) == "#") return NoName
-    return AvatarColors[colorIndex(key)]
+    if (initialOf(key) == "#") return Color(0xFF48484A)
+    return AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
 }
-
-/** The person's deep colour, white text on it. */
-fun avatarDeep(key: String): Color {
-    if (initialOf(key) == "#") return Color(0xFF6B6560)
-    return DeepColors[colorIndex(key)]
-}
-
-/** Their bubble in a chat on the light theme: their pastel, lightened (pink #FFC2DC becomes about #FFD6E7). */
-fun avatarTint(key: String): Color = lerp(avatarColor(key), Color.White, 0.35f)
-
-/** Small text on the person's pastel, such as the time on their card: their deep colour, darkened toward ink. */
-fun avatarSoftInk(key: String): Color = lerp(lerp(avatarColor(key), avatarDeep(key), 0.5f), OnPastel, 0.65f)
-
-/** The boards' speech-bubble avatar: round but for a tight bottom corner, 6 of 46. */
-val AvatarShape = RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 50, bottomStartPercent = 13)
 
 /** Decoded contact photos by URI, up to 8 MB, so a picture flying to the next screen is already there when it lands. */
 private object Photos : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
@@ -79,10 +51,7 @@ fun Avatar(
     photoUri: String?,
     size: Dp,
     modifier: Modifier = Modifier,
-    initialSize: TextUnit = (size.value * 0.38f).sp,
-    /** On the person's own pastel: their deep colour, white letter. */
-    deep: Boolean = false,
-    shape: Shape = AvatarShape,
+    initialSize: TextUnit = (size.value * 0.45f).sp,
 ) {
     val context = LocalContext.current
     val photo by produceState(photoUri?.let(Photos::get), photoUri) {
@@ -95,13 +64,12 @@ fun Avatar(
                 }?.also { Photos.put(uri, it) }
             }
     }
-    val fill = if (deep) avatarDeep(title) else avatarColor(title)
-    Box(modifier.size(size).clip(shape).background(fill), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(CircleShape).background(avatarColor(title)), contentAlignment = Alignment.Center) {
         val image = photo
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
-            Text(initialOf(title), color = if (deep) Color.White else OnPastel, fontWeight = FontWeight.Bold, fontSize = initialSize)
+            Text(initialOf(title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = initialSize)
         }
     }
 }

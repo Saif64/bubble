@@ -8,7 +8,6 @@ import android.provider.Settings
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,7 +24,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -168,10 +166,6 @@ fun NotificationsScreen(
     onSystem: (channelId: String?) -> Unit,
     onChange: ChangeSettings,
     onBack: () -> Unit,
-    /** Whether Android lets Bubble draw over other apps, which the text island needs. */
-    overlayAllowed: Boolean = false,
-    /** The island's switch: turning it on without the permission asks for it first. */
-    onIsland: (Boolean) -> Unit = {},
 ) {
     SettingsPage(stringResource(R.string.settings_notifications), onBack) {
         Spacer(Modifier.height(12.dp))
@@ -183,21 +177,6 @@ fun NotificationsScreen(
                 last = true,
             )
         }
-        SectionHeader(stringResource(R.string.island_settings_header), top = 0.dp)
-        Group {
-            val island = stringResource(R.string.island_setting)
-            val on = settings.island && overlayAllowed
-            GroupRow(island, last = !on, trailing = { Toggle(on, onIsland, island) })
-            if (on) {
-                val whole = stringResource(R.string.island_whole_text)
-                GroupRow(
-                    whole,
-                    last = true,
-                    trailing = { Toggle(settings.islandWholeText, { v -> onChange { it.copy(islandWholeText = v) } }, whole) },
-                )
-            }
-        }
-        Note(stringResource(R.string.island_settings_note))
         SectionHeader(stringResource(R.string.notifications_smart), top = 0.dp)
         Group {
             val copy = stringResource(R.string.notifications_code_copy)
@@ -232,47 +211,12 @@ fun NotificationsRoute(
 ) {
     val context = LocalContext.current
     var people by remember { mutableStateOf(emptyList<OwnSound>()) }
-    var overlay by remember { mutableStateOf(canShowIsland(context)) }
-    var asking by rememberSaveable { mutableStateOf(false) }
-    // Sent to Android's "Display over other apps": coming back with it allowed turns the island on.
-    var waiting by rememberSaveable { mutableStateOf(false) }
     // Re-read on return from Android's settings, where a conversation gets its own channel.
     LifecycleResumeEffect(Unit) {
         people = ownSounds(context)
-        overlay = canShowIsland(context)
-        if (waiting && overlay) change { it.copy(island = true) }
-        waiting = false
         onPauseOrDispose { }
     }
-    Box(Modifier.fillMaxSize()) {
-        NotificationsScreen(
-            settings,
-            people,
-            { openSystem(context, it) },
-            change,
-            onBack,
-            overlayAllowed = overlay,
-            onIsland = { on ->
-                if (!on) {
-                    change { it.copy(island = false) }
-                } else if (overlay) {
-                    change { it.copy(island = true) }
-                } else {
-                    asking = true
-                }
-            },
-        )
-        if (asking) {
-            IslandOptInSheet(
-                onAllow = {
-                    asking = false
-                    waiting = true
-                    openOverlaySettings(context)
-                },
-                onKeep = { asking = false },
-            )
-        }
-    }
+    NotificationsScreen(settings, people, { openSystem(context, it) }, change, onBack)
 }
 
 private fun ownSounds(context: Context): List<OwnSound> {

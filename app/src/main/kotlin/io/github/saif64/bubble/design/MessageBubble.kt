@@ -49,9 +49,6 @@ import io.github.saif64.bubble.smart.TextLink
  */
 val LocalOwnBubble = staticCompositionLocalOf { BubbleColors.Green }
 
-/** Their bubbles inside one chat: the person's own pastel on the light theme (16 Dec 2026 boards); null for the theme's. */
-val LocalTheirBubble = staticCompositionLocalOf<Color?> { null }
-
 /**
  * Text on your own bubble: white on the approved green (spec §17), otherwise white only while it stays readable
  * (4.5:1), else black.
@@ -70,7 +67,7 @@ enum class BubbleLook { Normal, Dimmed, Scheduled }
 
 private val underlined = SpanStyle(textDecoration = TextDecoration.Underline)
 
-private val BubbleText = BubbleType.Default.copy(fontSize = 16.ptSp, lineHeight = 21.6.ptSp)
+private val BubbleText = BubbleType.Default.copy(lineHeight = 18.2.sp)
 
 /**
  * One message bubble (spec §6). [tail] goes on the last bubble of a sender's run. [reaction] adds the badge on the
@@ -93,10 +90,9 @@ fun MessageBubble(
 ) {
     val shape = bubbleShape(outgoing, tail)
     val own = LocalOwnBubble.current.let { if (LocalPalette.current.highContrast) it.readableUnderWhite() else it }
-    val fill = if (outgoing) own else LocalTheirBubble.current ?: BubbleColors.IncomingBubble
-    // The reaction hangs off the bubble's bottom corner, so it takes room below it.
-    Box(modifier.padding(bottom = if (reaction != null) 10.pt else 0.dp)) {
-        val bordered = !outgoing && LocalPalette.current.light && fill == LocalPalette.current.surface
+    val fill = if (outgoing) own else BubbleColors.IncomingBubble
+    Box(modifier.padding(top = if (reaction != null) 14.dp else 0.dp)) {
+        val bordered = !outgoing && LocalPalette.current.light
         Box(
             Modifier
                 .fitContent()
@@ -105,11 +101,10 @@ fun MessageBubble(
                 .then(if (look == BubbleLook.Scheduled) Modifier.dashedOutline(shape, fill) else Modifier.background(fill, shape))
                 // A white bubble on the light background needs its edge drawn.
                 .then(if (bordered) Modifier.border(1.pt, BubbleColors.Border, shape) else Modifier)
-                .padding(horizontal = 14.pt, vertical = 10.pt),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             val ink = if (outgoing) textOnBubble(fill) else BubbleColors.TextPrimary
-            // A received amount sits on a white chip in bold, as on the boards.
-            val mark = SpanStyle(color = BubbleColors.TextPrimary, background = BubbleColors.Surface, fontWeight = FontWeight.Bold)
+            val mark = SpanStyle(color = BubbleColors.OnHighlight, background = BubbleColors.Highlight, fontWeight = FontWeight.SemiBold)
             val styled =
                 buildAnnotatedString {
                     append(text)
@@ -125,11 +120,7 @@ fun MessageBubble(
                 modifier = if (links.isEmpty()) Modifier else Modifier.tappableLinks(links, { layout[0] }, onLink),
             )
         }
-        if (reaction !=
-            null
-        ) {
-            ReactionBadge(reaction, atStart = outgoing, Modifier.align(if (outgoing) Alignment.BottomStart else Alignment.BottomEnd))
-        }
+        if (reaction != null) ReactionBadge(reaction, Modifier.align(if (outgoing) Alignment.TopStart else Alignment.TopEnd))
     }
 }
 
@@ -169,11 +160,10 @@ private fun Modifier.tappableLinks(
     }
 }
 
-/** A 30pt white circle with a 2pt ring in the page colour, hanging 14pt past the bottom corner and 10pt below it. */
+/** 28dp grey circle with a 2dp black ring, hanging 16dp past the corner and 14dp above it, as in the mockup. */
 @Composable
 private fun ReactionBadge(
     emoji: String,
-    atStart: Boolean,
     modifier: Modifier,
 ) {
     Box(
@@ -181,22 +171,20 @@ private fun ReactionBadge(
             .layout { measurable, _ ->
                 val badge = measurable.measure(Constraints())
                 // Takes no space, so the bubble keeps its own size.
-                val hang = 14.pt.roundToPx()
-                val x = if (atStart) -hang else hang - badge.width
-                layout(0, 0) { badge.placeRelative(x, 10.pt.roundToPx() - badge.height) }
-            }.size(30.pt)
-            .background(BubbleColors.Surface, CircleShape)
-            .border(2.pt, BubbleColors.Background, CircleShape),
+                layout(0, 0) { badge.placeRelative(-16.dp.roundToPx(), -14.dp.roundToPx()) }
+            }.size(32.dp)
+            .background(BubbleColors.Surface3, CircleShape)
+            .border(2.dp, BubbleColors.Background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(emoji, style = BubbleType.Default.copy(fontSize = 14.ptSp))
+        Text(emoji, style = BubbleType.Default.copy(fontSize = 13.sp))
     }
 }
 
-/** CSS fit-content: as wide as the text on one line, capped at 76% of the available width plus the 28pt padding. */
+/** CSS fit-content: as wide as the text on one line, capped at 76% of the available width plus the 24dp padding. */
 private fun Modifier.fitContent(): Modifier =
     layout { measurable, constraints ->
-        val max = (constraints.maxWidth * 0.76f + 28.pt.toPx()).toInt().coerceAtMost(constraints.maxWidth)
+        val max = (constraints.maxWidth * 0.76f + 24.dp.toPx()).toInt().coerceAtMost(constraints.maxWidth)
         val width = measurable.maxIntrinsicWidth(constraints.maxHeight).coerceAtMost(max)
         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
@@ -224,7 +212,7 @@ fun bubbleShape(
     outgoing: Boolean,
     tail: Boolean,
 ): Shape {
-    val round = 22.pt
+    val round = 20.pt
     val tight = if (tail) 6.pt else round
     return RoundedCornerShape(
         topStart = round,

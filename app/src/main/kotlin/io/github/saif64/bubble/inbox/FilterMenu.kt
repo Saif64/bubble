@@ -102,8 +102,6 @@ fun BoxScope.FilterMenu(
     selected: String,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
-    /** Select and Settings, which the 2.3 header no longer has buttons for, end the menu. */
-    extras: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     BackHandler(onBack = onDismiss)
     Shade(onDismiss, alpha = 0.5f)
@@ -143,21 +141,6 @@ fun BoxScope.FilterMenu(
                 Text(entry.count.toString(), style = BubbleType.Default, color = BubbleColors.TextSecondary)
             }
             if (i < entries.lastIndex) HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Surface3)
-        }
-        extras.forEach { (label, action) ->
-            HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Surface3)
-            Text(
-                label,
-                style = BubbleType.Default,
-                color = BubbleColors.TextPrimary,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = action,
-                        ).padding(horizontal = 40.dp, vertical = 10.dp),
-            )
         }
     }
 }

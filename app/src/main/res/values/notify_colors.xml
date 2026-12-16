@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification colours (ADR-015), in the palette of 16 Dec 2026. Android's process reads them, so they are resources, with a night variant. -->
+<!-- Notification colours (ADR-015). Android's process reads them, so they are resources, with a night variant. -->
 <resources>
-    <!-- Warm white with an edge; a person's text takes a light tint of their colour instead (NotificationArtist). -->
-    <color name="notify_bubble">#F6F3EE</color>
-    <color name="notify_bubble_edge">#E6E0D6</color>
-    <color name="notify_on_bubble">#16141A</color>
-    <color name="notify_soft">#6B6560</color>
+    <!-- White with an edge: the light shade is anything from white to lavender. -->
+    <color name="notify_bubble">#FFFFFF</color>
+    <color name="notify_bubble_edge">#D3D3DA</color>
+    <color name="notify_on_bubble">#111113</color>
+    <color name="notify_soft">#55555C</color>
     <color name="notify_card">#FFFFFF</color>
-    <color name="notify_card_edge">#E6E0D6</color>
+    <color name="notify_card_edge">#D3D3DA</color>
     <color name="notify_money_in">#0F7A3A</color>
-    <!-- On a tinted bubble, light or dark. -->
-    <color name="notify_on_tint">#16141A</color>
-    <color name="notify_on_tint_soft">#5E5853</color>
     <!-- The ticket is lime in both. -->
     <color name="notify_ticket">#D4F54A</color>
-    <color name="notify_on_ticket">#16141A</color>
-    <color name="notify_on_ticket_soft">#CC16141A</color>
+    <color name="notify_on_ticket">#111113</color>
+    <color name="notify_on_ticket_soft">#CC111113</color>
 </resources>

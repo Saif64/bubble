@@ -23,6 +23,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -34,6 +37,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.design.pt
 import kotlinx.coroutines.launch
@@ -82,7 +86,7 @@ internal fun UnreadStack(
     val peeks = cards.lastIndex.coerceAtMost(PEEKS)
     Box(
         Modifier
-            .padding(start = 20.pt, end = 20.pt, bottom = 4.pt + PEEK * peeks)
+            .padding(start = 16.pt, end = 16.pt, top = 5.pt, bottom = 5.pt + PEEK * peeks)
             // As tall as the tallest card, so the page below never moves during a swipe.
             .height(IntrinsicSize.Max)
             .semantics {
@@ -142,48 +146,51 @@ internal fun UnreadStack(
                     cards[i],
                     flies = i == 0,
                     onEvent,
-                    // Only the front card keeps the tight corner; the ones peeking under it are round all over.
-                    shape = if (position.targetValue.roundToInt() == i) FeaturedShape else RoundedCornerShape(28.pt),
-                    modifier =
-                        Modifier
-                            .fillMaxHeight()
-                            // A screen reader gets the card on top, not the ones peeking out under it.
-                            .semantics { if (position.targetValue.roundToInt() != i) hideFromAccessibility() }
-                            .layout { measurable, constraints ->
-                                val placeable = measurable.measure(constraints)
-                                layout(placeable.width, placeable.height) {
-                                    // Places from the top: 0 is the top card, negative ones have left, positive ones wait.
-                                    val depth = i - position.value
-                                    if (depth <= -GONE || depth >= PEEKS + 1f) return@layout
-                                    placeable.placeWithLayer(0, 0) {
-                                        if (depth < 0) {
-                                            // Solid while it still covers the next card, then gone before it reaches the headline.
-                                            translationY = depth * placeable.height
-                                            alpha = ((GONE + depth) / (GONE - SOLID)).coerceIn(0f, 1f)
-                                        } else {
-                                            // The board's stack: each card down is 12pt narrower a side and 11pt lower,
-                                            // the same height, so only its bottom edge shows.
-                                            transformOrigin = TransformOrigin(0.5f, 0f)
-                                            scaleX = 1f - 2 * INSET.toPx() * depth / placeable.width.coerceAtLeast(1)
-                                            translationY = PEEK.toPx() * depth
-                                            // The card after the last one that peeks fades in as it gets its turn.
-                                            alpha = (PEEKS + 1f - depth).coerceIn(0f, 1f)
-                                        }
+                    Modifier
+                        .fillMaxHeight()
+                        // A screen reader gets the card on top, not the ones peeking out under it.
+                        .semantics { if (position.targetValue.roundToInt() != i) hideFromAccessibility() }
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                // Places from the top: 0 is the top card, negative ones have left, positive ones wait.
+                                val depth = i - position.value
+                                if (depth <= -GONE || depth >= PEEKS + 1f) return@layout
+                                placeable.placeWithLayer(0, 0) {
+                                    if (depth < 0) {
+                                        // Solid while it still covers the next card, then gone before it reaches the headline.
+                                        translationY = depth * placeable.height
+                                        alpha = ((GONE + depth) / (GONE - SOLID)).coerceIn(0f, 1f)
+                                    } else {
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                        scaleX = 1f - SHRINK * depth
+                                        scaleY = scaleX
+                                        translationY = PEEK.toPx() * depth
+                                        // The card after the last one that peeks fades in as it gets its turn.
+                                        alpha = (PEEKS + 1f - depth).coerceIn(0f, 1f)
                                     }
                                 }
-                            },
+                            }
+                        }.clip(RoundedCornerShape(24.pt))
+                        // Waiting cards sit in the shade of the ones above them.
+                        .drawWithContent {
+                            drawContent()
+                            val depth = (i - position.value).coerceIn(0f, PEEKS.toFloat())
+                            if (depth > 0f) drawRect(Color.Black, alpha = SHADE * depth)
+                        },
                 )
             }
         }
     }
 }
 
-private val PEEK = 11.pt
-private val INSET = 12.pt
+private val PEEK = 9.dp
 
 /** Shares of its height a leaving card has risen when it starts to fade, and when it is gone. */
 private const val SOLID = 0.45f
 private const val GONE = 0.85f
+private const val SHRINK = 0.05f
+private const val SHADE = 0.22f
 
 /** Share of the way to the next card that counts as going there when let go slowly. */
 private const val ENOUGH = 0.33f

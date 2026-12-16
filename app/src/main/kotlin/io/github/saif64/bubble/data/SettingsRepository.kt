@@ -36,7 +36,7 @@ data class AppSettings(
     /** What auto-deletion removed, newest first: "6 Dec · 6 codes". */
     val deletionLog: List<String> = emptyList(),
     // Appearance.
-    val theme: ThemeMode = ThemeMode.Light,
+    val theme: ThemeMode = ThemeMode.Black,
     /** Accent and own-bubble colour as ARGB; null is Bubble's green. */
     val accent: Int? = null,
     /** Index into the "Their bubbles" swatches. */
@@ -53,10 +53,6 @@ data class AppSettings(
     val codeCopyButton: Boolean = true,
     val silentPromos: Boolean = true,
     val silentUnknown: Boolean = false,
-    /** New texts wrap the camera (the text island). Off until the user turns it on and allows the overlay. */
-    val island: Boolean = false,
-    /** The island opens into the whole text by itself. */
-    val islandWholeText: Boolean = false,
 )
 
 /**
@@ -99,7 +95,7 @@ class SettingsRepository(
                 promoDays = deletionWindow(p[PROMO_WINDOW], p[PROMO_DAYS], p[PROMO_AGREED], legacyDefault = 30),
                 promosOutOfInbox = p[PROMOS_OUT] ?: true,
                 deletionLog = p[DELETION_LOG]?.split('\n')?.filter(String::isNotEmpty).orEmpty(),
-                theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Light,
+                theme = ThemeMode.entries.find { it.name == p[THEME] } ?: ThemeMode.Black,
                 accent = p[ACCENT],
                 theirBubble = p[THEIR_BUBBLE] ?: 0,
                 textScale = p[TEXT_SCALE] ?: 1f,
@@ -112,8 +108,6 @@ class SettingsRepository(
                 codeCopyButton = p[CODE_COPY] ?: true,
                 silentPromos = p[SILENT_PROMOS] ?: true,
                 silentUnknown = p[SILENT_UNKNOWN] ?: false,
-                island = p[ISLAND] ?: false,
-                islandWholeText = p[ISLAND_WHOLE_TEXT] ?: false,
             )
         }
 
@@ -147,8 +141,6 @@ class SettingsRepository(
             p[CODE_COPY] = now.codeCopyButton
             p[SILENT_PROMOS] = now.silentPromos
             p[SILENT_UNKNOWN] = now.silentUnknown
-            p[ISLAND] = now.island
-            p[ISLAND_WHOLE_TEXT] = now.islandWholeText
         }
 
     suspend fun setSwipe(
@@ -194,8 +186,6 @@ class SettingsRepository(
         val CODE_COPY = booleanPreferencesKey("code_copy_button")
         val SILENT_PROMOS = booleanPreferencesKey("silent_promos")
         val SILENT_UNKNOWN = booleanPreferencesKey("silent_unknown")
-        val ISLAND = booleanPreferencesKey("island")
-        val ISLAND_WHOLE_TEXT = booleanPreferencesKey("island_whole_text")
         const val LOG_SIZE = 50
     }
 }

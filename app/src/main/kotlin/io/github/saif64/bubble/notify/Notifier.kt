@@ -13,8 +13,6 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.RingtoneManager
@@ -47,8 +45,6 @@ import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.initialOf
 import io.github.saif64.bubble.design.paletteOf
 import io.github.saif64.bubble.design.taka
-import io.github.saif64.bubble.island.IslandText
-import io.github.saif64.bubble.island.TextIsland
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
@@ -67,8 +63,6 @@ class Notifier(
     private val messages: MessageRepository,
     /** A hidden message, or one in a hidden chat (ADR-014): its notifications say nothing about it. */
     private val isHidden: suspend (Message) -> Boolean = { false },
-    /** The text island at the camera, for those who turned it on; it goes wherever the notification goes. */
-    private val island: TextIsland? = null,
 ) {
     private val manager = NotificationManagerCompat.from(context)
     private val artist = NotificationArtist(context)
@@ -132,9 +126,6 @@ class Notifier(
         val newest = highlight(texts.last(), smart)
         unread.forEachIndexed { i, m -> style.addMessage(if (i == unread.lastIndex) newest else texts[i], m.date, person) }
         val shortcut = pushShortcut(threadId, name, person, icon)
-        val tint = if (smart.category == SmartCategory.People) NotifyPalette.bubbleTint(name) else null
-        // Android's own chat bubble (the Bubbles API) needs the conversation style, as a priority person does.
-        val conversation = isPriority(channel, shortcut) || bubbles(channel, shortcut)
         val builder =
             base(channel, threadId, options)
                 .setContentTitle(name)
@@ -145,12 +136,8 @@ class Notifier(
                 .setGroup(shortcut)
                 .setWhen(sms.receivedAt)
                 .setPublicVersion(publicVersion(channel, unread.size, options))
-                .setBubbleMetadata(bubble(threadId, name, avatar))
-                .drawn(conversation) { artist.draw(name, avatar, texts, smart, tint) }
-        val silent = smart.category == SmartCategory.Unknown && options.silentUnknown
-        if (silent) builder.setSilent(true)
-        // A person or an unknown number can be called back, from the dialer: Bubble needs no call permission.
-        val callable = smart.category in setOf(SmartCategory.People, SmartCategory.Unknown) && sms.address.none(Char::isLetter)
+                .drawn(isPriority(channel, shortcut)) { artist.draw(name, avatar, texts, smart) }
+        if (smart.category == SmartCategory.Unknown && options.silentUnknown) builder.setSilent(true)
         when (smart.category) {
             SmartCategory.Codes -> {
                 code?.let { builder.addAction(copyAction(threadId, it)) }
@@ -169,24 +156,9 @@ class Notifier(
             else -> {}
         }
         builder.addAction(markReadAction(threadId))
-        if (callable) builder.addAction(callAction(threadId, sms.address))
         // Android offers to copy the code as well, once per unread text.
         if (code != null) builder.setAllowSystemGeneratedContextualActions(false)
         post(TAG_THREAD, threadId.toInt(), builder.build())
-        if (options.island && !silent && alertsNow(channel, shortcut)) {
-            val text =
-                IslandText(
-                    threadId = threadId,
-                    address = sms.address,
-                    name = name,
-                    photoUri = contact.photoUri,
-                    body = texts.last(),
-                    at = sms.receivedAt,
-                    unread = unread.size,
-                    code = smart.code.takeIf { smart.category == SmartCategory.Codes },
-                )
-            island?.show(text, options.islandWholeText, options.quickReplies, options.codeCopyButton)
-        }
     }
 
     /** A text in a hidden chat: that something came, but not from whom or what. A tap asks for the fingerprint. */
@@ -195,8 +167,6 @@ class Notifier(
         options: AppSettings = AppSettings(),
     ) {
         if (threadId in visibleThreads) return
-        // A hidden chat never shows at the camera: only "New message", in the notification.
-        island?.clear(threadId)
         post(TAG_THREAD, threadId.toInt(), discreet(threadId, R.string.notify_hidden, options))
     }
 
@@ -259,11 +229,7 @@ class Notifier(
         )
     }
 
-    /** The chat's texts were read or deleted: its notification goes, and so does its island. */
-    fun cancel(threadId: Long) {
-        manager.cancel(TAG_THREAD, threadId.toInt())
-        island?.clear(threadId)
-    }
+    fun cancel(threadId: Long) = manager.cancel(TAG_THREAD, threadId.toInt())
 
     /** A chat was hidden: takes its notification away, and its name out of the launcher and the share sheet. */
     fun forget(threadId: Long) {
@@ -339,65 +305,6 @@ class Notifier(
             .setCustomHeadsUpContentView(views.small)
             .setCustomBigContentView(views.big)
     }
-
-    /**
-     * True when the user lets this conversation bubble in Android's settings: all of Bubble's, or this one. Its
-     * notification then keeps the conversation style, which bubbles need.
-     */
-    private fun bubbles(
-        channel: String,
-        shortcut: String,
-    ): Boolean =
-        runCatching {
-            val notifications = context.getSystemService(NotificationManager::class.java)
-            val preference = notifications.bubblePreference
-            val chosen = notifications.getNotificationChannel(channel, shortcut)?.canBubble() == true
-            preference == NotificationManager.BUBBLE_PREFERENCE_ALL ||
-                (preference == NotificationManager.BUBBLE_PREFERENCE_SELECTED && chosen)
-        }.getOrDefault(false)
-
-    /**
-     * The chat as Android's floating bubble, for whoever turns bubbles on for it: [ChatBubbleActivity] shows it.
-     * Android shows it only where the user allowed bubbles; otherwise it does nothing.
-     */
-    private fun bubble(
-        threadId: Long,
-        name: String,
-        avatar: Bitmap,
-    ): NotificationCompat.BubbleMetadata? =
-        runCatching {
-            // Mutable: Android adds to the intent when it opens the bubble. It is explicit, so only Bubble gets it.
-            val intent =
-                PendingIntent.getActivity(
-                    context,
-                    threadId.toInt(),
-                    ChatBubbleActivity.intent(context, threadId),
-                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                )
-            NotificationCompat.BubbleMetadata
-                .Builder(intent, IconCompat.createWithAdaptiveBitmap(adaptive(name, avatar)))
-                .setDesiredHeight(BUBBLE_HEIGHT_DP)
-                .build()
-        }.getOrNull()
-
-    /**
-     * Whether a text on [channel] makes itself seen right now, as the island would: notifications on, a channel that
-     * pops up, and no Do Not Disturb unless this is a priority conversation.
-     */
-    private fun alertsNow(
-        channel: String,
-        shortcut: String,
-    ): Boolean =
-        runCatching {
-            val notifications = context.getSystemService(NotificationManager::class.java)
-            if (!notifications.areNotificationsEnabled()) return@runCatching false
-            val settings = notifications.getNotificationChannel(channel, shortcut) ?: notifications.getNotificationChannel(channel)
-            if (settings != null && settings.importance < NotificationManager.IMPORTANCE_DEFAULT) return@runCatching false
-            val filter = notifications.currentInterruptionFilter
-            filter == NotificationManager.INTERRUPTION_FILTER_ALL ||
-                filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN ||
-                settings?.isImportantConversation == true
-        }.getOrDefault(false)
 
     /** True when the user made this person a priority conversation in Android's settings. */
     private fun isPriority(
@@ -575,44 +482,19 @@ class Notifier(
             photoUri?.let { uri ->
                 runCatching { context.contentResolver.openInputStream(uri.toUri())?.use(BitmapFactory::decodeStream) }.getOrNull()
             }
-        // A speech bubble: round, with the tail's small corner at the bottom left.
-        val round = size / 2f
-        val tail = size * TAIL
-        val shape =
-            Path().apply {
-                addRoundRect(
-                    RectF(0f, 0f, size.toFloat(), size.toFloat()),
-                    floatArrayOf(round, round, round, round, round, round, tail, tail),
-                    Path.Direction.CW,
-                )
-            }
         if (photo != null) {
             paint.shader = BitmapShader(photo.scale(size, size), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            canvas.drawPath(shape, paint)
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
         } else {
             paint.color = avatarColor(name).toArgb()
-            canvas.drawPath(shape, paint)
-            paint.color = NotifyPalette.inkOn(paint.color)
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.color = android.graphics.Color.WHITE
             paint.textSize = size * 0.45f
             paint.typeface = context.resources.getFont(R.font.inter_bold)
             paint.textAlign = Paint.Align.CENTER
             val baseline = size / 2f - (paint.descent() + paint.ascent()) / 2
             canvas.drawText(initialOf(name), size / 2f, baseline, paint)
         }
-        return bitmap
-    }
-
-    /** [avatar] in the middle of a square of its colour, inside the part of an adaptive icon that always shows. */
-    private fun adaptive(
-        name: String,
-        avatar: Bitmap,
-    ): Bitmap {
-        val size = AVATAR_PX * 3 / 2
-        val bitmap = createBitmap(size, size)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(avatarColor(name).toArgb())
-        val inset = (size - AVATAR_PX) / 2f
-        canvas.drawBitmap(avatar, inset, inset, Paint(Paint.ANTI_ALIAS_FLAG))
         return bitmap
     }
 
@@ -637,12 +519,6 @@ class Notifier(
         private const val TAG_REMINDER = "reminder"
         private const val MAX_MESSAGES = 8
         private const val AVATAR_PX = 128
-
-        /** The speech-bubble avatar's small corner, as a share of its size. */
-        private const val TAIL = 0.15f
-
-        /** How tall Android's floating bubble opens, in dp. */
-        private const val BUBBLE_HEIGHT_DP = 600
 
         private fun shortcutId(threadId: Long) = "thread/$threadId"
 

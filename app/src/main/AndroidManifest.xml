@@ -16,8 +16,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The fingerprint or PIN in front of hidden messages (ADR-014). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- The text island at the camera, only once the user allows "Display over other apps" from Settings. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -53,15 +51,6 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-
-        <!-- One chat in Android's floating bubble (Bubbles API); only the notification's own intent opens it. -->
-        <activity
-            android:name=".notify.ChatBubbleActivity"
-            android:allowEmbedded="true"
-            android:documentLaunchMode="always"
-            android:exported="false"
-            android:resizeableActivity="true"
-            android:windowSoftInputMode="adjustResize" />
 
         <!-- The launcher entry, one per app icon (Appearance → App icon); exactly one is enabled. -->
         <activity-alias
