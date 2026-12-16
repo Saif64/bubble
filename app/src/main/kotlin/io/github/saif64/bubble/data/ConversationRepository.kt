@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -95,13 +96,40 @@ class ConversationRepository(
 ) {
     private val messages = MessageRepository(resolver, io, mms)
 
-    /** Every chat, hidden ones included and marked: whoever shows them leaves those out. */
+    /**
+     * Every chat, hidden ones included and marked: whoever shows them leaves those out.
+     *
+     * Whoever comes back to the list shows what it held when they left, and the full reload takes a while. Texts read
+     * meanwhile (Mark read on a notification, say) leave it first, from one quick count, so the unread card doesn't
+     * wait for that reload.
+     */
     fun conversations(): Flow<List<Conversation>> =
         combine(resolver.changes(MMS_SMS), contacts.version, hidden?.items() ?: flowOf(HiddenItems())) { _, _, _ -> }
             .conflate()
-            .map { loadConversations() }
-            .distinctUntilChanged()
+            .withIndex()
+            .transform { (i, _) ->
+                if (i == 0) withReadsSince(latest)?.let { emit(it) }
+                emit(loadConversations())
+            }.distinctUntilChanged()
             .flowOn(io)
+
+    /**
+     * [list] less the texts read since it was loaded. It only takes away: a text that came in meanwhile waits for
+     * the full reload, which also brings its preview. Null when nothing was loaded yet.
+     */
+    private fun withReadsSince(list: List<Conversation>): List<Conversation>? {
+        if (list.isEmpty()) return null
+        if (list.none { it.unread && it.unreadCount > 0 }) return list
+        val unread = countUnread()
+        return list.map { c ->
+            val left = c.threadIds.sumOf { unread[it] ?: 0 }
+            when {
+                c.unreadCount == 0 || left >= c.unreadCount -> c
+                left == 0 -> c.copy(unread = false, unreadCount = 0)
+                else -> c.copy(unreadCount = left)
+            }
+        }
+    }
 
     /** The list as last loaded, so a chat or profile can show its name and picture on its first frame. */
     @Volatile

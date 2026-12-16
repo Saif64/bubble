@@ -2,8 +2,11 @@ package io.github.saif64.bubble.data
 
 import io.github.saif64.bubble.testing.FakeTelephony
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +26,31 @@ class ConversationRepositoryTest {
         store.sms("01700000001", "hi", 3_000)
         assertEquals(mapOf("City Amex" to 2, "01700000001" to 0), chats.loadConversations().associate { it.title to it.unreadCount })
     }
+
+    @Test
+    fun aChatReadWhileNobodyWatched_showsReadBeforeTheFullReload() =
+        runBlocking {
+            store.sms("Rafi", "one", 1_000, read = false)
+            store.sms("Rafi", "two", 2_000, read = false)
+            assertTrue(chats.loadConversations().single().unread)
+            // Mark read on the notification while the inbox is closed, and a text to someone new it hasn't seen.
+            messages.markRead(store.thread("Rafi"))
+            store.sms("01700000002", "hello", 3_000, sent = true)
+
+            // The first list back is the earlier one less what was read: the new chat only comes with the reload.
+            val first = chats.conversations().first()
+            assertEquals(listOf("Rafi"), first.map { it.title })
+            assertFalse(first.single().unread)
+            assertEquals(0, first.single().unreadCount)
+        }
+
+    @Test
+    fun nothingLoadedYet_theFirstListIsTheFullLoad() =
+        runBlocking {
+            store.sms("Rafi", "one", 1_000, read = false)
+            store.sms("01700000002", "hello", 3_000, sent = true)
+            assertEquals(2, chats.conversations().first().size)
+        }
 
     @Test
     fun anMmsPreviewIsReadOnce_untilANewerOneArrives() {
