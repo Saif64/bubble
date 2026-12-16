@@ -230,7 +230,7 @@ internal const val NEAR_END = 30
 /** Text inside the thread uses the mockup's 1.3 line height. */
 private fun threadText(size: Int) = BubbleType.Default.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp)
 
-private val MetaText = threadText(11)
+private val MetaText = BubbleType.Default.copy(fontSize = 12.ptSp)
 private val CardText = threadText(14)
 
 private val BadgeText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.Black)
@@ -311,8 +311,8 @@ fun ChatScreen(
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize().then(behind),
-                contentPadding = PaddingValues(start = 14.pt, end = 14.pt, top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(start = 16.pt, end = 16.pt, top = headerHeight + 16.pt, bottom = composerHeight + 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.pt),
             ) {
                 items(state.rows, key = { it.key }) {
                     Box(Modifier.animateItem()) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
@@ -342,7 +342,8 @@ fun ChatScreen(
                     ),
                 attachment = state.attachment,
                 onRemoveAttachment = { onEvent(ChatEvent.RemoveAttachment) },
-                sim = state.sim,
+                // The SIM is named, and switched, under the person's name in the header instead.
+                sim = null,
                 parts = state.parts,
                 canSend = state.canSend,
                 onAttach = { onEvent(ChatEvent.Attach) },
@@ -386,13 +387,19 @@ private fun ThreadRow(
 ) {
     when (row) {
         is ChatRow.Stamp -> {
-            Text(
-                if (row.first) stringResource(R.string.chat_stamp_first, row.text) else row.text,
-                style = MetaText,
-                color = BubbleColors.TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-            )
+            // The board's date pill: 12pt semibold on a soft grey pill, centred.
+            Box(Modifier.fillMaxWidth().padding(top = 4.pt, bottom = 6.pt), contentAlignment = Alignment.Center) {
+                Text(
+                    if (row.first) stringResource(R.string.chat_stamp_first, row.text) else row.text,
+                    style = BubbleType.Default.copy(fontSize = 12.ptSp, fontWeight = FontWeight.SemiBold),
+                    color = BubbleColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier =
+                        Modifier
+                            .background(BubbleColors.Surface2, RoundedCornerShape(12.pt))
+                            .padding(horizontal = 10.pt, vertical = 4.pt),
+                )
+            }
         }
 
         is ChatRow.Bubble -> {
@@ -531,8 +538,8 @@ private fun BubbleRow(
     val top =
         when {
             !row.gap -> 0.dp
-            failed -> 10.dp
-            else -> 8.dp
+            failed -> 4.pt
+            else -> 0.dp
         }
     Box(
         modifier =
@@ -596,11 +603,11 @@ private fun Meta(
     icon: Int? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(top = 2.dp, end = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+        modifier.fillMaxWidth().padding(start = 4.pt, top = 4.pt, end = 4.pt, bottom = 6.pt),
+        horizontalArrangement = Arrangement.spacedBy(4.pt, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(12.dp))
+        if (icon != null) Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(14.pt))
         Text(text, style = MetaText, color = color)
     }
 }
@@ -738,7 +745,18 @@ private fun Header(
                         style = BubbleType.Default.copy(fontSize = 13.ptSp),
                         color = if (light) avatarSoftInk(state.title) else BubbleColors.TextSecondary,
                         maxLines = 1,
-                        modifier = Modifier.padding(top = 3.pt),
+                        modifier =
+                            Modifier
+                                .padding(top = 3.pt)
+                                .then(
+                                    if (state.sim != null && !state.group) {
+                                        Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_switch_sim)) {
+                                            onEvent(ChatEvent.SwitchSim)
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                     )
                 }
             }
