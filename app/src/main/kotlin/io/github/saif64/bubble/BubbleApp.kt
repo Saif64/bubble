@@ -1,6 +1,8 @@
 package io.github.saif64.bubble
 
 import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.provider.Telephony
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
@@ -19,7 +21,11 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
+import io.github.saif64.bubble.island.IslandActions
+import io.github.saif64.bubble.island.TextIsland
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.notify.replySim
+import io.github.saif64.bubble.notify.sendReply
 import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
@@ -43,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class BubbleApp : Application() {
@@ -70,7 +77,10 @@ class AppGraph(
     val sender = SmsSender(app)
     val sims = Sims(app)
     val mms = MmsService(app, MmsStore(app.contentResolver), onReceived = { sms, thread -> onSmsReceived(sms, true, thread) })
-    val notifier = Notifier(app, contacts, messages, isHidden = { hidden.now().hides(it) })
+
+    /** The text island at the camera (design of 16 Dec 2026); its buttons work as the notification's do. */
+    val island = TextIsland(app, IslandWiring(this))
+    val notifier = Notifier(app, contacts, messages, isHidden = { hidden.now().hides(it) }, island = island)
     val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
@@ -93,6 +103,9 @@ class AppGraph(
     val scope = CoroutineScope(SupervisorJob() + io)
 
     private val context: Application = app
+
+    /** For work done without a screen, such as the island opening a chat. */
+    val appContext: Application get() = app
 
     /**
      * Files received texts for the smart inbox (spec §10): blocked ones under Spam & blocked, then the user's "Move
@@ -220,6 +233,43 @@ class AppGraph(
         }
         val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
         notifier.onReceived(sms, threadId, saved, smart, options())
+    }
+}
+
+/** The island's Reply, Mark read and Open, on the app's own scope so they finish when the island has gone. */
+private class IslandWiring(
+    private val graph: AppGraph,
+) : IslandActions {
+    override fun reply(
+        threadId: Long,
+        address: String,
+        text: String,
+    ) {
+        graph.scope.launch {
+            // Nothing was stored: the words come back in a notification rather than vanish with the island.
+            if (!graph.sendReply(threadId, address, text)) graph.notifier.onReplyNotSaved(threadId, address, text)
+            graph.messages.markRead(threadId)
+        }
+    }
+
+    override fun markRead(threadIds: List<Long>) {
+        graph.scope.launch { threadIds.forEach { graph.messages.markRead(it) } }
+    }
+
+    override fun open(threadId: Long) {
+        val context = graph.appContext
+        try {
+            context.startActivity(MainActivity.openThread(context, threadId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            // Bubble's own screen is always there; nothing to do otherwise.
+        }
+    }
+
+    override fun sim(
+        threadId: Long,
+        result: (String?) -> Unit,
+    ) {
+        graph.scope.launch { result(runCatching { graph.replySim(threadId)?.label }.getOrNull()) }
     }
 }
 

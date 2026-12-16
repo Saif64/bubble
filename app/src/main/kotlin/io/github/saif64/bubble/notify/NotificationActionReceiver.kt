@@ -6,7 +6,6 @@ import android.content.Intent
 import androidx.core.app.RemoteInput
 import io.github.saif64.bubble.BubbleApp
 import io.github.saif64.bubble.R
-import io.github.saif64.bubble.chat.simFor
 import kotlinx.coroutines.launch
 
 /** Copy code, Reply and Mark read from a notification. Not exported: only Bubble's own pending intents reach it. */
@@ -44,16 +43,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         graph.scope.launch {
             try {
-                if (intent.action == ACTION_REPLY && !reply.isNullOrEmpty() && address != null) {
-                    val options = graph.options()
-                    val default = graph.sims.defaultSubId()
-                    val chosen = options.sendFrom.takeIf { it >= 0 }
-                    // The last SIM used in the chat, as the chat itself picks it.
-                    val sim = simFor(graph.sims.active(), graph.messages.load(listOf(threadId), RECENT), chosen, default)
-                    if (graph.sender.send(address, reply, sim?.subId ?: default, options.deliveryReports) == null) {
-                        // Nothing was stored, so the typed words must come back rather than vanish with the notification.
-                        graph.notifier.onReplyNotSaved(threadId, address, reply)
-                    }
+                // From the chat's SIM, as the chat itself picks it; the island's Reply goes the same way.
+                if (intent.action == ACTION_REPLY && !reply.isNullOrEmpty() && address != null &&
+                    !graph.sendReply(threadId, address, reply)
+                ) {
+                    // Nothing was stored, so the typed words must come back rather than vanish with the notification.
+                    graph.notifier.onReplyNotSaved(threadId, address, reply)
                 }
                 graph.messages.markRead(threadId)
             } finally {
@@ -70,6 +65,5 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val EXTRA_CODE = "code"
         const val EXTRA_ADDRESS = "address"
         const val KEY_REPLY = "reply"
-        private const val RECENT = 50
     }
 }

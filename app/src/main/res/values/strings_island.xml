@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The text island at the camera and its fallbacks (design of 16 Dec 2026). -->
+<resources>
+    <!-- Settings › Notifications. -->
+    <string name="island_settings_header">At the camera</string>
+    <string name="island_setting">Show new texts at the camera</string>
+    <string name="island_whole_text">Show the whole text</string>
+    <string name="island_settings_note">A new text wraps the camera for a moment. Never over the lock screen, and never for hidden chats.</string>
+
+    <!-- The opt-in sheet, asked from Settings › Notifications only. -->
+    <string name="island_optin_title">Show new texts at the camera?</string>
+    <string name="island_optin_body">Android calls this \"Display over other apps\". bubble only uses it for the island, and only while a text is new. You can turn it off any time.</string>
+    <string name="island_optin_allow">Allow in Android settings</string>
+    <string name="island_optin_keep">Keep regular notifications</string>
+
+    <!-- The island. -->
+    <string name="island_now">now</string>
+    <plurals name="island_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="island_new">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <string name="island_detail">· %1$s · %2$s</string>
+    <plurals name="island_new_texts">
+        <item quantity="one">%d new text</item>
+        <item quantity="other">%d new texts</item>
+    </plurals>
+    <plurals name="island_from">
+        <item quantity="one">%1$d new text from %2$s</item>
+        <item quantity="other">%1$d new texts from %2$s</item>
+    </plurals>
+    <string name="island_open">Open</string>
+    <string name="island_show">Show the text</string>
+    <string name="island_mark_all_read">Mark all read</string>
+    <string name="island_dismiss">Dismiss</string>
+    <string name="island_send">Send</string>
+    <string name="island_sent">Sent</string>
+    <string name="island_sends_from">Sends from %1$s</string>
+    <string name="island_code_label">%1$s · verification code · %2$s</string>
+    <string name="island_copy">Copy</string>
+    <string name="island_window">bubble island</string>
+</resources>
