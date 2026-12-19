@@ -134,6 +134,14 @@ object BubbleColors {
     val OnInk: Color
         @Composable @ReadOnlyComposable
         get() = LocalPalette.current.onInk
+
+    val Glass: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.glass
+
+    val GlassEdge: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.glassEdge
 }
 
 object BubbleShapes {

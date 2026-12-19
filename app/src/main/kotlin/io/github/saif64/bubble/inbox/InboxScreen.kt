@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -86,6 +87,7 @@ import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.ConfirmSheet
 import io.github.saif64.bubble.design.FloatingCircleButton
 import io.github.saif64.bubble.design.FloatingPill
+import io.github.saif64.bubble.design.GlassBackdrop
 import io.github.saif64.bubble.design.INTER_X_HEIGHT
 import io.github.saif64.bubble.design.UndoBar
 import io.github.saif64.bubble.design.avatarHeroKey
@@ -139,6 +141,16 @@ data class InboxUiState(
     val undo: Boolean = false,
     /** The menu a long press on a home card or row opens. */
     val menu: ChatMenu? = null,
+    /** v2.4: the newest parcel, read from its courier's texts. */
+    val parcel: io.github.saif64.bubble.smart.Parcel? = null,
+    /** v2.4: the unread bill's amount and due date, when its text gives them. */
+    val bill: BillLine? = null,
+)
+
+/** A bill as the For you widget shows it: both already formatted, each null when the text didn't say. */
+data class BillLine(
+    val amount: String?,
+    val due: String?,
 )
 
 sealed interface InboxEvent {
@@ -256,35 +268,51 @@ fun InboxScreen(
     BackHandler(enabled = state.filter != Filters.ALL && !state.filterOpen && !state.selecting) {
         onEvent(InboxEvent.PickFilter(Filters.ALL))
     }
+    // Kept here so the tab survives a trip to a chat and back.
+    val pager = rememberPagerState { InboxTab.entries.size }
+    val tabbed = state.home?.takeIf { !state.selecting && state.filter == Filters.ALL }
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
+        if (tabbed != null) {
+            GlassBackdrop()
+            TabbedHome(
+                home = tabbed,
+                state = state,
+                pager = pager,
+                onEvent = onEvent,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                bottom = bottomInset,
+            ) { TopBar(onEvent) }
+        }
         val placement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-        LazyColumn(
-            state = list,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                    bottom = bottomInset + 96.dp,
-                ),
-        ) {
-            item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
-            val home = state.home.takeIf { !state.selecting && state.filter == Filters.ALL }
-            item(key = "title") {
-                if (home != null) Heading(home, onEvent) else Title(state.selecting, state.filter, onEvent)
-            }
-            item(key = "ticket") { CodeTicketSlot(state.ticket.takeIf { home != null }, onEvent) }
-            if (home != null) {
-                homeItems(home, state, onEvent, placement)
-            } else {
-                items(state.conversations, key = { it.threadId }) {
-                    // Rows slide to their new place when a message reorders the list.
-                    Box(Modifier.animateItem(placementSpec = placement)) { ConversationRow(it, state, onEvent) }
+        if (tabbed == null) {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding =
+                    PaddingValues(
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                        bottom = bottomInset + 96.dp,
+                    ),
+            ) {
+                item(key = "bar") { if (state.selecting) SelectBar(state.selected.size, onEvent) else TopBar(onEvent) }
+                val home = state.home.takeIf { !state.selecting && state.filter == Filters.ALL }
+                item(key = "title") {
+                    if (home != null) Heading(home, onEvent) else Title(state.selecting, state.filter, onEvent)
                 }
-            }
-            val homeHasRows =
-                home != null && (home.sections.isNotEmpty() || home.pinned.isNotEmpty() || home.stack.isNotEmpty() || home.unknown > 0)
-            if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
-                item(key = "empty") { EmptyInbox(onEvent) }
+                item(key = "ticket") { CodeTicketSlot(state.ticket.takeIf { home != null }, onEvent) }
+                if (home != null) {
+                    homeItems(home, state, onEvent, placement)
+                } else {
+                    items(state.conversations, key = { it.threadId }) {
+                        // Rows slide to their new place when a message reorders the list.
+                        Box(Modifier.animateItem(placementSpec = placement)) { ConversationRow(it, state, onEvent) }
+                    }
+                }
+                val homeHasRows =
+                    home != null && (home.sections.isNotEmpty() || home.pinned.isNotEmpty() || home.stack.isNotEmpty() || home.unknown > 0)
+                if (!state.loading && state.conversations.isEmpty() && !homeHasRows) {
+                    item(key = "empty") { EmptyInbox(onEvent) }
+                }
             }
         }
         if (state.selecting) {

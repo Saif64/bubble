@@ -107,4 +107,94 @@ class HomeTest {
         )
         assertEquals(Digest(texts = 2, people = 1, name = "Rafi"), home(chat(1, unread = 2, title = "Rafi")).digest)
     }
+
+    private fun Home.tab(tab: InboxTab) = tabs.groups[tab].orEmpty().map { g -> g.title to g.rows.map { it.item.threadId } }
+
+    @Test
+    fun everySenderHasItsTab_codesWithMoney_strangersWithPeople_spamAndOffersInOther() {
+        val home =
+            home(
+                chat(1, "Promos"),
+                chat(2, "Deliveries", unread = 1),
+                chat(3, "Money"),
+                chat(4, "Bills", unread = 1),
+                chat(5, "Codes"),
+                chat(6, "Updates"),
+                chat(7, "Unknown", unread = 1),
+                chat(8, SmartRepository.BLOCKED, unread = 1),
+                chat(9, unread = 2),
+                chat(10),
+                chat(11, "Promos", bank = true),
+            )
+        assertEquals(
+            listOf(
+                io.github.saif64.bubble.R.string.group_unread to listOf(9L),
+                io.github.saif64.bubble.R.string.group_new_numbers to listOf(7L),
+                io.github.saif64.bubble.R.string.group_earlier to listOf(10L),
+            ),
+            home.tab(InboxTab.People),
+        )
+        assertEquals(
+            listOf(
+                io.github.saif64.bubble.R.string.group_banks to listOf(3L, 11L),
+                io.github.saif64.bubble.R.string.group_codes to listOf(5L),
+            ),
+            home.tab(InboxTab.Money),
+        )
+        assertEquals(listOf(io.github.saif64.bubble.R.string.group_unread to listOf(2L)), home.tab(InboxTab.Deliveries))
+        assertEquals(
+            listOf(
+                io.github.saif64.bubble.R.string.group_updates to listOf(4L, 6L),
+                io.github.saif64.bubble.R.string.group_offers to listOf(1L),
+                io.github.saif64.bubble.R.string.filter_blocked to listOf(8L),
+            ),
+            home.tab(InboxTab.Other),
+        )
+        // Spam and offers never count as waiting.
+        assertEquals(2, home.tabs.unread[InboxTab.People])
+        assertEquals(1, home.tabs.unread[InboxTab.Other])
+        assertEquals(0, home.tabs.unread[InboxTab.Money])
+    }
+
+    @Test
+    fun forYouShowsEveryPinnedChat_andWidgetsOnlyWithData() {
+        val empty = home(chat(1))
+        assertEquals(Widgets(), empty.tabs.widgets)
+        val home =
+            homeOf(
+                listOf(
+                    chat(1, unread = 1, pinnedAt = 1),
+                    chat(2, pinnedAt = 0),
+                    chat(3, "Deliveries"),
+                    chat(4, "Deliveries", unread = 1),
+                    chat(5, "Bills"),
+                    chat(6, SmartRepository.BLOCKED, pinnedAt = 2),
+                ),
+                "Saturday 19 December",
+                scheduled = 2,
+            )
+        // The chat on the top card stays among the faces: the faces are the pins, all of them.
+        assertEquals(listOf(2L, 1L), home.tabs.pinned.map { it.item.threadId })
+        assertEquals(
+            4L,
+            home.tabs.widgets.delivery
+                ?.item
+                ?.threadId,
+        )
+        // A bill that's been read isn't news.
+        assertNull(home.tabs.widgets.bill)
+        assertEquals(2, home.tabs.widgets.scheduled)
+    }
+
+    @Test
+    fun aLongTabShowsItsFirstRows_andCountsTheRest() {
+        val home = home(*Array(45) { chat(it.toLong() + 1) })
+        val earlier =
+            home.tabs.groups
+                .getValue(InboxTab.People)
+                .single()
+        assertEquals(TAB_GROUP_SHOWN, earlier.rows.size)
+        assertEquals(45, earlier.count)
+        assertEquals(HomeSection.People.filter, earlier.seeAll)
+    }
 }

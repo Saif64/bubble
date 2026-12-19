@@ -62,25 +62,24 @@ internal fun BoxScope.ChatMenuSheet(
     }
 }
 
-/** The categories a sender can be moved to. Codes are found text by text, and unknown isn't a choice. */
+/**
+ * v2.4: a sender moves to a tab. Each tab files it under one category: Other as an update, so it shows there and not
+ * as an offer. Codes are found text by text, and unknown isn't a choice.
+ */
 private val MOVES =
     listOf(
-        SmartCategory.People,
-        SmartCategory.Money,
-        SmartCategory.Deliveries,
-        SmartCategory.Bills,
-        SmartCategory.Updates,
-        SmartCategory.Promos,
+        Triple(R.string.tab_people, BubbleIcons.Users, SmartCategory.People),
+        Triple(R.string.tab_money, BubbleIcons.Money, SmartCategory.Money),
+        Triple(R.string.tab_deliveries, BubbleIcons.Delivery, SmartCategory.Deliveries),
+        Triple(R.string.tab_other, BubbleIcons.Updates, SmartCategory.Updates),
     )
 
 @Composable
 internal fun BoxScope.MoveSheet(onEvent: (InboxEvent) -> Unit) {
     BottomSheet(onDismiss = { onEvent(InboxEvent.Dismiss) }, title = stringResource(R.string.move_to)) {
         Group(Modifier.padding(horizontal = 12.dp)) {
-            MOVES.forEach { category ->
-                Row(stringResource(Filters.label(category.name)), Filters.icon(category.name), last = category == MOVES.last()) {
-                    onEvent(InboxEvent.Move(category))
-                }
+            MOVES.forEachIndexed { i, (label, icon, category) ->
+                Row(stringResource(label), icon, last = i == MOVES.lastIndex) { onEvent(InboxEvent.Move(category)) }
             }
         }
     }

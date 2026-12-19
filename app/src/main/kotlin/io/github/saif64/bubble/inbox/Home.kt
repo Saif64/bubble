@@ -95,6 +95,8 @@ data class Home(
     val sections: List<SectionRows> = emptyList(),
     val unknown: Int = 0,
     val month: MonthLine? = null,
+    /** v2.4's tabs. */
+    val tabs: Tabs = Tabs(),
 ) {
     /** The card on top. The others are also in their sections; this one isn't. */
     val featured: ConversationItem? get() = stack.firstOrNull()?.item
@@ -121,6 +123,8 @@ data class HomeChat(
     val bank: Boolean = false,
     /** Its code is on the ticket, so the big card doesn't repeat it. */
     val onTicket: Boolean = false,
+    /** A courier, unless the user moved it elsewhere: it stays in Deliveries even when its newest text is a code. */
+    val courier: Boolean = false,
 )
 
 /**
@@ -131,6 +135,7 @@ fun homeOf(
     chats: List<HomeChat>,
     date: String,
     month: MonthLine? = null,
+    scheduled: Int = 0,
 ): Home {
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
     val waiting = shown.filter { it.item.unread && it.category != SmartCategory.Promos.name && !it.onTicket }
@@ -158,6 +163,7 @@ fun homeOf(
             },
         unknown = bySection[null].orEmpty().count { it != featured },
         month = month,
+        tabs = tabsOf(chats, scheduled),
     )
 }
 
@@ -178,5 +184,135 @@ private fun digestOf(chats: List<HomeChat>): Digest {
         texts = count(texting),
         people = texting.size,
         name = texting.singleOrNull()?.item?.title,
+    )
+}
+
+/** v2.4's tabs (spec `2026-12-19-bubble-v24-tabs.md`): For you, then a tab per kind of sender, swiped like bubblePhone's. */
+enum class InboxTab(
+    val label: Int,
+) {
+    ForYou(R.string.tab_for_you),
+    People(R.string.tab_people),
+    Money(R.string.tab_money),
+    Deliveries(R.string.tab_deliveries),
+    Other(R.string.tab_other),
+}
+
+/**
+ * The tab a chat lives in. Unknown numbers are people until shown otherwise; codes sit with money, since most come
+ * from banks and wallets; a bank stays in Money whatever its newest text is. Blocked chats are spam, under Other.
+ */
+fun tabOf(
+    category: String,
+    bank: Boolean,
+    courier: Boolean = false,
+): InboxTab =
+    when {
+        category == SmartRepository.BLOCKED -> InboxTab.Other
+        category == SmartCategory.People.name || category == SmartCategory.Unknown.name -> InboxTab.People
+        courier -> InboxTab.Deliveries
+        bank || category == SmartCategory.Money.name || category == SmartCategory.Codes.name -> InboxTab.Money
+        category == SmartCategory.Deliveries.name -> InboxTab.Deliveries
+        else -> InboxTab.Other
+    }
+
+/** Each group in a tab lists this many; "See all" opens the rest. */
+const val TAB_GROUP_SHOWN = 30
+
+/** One card of rows in a tab: its title, its first rows, how many there are, and what "See all" filters by. */
+data class TabGroup(
+    val title: Int,
+    val rows: List<HomeRow>,
+    val count: Int,
+    val seeAll: String,
+    val unread: List<Long> = emptyList(),
+)
+
+/** The For you tab's small cards, each the newest of its kind. */
+data class Widgets(
+    val delivery: HomeRow? = null,
+    val bill: HomeRow? = null,
+    val scheduled: Int = 0,
+)
+
+/** The four sender tabs, built from the same chats as the home; For you is built from [Home] itself. */
+data class Tabs(
+    val groups: Map<InboxTab, List<TabGroup>> = emptyMap(),
+    /** Unread chats per tab, for the dots over the tab names. */
+    val unread: Map<InboxTab, Int> = emptyMap(),
+    /** Every pinned chat but blocked ones, in pin order: For you's faces. */
+    val pinned: List<HomeRow> = emptyList(),
+    val widgets: Widgets = Widgets(),
+)
+
+/** Sorts [chats] (newest first) into the tabs. Unlike the old sections, a pinned chat also stays in its tab. */
+fun tabsOf(
+    chats: List<HomeChat>,
+    scheduled: Int = 0,
+): Tabs {
+    val byTab = chats.groupBy { tabOf(it.category, it.bank, it.courier) }
+
+    fun group(
+        title: Int,
+        list: List<HomeChat>,
+        seeAll: String,
+    ) = TabGroup(
+        title,
+        list.take(TAB_GROUP_SHOWN).map { it.row() },
+        list.size,
+        seeAll,
+        list.filter { it.item.unread }.map { it.item.threadId },
+    ).takeIf { list.isNotEmpty() }
+
+    val people = byTab[InboxTab.People].orEmpty()
+    val (strangers, known) = people.partition { it.category == SmartCategory.Unknown.name }
+    val money = byTab[InboxTab.Money].orEmpty()
+    val (codes, banks) = money.partition { it.category == SmartCategory.Codes.name && !it.bank }
+    val deliveries = byTab[InboxTab.Deliveries].orEmpty()
+    val other = byTab[InboxTab.Other].orEmpty()
+    val spam = other.filter { it.category == SmartRepository.BLOCKED }
+    val offers = other.filter { it.category == SmartCategory.Promos.name }
+    val updates = other.filter { it !in spam && it !in offers }
+    val shown = chats.filter { it.category != SmartRepository.BLOCKED }
+    return Tabs(
+        groups =
+            mapOf(
+                InboxTab.People to
+                    listOfNotNull(
+                        group(R.string.group_unread, known.filter { it.item.unread }, HomeSection.People.filter),
+                        group(R.string.group_new_numbers, strangers, SmartCategory.Unknown.name),
+                        group(R.string.group_earlier, known.filter { !it.item.unread }, HomeSection.People.filter),
+                    ),
+                InboxTab.Money to
+                    listOfNotNull(
+                        group(R.string.group_banks, banks, HomeSection.Banking.filter),
+                        group(R.string.group_codes, codes, SmartCategory.Codes.name),
+                    ),
+                InboxTab.Deliveries to
+                    listOfNotNull(
+                        group(R.string.group_unread, deliveries.filter { it.item.unread }, HomeSection.Courier.filter),
+                        group(R.string.group_earlier, deliveries.filter { !it.item.unread }, HomeSection.Courier.filter),
+                    ),
+                InboxTab.Other to
+                    listOfNotNull(
+                        group(R.string.group_updates, updates, HomeSection.Updates.filter),
+                        group(R.string.group_offers, offers, HomeSection.Promos.filter),
+                        group(R.string.filter_blocked, spam, HomeSection.Spam.filter),
+                    ),
+            ),
+        unread =
+            InboxTab.entries.associateWith { tab ->
+                byTab[tab].orEmpty().count {
+                    it.item.unread && it.category != SmartRepository.BLOCKED &&
+                        it.category != SmartCategory.Promos.name
+                }
+            },
+        pinned = shown.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt }.map { it.row() },
+        widgets =
+            Widgets(
+                delivery = (deliveries.firstOrNull { it.item.unread } ?: deliveries.firstOrNull())?.row(),
+                bill = shown.firstOrNull { it.category == SmartCategory.Bills.name && it.item.unread }?.row(),
+                scheduled = scheduled,
+            ),
     )
 }
