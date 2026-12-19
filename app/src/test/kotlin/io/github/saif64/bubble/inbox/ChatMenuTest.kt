@@ -29,6 +29,8 @@ class ChatMenuTest {
         Home(
             date = "Sunday 13 December",
             sections = listOf(SectionRows(HomeSection.People, listOf(HomeRow(tanvir)), count = 1, unread = listOf(4))),
+            // v2.4: Tanvir is pinned, so For you shows his face, and People lists him as unread.
+            tabs = tabsOf(listOf(HomeChat(tanvir, unreadCount = 1, pinnedAt = 0))),
         )
 
     private fun show(state: InboxUiState): MutableList<InboxEvent> {
@@ -56,6 +58,8 @@ class ChatMenuTest {
     @Test
     fun aSectionsMarkReadCoversItsUnreadChats() {
         val events = show(InboxUiState(home = home, conversations = listOf(tanvir), loading = false))
+        compose.onNodeWithText("People").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("Mark read").performClick()
         assertEquals(InboxEvent.MarkRead(listOf(4)), events.last())
     }

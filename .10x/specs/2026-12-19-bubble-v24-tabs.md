@@ -1,0 +1,33 @@
+# Bubble v2.4: five tabs in bubblePhone's glass look
+
+**Approved:** 2026-12-19 by the owner, from the board "bubble redesign, in bubblePhone's glass style" (row three).
+**Replaces:** the v2 sorted home as the inbox's first screen. Filtered lists, select mode and every other screen stay.
+
+## Tabs
+
+Swiped sideways or picked by name; the current name is big and the others sit small beside it (Windows Phone).
+
+| Tab | What's in it |
+|---|---|
+| For you | Pinned chats as faces, the fresh code, the unread stack, then widgets: this month's money, the newest parcel, scheduled texts, an unread bill. A widget with no data doesn't show. |
+| People | Unread chats, new numbers (Unknown), then the rest. |
+| Money | The fresh code, this month's in and out, banks and wallets, then codes from anyone else. |
+| Deliveries | The newest parcel as a big card (its courier's last three texts, the rider's code), then unread and earlier courier chats. |
+| Other | Updates and bills, offers, spam. |
+
+`tabOf`: blocked → Other; people and unknown → People; a courier sender → Deliveries; a bank or wallet sender, money and codes → Money; deliveries → Deliveries; the rest → Other. A sender the user moved goes by its new category. Each group lists 30 rows, then "See all" opens the filtered list. Rows don't swipe in tabs, so a sideways swipe always changes tab; the long-press menu keeps the actions. "Move to…" offers the four sender tabs (Other files as Updates).
+
+## Reading texts (`smart/Notices.kt`)
+
+- **Parcel:** the courier's newest three incoming texts, first sentence each (90 characters at most), newest first; the newest code `CodeExtractor` finds in its texts from the last three days.
+- **Bill:** the amount (`MoneyParser`) and the first date after a due word (due, last date, pay by, before, within, deadline, শেষ তারিখ, পরিশোধের তারিখ): 22/12/2026, 22-12-26, 22 Dec 2026, Dec 22. A date without a year that is over a month past is next year's.
+
+Covered by `NoticesTest`: Steadfast, RedX (Bangla digits), Pathao, DESCO, Dhaka WASA, Titas, a Bangla electricity bill. Not covered: due dates written only in Bangla month names, relative dates ("in 3 days"), parcel status as a step count.
+
+## Look and cost
+
+Light `#EEF1F5` with white tiles, dark navy `#060912` with `#141826` tiles, accent `#1D3CFF` / `#7F9CFF`. Tiles in the tabs are see-through tints over two soft lights (radial gradients) drawn once into their own layer: no live blur, nothing redrawn while scrolling or paging. Theme Auto (the new default) follows the phone with the navy dark theme; Black stays a choice. No pink: the avatar palette's magenta is now teal.
+
+## Motion
+
+The first time the inbox opens in a process, the tab names and the first page fly in from the right, one after another, on the slow spatial spring; read in the draw phase only. Chats keep the picture-and-name flight into the chat.
