@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -28,7 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val AvatarColors =
-    listOf(0xFF3A7BD5, 0xFFC9762A, 0xFFE2136E, 0xFF5E5CE6, 0xFFF15A29, 0xFF0A84FF, 0xFFBF5AF2, 0xFF30A46C).map { Color(it) }
+    listOf(0xFF3A7BD5, 0xFFC9762A, 0xFF17A398, 0xFF5E5CE6, 0xFFE08A00, 0xFF0A84FF, 0xFF7A5CFF, 0xFF30A46C).map { Color(it) }
 
 /** Stable colour per person, so the same contact always gets the same avatar colour. */
 fun avatarColor(key: String): Color {
@@ -52,6 +53,7 @@ fun Avatar(
     size: Dp,
     modifier: Modifier = Modifier,
     initialSize: TextUnit = (size.value * 0.45f).sp,
+    shape: Shape = CircleShape,
 ) {
     val context = LocalContext.current
     val photo by produceState(photoUri?.let(Photos::get), photoUri) {
@@ -64,7 +66,7 @@ fun Avatar(
                 }?.also { Photos.put(uri, it) }
             }
     }
-    Box(modifier.size(size).clip(CircleShape).background(avatarColor(title)), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(shape).background(avatarColor(title)), contentAlignment = Alignment.Center) {
         val image = photo
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))

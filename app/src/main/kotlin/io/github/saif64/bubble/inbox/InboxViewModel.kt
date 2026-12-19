@@ -20,6 +20,8 @@ import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.Notices
+import io.github.saif64.bubble.smart.Parcel
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.signedTaka
@@ -36,6 +38,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -171,16 +175,60 @@ class InboxViewModel(
                     filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled) +
                         listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
             )
-        }
+        }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /**
+     * What the For you and Deliveries widgets read out of the texts themselves (v2.4): the newest parcel's story and
+     * code, and the bill's amount and due date. Read again only when that chat's newest text changes.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val details: Flow<Details> =
+        inbox
+            .map { s ->
+                val widgets = s.home?.tabs?.widgets
+                widgets?.delivery?.item?.let { it.threadId to it.snippet } to widgets?.bill?.item?.let { it.threadId to it.snippet }
+            }.distinctUntilChanged()
+            .mapLatest { (parcel, bill) ->
+                Details(
+                    parcel = parcel?.let { (id, _) -> parcelOf(id) },
+                    bill = bill?.let { (id, _) -> billOf(id) },
+                )
+            }.flowOn(Dispatchers.IO)
 
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.id) { s, fresh, hidden ->
+        combine(inbox, ticket, pendingDelete.id, details) { s, fresh, hidden, read ->
             s.copy(
                 home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
                 undo = hidden != null,
+                parcel = read.parcel,
+                bill = read.bill,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+
+    /** The courier's last few texts in this chat, read on the phone. */
+    private fun parcelOf(threadId: Long): Parcel? {
+        val ids = conversations.known(threadId)?.threadIds ?: listOf(threadId)
+        val texts = messages.load(ids, limit = 8).filter { !it.outgoing }.map { Triple(it.address, it.body, it.date) }
+        return Notices.parcel(texts, System.currentTimeMillis())
+    }
+
+    /** The bill's amount and due date, as its newest text gives them; null when the text gives neither. */
+    private fun billOf(threadId: Long): BillLine? {
+        val ids = conversations.known(threadId)?.threadIds ?: listOf(threadId)
+        val text = messages.load(ids, limit = 4).lastOrNull { !it.outgoing } ?: return null
+        val bill = Notices.bill(text.body, LocalDate.now())
+        if (bill.amountMinor == null && bill.due == null) return null
+        return BillLine(
+            amount = bill.amountMinor?.let(::taka),
+            due = bill.due?.let { DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(it) },
+        )
+    }
+
+    private data class Details(
+        val parcel: Parcel? = null,
+        val bill: BillLine? = null,
+    )
 
     private fun home(
         list: List<Conversation>,
@@ -203,6 +251,7 @@ class InboxViewModel(
                         incoming = payment?.direction == MoneyDirection.In.name,
                         bank = c.isBank(data.chats),
                         onTicket = data.chats.ticket in c.threadIds,
+                        courier = c.isCourier(data.chats),
                     )
                 },
             date = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(today),
@@ -212,6 +261,7 @@ class InboxViewModel(
                 } else {
                     null
                 },
+            scheduled = data.scheduled,
         )
     }
 
@@ -518,6 +568,9 @@ class InboxViewModel(
             draft = chats.drafts[threadId],
             failed = failed,
         )
+
+    private fun Conversation.isCourier(chats: PerChat) =
+        addresses.singleOrNull()?.let { Senders.isCourier(it) && it !in chats.moved } ?: false
 
     private fun Conversation.isBank(chats: PerChat) = addresses.singleOrNull()?.let { Senders.isMoney(it) && it !in chats.moved } ?: false
 

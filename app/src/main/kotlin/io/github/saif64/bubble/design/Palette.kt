@@ -38,6 +38,12 @@ data class Palette(
     val onInk: Color = Color(0xFF111113),
     val light: Boolean = false,
     val highContrast: Boolean = false,
+    /** v2.4's frosted tiles: a see-through tint over [glow1] and [glow2], which are drawn once and never blurred live. */
+    val glass: Color = Color(0x12FFFFFF),
+    val glassEdge: Color = Color(0x1FFFFFFF),
+    /** The two soft lights behind the inbox. Transparent in the black theme. */
+    val glow1: Color = Color.Transparent,
+    val glow2: Color = Color.Transparent,
 )
 
 /** v2's darkest theme (spec `2026-12-13-bubble-v2-design.md`); Dark lifts its surfaces. */
@@ -64,41 +70,52 @@ val BlackPalette =
 
 private val DarkPalette =
     BlackPalette.copy(
-        background = Color(0xFF121214),
-        surface = Color(0xFF1C1C1F),
-        surface2 = Color(0xFF2A2A2E),
-        surface3 = Color(0xFF38383D),
-        sheet = Color(0xFF171719),
-        border = Color(0xFF2C2C30),
-        separator = Color(0xFF2C2C30),
-        incomingBubble = Color(0xFF26262A),
+        // v2.4 (2026-12-19): the navy of bubblePhone's dark theme; flat, lifted tiles instead of a blur.
+        background = Color(0xFF060912),
+        surface = Color(0xFF141826),
+        surface2 = Color(0xFF1D2233),
+        surface3 = Color(0xFF2A3044),
+        sheet = Color(0xFF0E1220),
+        chipFill = Color(0xFF1A2547),
+        border = Color(0xFF232838),
+        separator = Color(0xFF232838),
+        incomingBubble = Color(0xFF1D2233),
+        accent = Color(0xFF7F9CFF),
+        onAccent = Color(0xFF071A3A),
+        glow1 = Color(0x6B1F6FFF),
+        glow2 = Color(0x5217B3A3),
     )
 
 private val LightPalette =
     Palette(
-        background = Color(0xFFF3F3EE),
+        // v2.4 (2026-12-19): bubblePhone's cool light theme, white tiles on a blue-grey page.
+        background = Color(0xFFEEF1F5),
         surface = Color(0xFFFFFFFF),
-        surface2 = Color(0xFFECECE6),
-        surface3 = Color(0xFFDEDED7),
-        sheet = Color(0xFFFAFAF6),
-        muted = Color(0xFFC4C4C0),
-        chipFill = Color(0xFFE0E5FF),
-        border = Color(0xFFE3E3DC),
-        separator = Color(0xFFE3E3DC),
+        surface2 = Color(0xFFE6EAF0),
+        surface3 = Color(0xFFD9DEE6),
+        sheet = Color(0xFFF7F9FB),
+        muted = Color(0xFFC3C8D0),
+        chipFill = Color(0xFFDDE3FF),
+        border = Color(0xFFE2E6EC),
+        separator = Color(0xFFE6E9EE),
         textPrimary = Color(0xFF111113),
         textBright = Color(0xFF1C1C1F),
         textSoft = Color(0xFF3A3A40),
         iconSoft = Color(0xFF55555C),
-        textSecondary = Color(0xFF55555C),
-        textTertiary = Color(0xFF6A6A71),
+        textSecondary = Color(0xFF5A5F68),
+        textTertiary = Color(0xFF686D76),
         incomingBubble = Color(0xFFFFFFFF),
         toggleOff = Color(0xFFD6D6CF),
-        accent = Color(0xFF2D4BFF),
+        accent = Color(0xFF1D3CFF),
         onAccent = Color(0xFFFFFFFF),
         moneyIn = Color(0xFF0F7A3A),
         ink = Color(0xFF111113),
         onInk = Color(0xFFFFFFFF),
         light = true,
+        glass = Color(0xA8FFFFFF),
+        glassEdge = Color(0xE6FFFFFF),
+        glow1 = Color(0x737FB2FF),
+        glow2 = Color(0x737FE3D3),
     )
 
 /** The theme's own accent, before the user's choice. */
@@ -119,7 +136,7 @@ fun paletteOf(
             ThemeMode.Light -> LightPalette
             ThemeMode.Dark -> DarkPalette
             ThemeMode.Black -> BlackPalette
-            ThemeMode.Auto -> if (systemDark) BlackPalette else LightPalette
+            ThemeMode.Auto -> if (systemDark) DarkPalette else LightPalette
         }
     val accent = settings.accent?.let(::Color)
     val theirs = settings.theirBubble.takeIf { it in 1 until TheirBubbles.size }
