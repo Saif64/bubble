@@ -145,6 +145,19 @@ data class InboxUiState(
     val parcel: io.github.saif64.bubble.smart.Parcel? = null,
     /** v2.4: the unread bill's amount and due date, when its text gives them. */
     val bill: BillLine? = null,
+    /** v2.5.1: each bank account's and wallet's last balance, newest first. */
+    val balances: List<BalanceRow> = emptyList(),
+)
+
+/** One account's last balance as the balances card shows it (v2.5.1). */
+data class BalanceRow(
+    val threadId: Long,
+    /** "bKash", "DBBL". */
+    val sender: String,
+    /** "••7890 · 9:12", or just the time for a wallet. */
+    val detail: String,
+    /** "৳10,000". */
+    val amount: String,
 )
 
 /** A bill as the For you widget shows it: both already formatted, each null when the text didn't say. */
@@ -260,6 +273,9 @@ fun InboxScreen(
     state: InboxUiState,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
+    /** A tab asked for from outside (the home-screen widget opens Money); [onTabOpened] once it's shown. */
+    openTab: InboxTab? = null,
+    onTabOpened: () -> Unit = {},
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
@@ -270,6 +286,12 @@ fun InboxScreen(
     }
     // Kept here so the tab survives a trip to a chat and back.
     val pager = rememberPagerState { InboxTab.entries.size }
+    LaunchedEffect(openTab) {
+        if (openTab == null) return@LaunchedEffect
+        if (state.filter != Filters.ALL) onEvent(InboxEvent.PickFilter(Filters.ALL))
+        pager.scrollToPage(openTab.ordinal)
+        onTabOpened()
+    }
     val tabbed = state.home?.takeIf { !state.selecting && state.filter == Filters.ALL }
     Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
         if (tabbed != null) {

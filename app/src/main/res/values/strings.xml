@@ -412,6 +412,13 @@
     <string name="tab_deliveries">Deliveries</string>
     <string name="tab_other">Other</string>
     <string name="tab_save_contact">Save</string>
+    <string name="balances_title">Balances</string>
+    <string name="balances_more">See all %1$d in Money</string>
+    <string name="widget_balances_name">Balances</string>
+    <string name="widget_balances_title">Balances</string>
+    <string name="widget_balances_description">Each bank account\'s and wallet\'s last balance, from its texts</string>
+    <string name="widget_balances_none">Your bank and wallet balances show here once a text tells one.</string>
+    <string name="widget_balances_open">Open Bubble to show your balances.</string>
     <string name="tab_empty">Nothing here yet.</string>
     <string name="group_unread">Unread</string>
     <string name="group_new_numbers">New numbers</string>

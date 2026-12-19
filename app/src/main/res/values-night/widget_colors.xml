@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The balances widget in the dark: the inbox's navy palette, with a deep blue light in one corner. -->
+<resources>
+    <color name="widget_glass">#D9141826</color>
+    <color name="widget_glass_edge">#33FFFFFF</color>
+    <color name="widget_glow">#661F6FFF</color>
+    <color name="widget_glow_end">#00141826</color>
+    <color name="widget_text">#F2F4FA</color>
+    <color name="widget_text_soft">#9AA3B8</color>
+    <color name="widget_face">#7F9CFF</color>
+    <color name="widget_on_face">#071A3A</color>
+</resources>

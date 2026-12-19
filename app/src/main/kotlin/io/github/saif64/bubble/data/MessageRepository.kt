@@ -42,6 +42,9 @@ fun statusOf(
         }
     }
 
+/** Enough texts to find every account's last balance, few enough to read in a blink. */
+private const val BALANCE_TEXTS = 300
+
 /**
  * Messages read from and written to Android's message store (ADR-002): SMS and MMS together. MMS ids are
  * negative throughout, in the search index and smart inbox too.
@@ -101,6 +104,18 @@ class MessageRepository(
         mms.heads("msg_box != 1").forEach { ids += it.second }
         return ids
     }
+
+    /**
+     * The newest received texts that may state a balance, oldest first: the balances card and widget read these
+     * rather than whole chats (v2.5.1). SQLite's LIKE ignores the case of English letters.
+     */
+    fun balanceTexts(limit: Int = BALANCE_TEXTS): List<Message> =
+        query(
+            "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND (${Sms.BODY} LIKE '%bal%' OR ${Sms.BODY} LIKE '%ব্যালেন্স%' OR " +
+                "${Sms.BODY} LIKE '%ব্যালান্স%')",
+            emptyArray(),
+            limit,
+        )
 
     /** How many messages there are: a cheap sign that some were deleted. */
     fun count(): Int = resolver.countRows(Sms.CONTENT_URI) + mms.count()

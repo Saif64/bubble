@@ -72,6 +72,7 @@ import io.github.saif64.bubble.hidden.rememberHideGuard
 import io.github.saif64.bubble.inbox.Filters
 import io.github.saif64.bubble.inbox.InboxEvent
 import io.github.saif64.bubble.inbox.InboxScreen
+import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.newmessage.NewMessageRoute
 import io.github.saif64.bubble.notify.copyText
@@ -103,7 +104,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as BubbleApp).graph
         // After a restore the back stack already holds that screen; don't open it again.
-        if (savedInstanceState == null) pending = routeOf(intent)
+        if (savedInstanceState == null) {
+            pending = routeOf(intent)
+            tabOf(intent)?.let { graph.openTab.value = it }
+        }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
         setContent {
             val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pending = routeOf(intent)
+        tabOf(intent)?.let { (application as BubbleApp).graph.openTab.value = it }
     }
 
     override fun onStop() {
@@ -127,10 +132,31 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_THREAD_ID = "thread_id"
+        private const val EXTRA_TAB = "tab"
+
+        /** The inbox tab [intent] asks for: the home-screen widget opens Money. */
+        private fun tabOf(intent: Intent?): InboxTab? =
+            intent?.getStringExtra(EXTRA_TAB)?.let { name ->
+                InboxTab.entries.find {
+                    it.name ==
+                        name
+                }
+            }
+
+        /** Opens Bubble's inbox on one tab, over whatever screen was open. Explicit, so only Bubble handles it. */
+        fun openTab(
+            context: Context,
+            tab: InboxTab,
+        ): Intent =
+            Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .putExtra(EXTRA_TAB, tab.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** The screen [intent] asks for: Bubble's own chat links, or `SENDTO` / `SEND` / `VIEW` from other apps. */
         fun routeOf(intent: Intent?): Route? {
             if (intent == null) return null
+            if (tabOf(intent) != null) return Route.Inbox
             val thread = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
             if (thread >= 0) return Route.Chat(thread)
             if (intent.action !in setOf(Intent.ACTION_SENDTO, Intent.ACTION_SEND, Intent.ACTION_VIEW)) return null
@@ -219,7 +245,12 @@ private fun AppScreens(
         if (pending == null) return@LaunchedEffect
         // A notification names one Android thread; it opens the chat that thread is shown in (ADR-008).
         val route = (pending as? Route.Chat)?.let { Route.Chat(graph.conversations.primary(it.threadId)) } ?: pending
-        if (stack.top != route) stack.push(route)
+        // The inbox is the root: asking for it goes back to it rather than stacking a second one.
+        if (route == Route.Inbox) {
+            stack.popToRoot()
+        } else if (stack.top != route) {
+            stack.push(route)
+        }
         onOpened()
     }
     val saved = rememberSaveableStateHolder()
@@ -281,7 +312,8 @@ private fun AppScreens(
                             val context = LocalContext.current
                             val appName = stringResource(R.string.app_name)
                             val guard = rememberHideGuard()
-                            InboxScreen(state, onEvent = { event ->
+                            val openTab by graph.openTab.collectAsStateWithLifecycle()
+                            InboxScreen(state, openTab = openTab, onTabOpened = { graph.openTab.value = null }, onEvent = { event ->
                                 when (event) {
                                     is InboxEvent.Hide -> {
                                         guard.hide { inbox.onEvent(event) }
@@ -502,6 +534,7 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             { graph.contacts.find(it).name ?: it },
             yesterday,
             { month -> monthSoFar.format(month) },
+            balances = graph::balances,
             logLine = { kind, n ->
                 res.getQuantityString(
                     if (kind ==

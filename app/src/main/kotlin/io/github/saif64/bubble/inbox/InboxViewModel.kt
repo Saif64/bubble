@@ -19,6 +19,8 @@ import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.search.SearchIndex
+import io.github.saif64.bubble.smart.Balance
+import io.github.saif64.bubble.smart.Balances
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.Parcel
@@ -82,6 +84,8 @@ class InboxViewModel(
     private val yesterday: String,
     private val monthSoFar: (String) -> String,
     private val logLine: (SmartCategory, Int) -> String,
+    /** Each account's last balance (v2.5.1); none when the texts can't be read. */
+    private val balances: suspend () -> List<Balance> = { emptyList() },
 ) : ViewModel() {
     private val selection = MutableStateFlow(Selection())
     private val pinned = prefs.pinned().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -186,13 +190,26 @@ class InboxViewModel(
     private val details: Flow<Details> =
         inbox
             .map { s ->
-                val widgets = s.home?.tabs?.widgets
-                widgets?.delivery?.item?.let { it.threadId to it.snippet } to widgets?.bill?.item?.let { it.threadId to it.snippet }
+                val tabs = s.home?.tabs
+                val widgets = tabs?.widgets
+                // A new text from a bank or wallet changes its row in Money, and so reads the balances again.
+                val money =
+                    tabs
+                        ?.groups
+                        ?.get(InboxTab.Money)
+                        .orEmpty()
+                        .flatMap { g -> g.rows.map { it.item.threadId to it.item.snippet } }
+                DetailsKey(
+                    widgets?.delivery?.item?.let { it.threadId to it.snippet },
+                    widgets?.bill?.item?.let { it.threadId to it.snippet },
+                    money,
+                )
             }.distinctUntilChanged()
-            .mapLatest { (parcel, bill) ->
+            .mapLatest { key ->
                 Details(
-                    parcel = parcel?.let { (id, _) -> parcelOf(id) },
-                    bill = bill?.let { (id, _) -> billOf(id) },
+                    parcel = key.parcel?.let { (id, _) -> parcelOf(id) },
+                    bill = key.bill?.let { (id, _) -> billOf(id) },
+                    balances = runCatching { balances() }.getOrDefault(emptyList()).map(::rowOf),
                 )
             }.flowOn(Dispatchers.IO)
             // The inbox draws at once; the widgets' lines fill in when read, rather than holding up the first frame.
@@ -206,6 +223,7 @@ class InboxViewModel(
                 undo = hidden != null,
                 parcel = read.parcel,
                 bill = read.bill,
+                balances = read.balances,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
@@ -228,9 +246,24 @@ class InboxViewModel(
         )
     }
 
+    private fun rowOf(b: Balance) =
+        BalanceRow(
+            threadId = b.threadId,
+            sender = b.sender,
+            detail = listOfNotNull(b.account?.let(Balances::masked), listTime(b.date, yesterday = yesterday)).joinToString(" · "),
+            amount = taka(b.amountMinor),
+        )
+
+    private data class DetailsKey(
+        val parcel: Pair<Long, String>?,
+        val bill: Pair<Long, String>?,
+        val money: List<Pair<Long, String>>,
+    )
+
     private data class Details(
         val parcel: Parcel? = null,
         val bill: BillLine? = null,
+        val balances: List<BalanceRow> = emptyList(),
     )
 
     private fun home(

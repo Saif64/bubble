@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The balances widget's frosted card (v2.5.1): the inbox's light palette, with a soft blue light in one corner. -->
+<resources>
+    <color name="widget_glass">#E6F4F6FA</color>
+    <color name="widget_glass_edge">#FFFFFFFF</color>
+    <color name="widget_glow">#597FB2FF</color>
+    <color name="widget_glow_end">#00F4F6FA</color>
+    <color name="widget_text">#0E1220</color>
+    <color name="widget_text_soft">#5B6375</color>
+    <color name="widget_face">#1D3CFF</color>
+    <color name="widget_on_face">#FFFFFF</color>
+</resources>

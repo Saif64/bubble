@@ -19,10 +19,14 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
+import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.search.SearchIndex
+import io.github.saif64.bubble.smart.Balance
+import io.github.saif64.bubble.smart.BalanceText
+import io.github.saif64.bubble.smart.Balances
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
 import io.github.saif64.bubble.smart.SmartCategory
@@ -33,6 +37,7 @@ import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
 import io.github.saif64.bubble.sms.mms.MmsService
+import io.github.saif64.bubble.widget.BalanceWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -168,8 +173,23 @@ class AppGraph(
         withContext(NonCancellable) {
             syncIndex()
             hidden.prune(messages)
+            runCatching { BalanceWidget.refresh(context, this@AppGraph) }
         }
     }
+
+    /**
+     * Each bank account's and wallet's last balance, from the newest text that states it (v2.5.1). Hidden chats are
+     * left out, so their balances never show on the home screen.
+     */
+    suspend fun balances(): List<Balance> =
+        withContext(io) {
+            val marks = hidden.now()
+            val texts = messages.balanceTexts().filterNot { marks.hides(it) }
+            Balances.read(texts.map { BalanceText(it.address, it.body, it.date, conversations.primary(it.threadId)) })
+        }
+
+    /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */
+    val openTab = MutableStateFlow<InboxTab?>(null)
 
     /** Texts waiting to go out, without those to hidden chats: these show in the chat itself. */
     fun scheduled(): Flow<List<ScheduledMessage>> =
@@ -185,10 +205,13 @@ class AppGraph(
     private suspend fun onHiddenChanged(
         threadIds: List<Long>,
         chatHidden: Boolean,
-    ) = withContext(io + NonCancellable) {
-        if (chatHidden) threadIds.forEach(notifier::forget)
-        search.refile(threadIds)
-    }
+    ): Unit =
+        withContext(io + NonCancellable) {
+            if (chatHidden) threadIds.forEach(notifier::forget)
+            search.refile(threadIds)
+            // A hidden bank's balance leaves the home screen too.
+            runCatching { BalanceWidget.refresh(context, this@AppGraph) }
+        }
 
     private suspend fun syncIndex() {
         try {
@@ -211,6 +234,8 @@ class AppGraph(
         id: Long? = null,
     ) {
         val threadId = knownThread ?: runCatching { Telephony.Threads.getOrCreateThreadId(context, sms.address) }.getOrDefault(-1L)
+        // A new balance redraws the home-screen widget, muted sender or not; no widget, no work.
+        if (saved && BalanceWidget.states(sms.address, sms.body)) runCatching { BalanceWidget.refresh(context, this) }
         val filed = runCatching { classify(listOf(sms.asMessage(threadId, id ?: -1))).single() }.getOrNull()
         if (filed != null && id != null && !indexing) runCatching { search.fileNow(filed) }
         if (filed?.category == SmartRepository.BLOCKED || runCatching { threadPrefs.isMuted(threadId) }.getOrDefault(false)) return
