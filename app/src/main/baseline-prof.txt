@@ -1,0 +1,5 @@
+# Bubble's own code, compiled ahead of time on install (v2.5.1). Without it a sideloaded release runs the inbox,
+# the tabs and the chat in the interpreter for its first minutes, which is where the first swipes stuttered.
+# Compose, the pager and AndroidX bring profiles of their own; androidx.profileinstaller applies them all.
+HSPLio/github/saif64/bubble/**->**(**)**
+Lio/github/saif64/bubble/**;

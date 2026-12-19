@@ -63,8 +63,8 @@ android {
         applicationId = "io.github.saif64.bubble"
         minSdk = 33
         targetSdk = 37
-        versionCode = 20500
-        versionName = "2.5.0"
+        versionCode = 20501
+        versionName = "2.5.1"
     }
 
     signingConfigs {
@@ -119,6 +119,8 @@ dependencies {
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
+    // Applies the baseline profiles (ours and the libraries') to a sideloaded install (v2.5.1).
+    implementation(libs.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

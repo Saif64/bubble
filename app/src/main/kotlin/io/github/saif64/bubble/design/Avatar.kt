@@ -45,6 +45,22 @@ private object Photos : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     ) = value.width * value.height * 4
 }
 
+/** Pictures are decoded at most this wide: the largest avatar is 112pt, and a full-size photo costs memory and GPU. */
+private const val PHOTO_PX = 384
+
+/** Decodes [uri] already shrunk by a power of two to about [PHOTO_PX], so a list of faces stays light (v2.5.1). */
+private fun decodeSmall(
+    resolver: android.content.ContentResolver,
+    uri: String,
+): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= PHOTO_PX && bounds.outHeight / (sample * 2) >= PHOTO_PX) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return resolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
+}
+
 /** Contact photo when there is one, otherwise a coloured circle with the first letter. */
 @Composable
 fun Avatar(
@@ -60,9 +76,7 @@ fun Avatar(
         value =
             photoUri?.let { uri ->
                 Photos.get(uri) ?: withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-                    }.getOrNull()
+                    runCatching { decodeSmall(context.contentResolver, uri) }.getOrNull()
                 }?.also { Photos.put(uri, it) }
             }
     }

@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.5.0 brings five tabs in bubblePhone's glass look. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.5.1 brings five tabs in bubblePhone's glass look, with smoother swipes between them. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
