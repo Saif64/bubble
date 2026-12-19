@@ -33,3 +33,12 @@ Light `#EEF1F5` with white tiles, dark navy `#060912` with `#141826` tiles, acce
 ## Motion
 
 The first time the inbox opens in a process, the tab names and the first page fly in from the right, one after another, on the slow spatial spring; read in the draw phase only. Chats keep the picture-and-name flight into the chat.
+
+## v2.5.1: smoother swipes
+
+- The tab names are one size. Their slide and dimming, and the page dots, are read from the pager while drawing, so a swipe recomposes and measures nothing in the header.
+- The pages either side are composed ahead (`beyondViewportPageCount = 1`). Each page gets only the state it draws.
+- Only the settled page flies pictures into a chat, so a chat that shows on two tabs never flies from the hidden one.
+- Back on any tab but For you goes to For you first. It doesn't apply while a chat is opening over the inbox.
+- New numbers in People have Save, which opens Android's contact editor with the number filled in. Bubble never writes contacts.
+- Contact photos are decoded near their drawn size. A baseline profile ships with profileinstaller.
