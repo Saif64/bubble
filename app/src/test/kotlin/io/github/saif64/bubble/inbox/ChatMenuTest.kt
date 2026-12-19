@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performTouchInput
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.testing.PHONE
+import io.github.saif64.bubble.testing.onShownNodeWithText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,7 +43,7 @@ class ChatMenuTest {
     @Test
     fun aLongPressOnAHomeRowOpensItsMenu_notSelectMode() {
         val events = show(InboxUiState(home = home, conversations = listOf(tanvir), loading = false))
-        compose.onNodeWithText("Tanvir").performTouchInput { longClick() }
+        compose.onShownNodeWithText("Tanvir").performTouchInput { longClick() }
         assertTrue(InboxEvent.Menu(4) in events)
         assertTrue(events.none { it is InboxEvent.LongPress })
     }
