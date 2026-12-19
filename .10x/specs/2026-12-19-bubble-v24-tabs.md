@@ -1,4 +1,6 @@
-# Bubble v2.4: five tabs in bubblePhone's glass look
+# Bubble v2.5: five tabs in bubblePhone's glass look
+
+Released as 2.5.0: the tag v2.4.0 was already taken. Code comments still say v2.4.
 
 **Approved:** 2026-12-19 by the owner, from the board "bubble redesign, in bubblePhone's glass style" (row three).
 **Replaces:** the v2 sorted home as the inbox's first screen. Filtered lists, select mode and every other screen stay.
