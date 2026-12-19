@@ -171,6 +171,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- The home-screen balances widget (v2.5.1). Never polls: drawn again when a balance text arrives. -->
+        <receiver
+            android:name=".widget.BalanceWidget"
+            android:exported="false"
+            android:label="@string/widget_balances_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balance_widget_info" />
+        </receiver>
+
         <service
             android:name=".sms.HeadlessSmsSendService"
             android:exported="true"

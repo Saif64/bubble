@@ -196,6 +196,26 @@ class InboxScreenScreenshotTest {
         assertTrue(bill.getBoundsInRoot().top < before)
     }
 
+    /** v2.5.1: each account's last balance at the top of For you. Names, numbers and amounts are made up. */
+    private val withBalances =
+        mockup.copy(
+            balances =
+                listOf(
+                    BalanceRow(2, "bKash", "8:47", "৳12,450.50"),
+                    BalanceRow(5, "DBBL", "••7890 · 8:12", "৳1,05,000"),
+                    BalanceRow(6, "BRAC BANK", "••1234 · Yesterday", "৳48,320"),
+                    BalanceRow(7, "Nagad", "Mon", "৳860"),
+                ),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_balances() = compose.snap { InboxScreen(withBalances, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightBalances() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withBalances, {}) }
+
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_empty() = compose.snap { InboxScreen(InboxUiState(loading = false), {}) }

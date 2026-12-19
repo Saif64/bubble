@@ -42,3 +42,5 @@ The first time the inbox opens in a process, the tab names and the first page fl
 - Back on any tab but For you goes to For you first. It doesn't apply while a chat is opening over the inbox.
 - New numbers in People have Save, which opens Android's contact editor with the number filled in. Bubble never writes contacts.
 - Contact photos are decoded near their drawn size. A baseline profile ships with profileinstaller.
+- Balances: each bank account's and wallet's last balance, from the newest received text that states one (`Balances`, tests in `BalancesTest`). Only the last four digits of an account are kept; a text with no balance is skipped; hidden chats are left out. Shown at the top of For you (three, then "See all in Money") and of Money (all).
+- The home-screen balances widget (`BalanceWidget`, RemoteViews, no extra library): fake glass, light and dark from the phone. No polling: drawn when placed or resized, and again when a balance text arrives, a text is deleted or a chat is hidden or shown. A tap opens Money.

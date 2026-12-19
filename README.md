@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.5.1 brings five tabs in bubblePhone's glass look, with smoother swipes between them. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.5.1 brings five tabs in bubblePhone's glass look, smoother swipes between them, and your balances at a glance. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
@@ -42,6 +42,7 @@ These are the approved design mockups, drawn with made-up people. To change one,
 
 - **Five tabs:** For you, People, Money, Deliveries and Other, sorted on the phone. A sender in the wrong tab moves with "Move to…", once.
 - **For you first:** pinned chats, a fresh code (OTP) ready to copy, unread chats as a stack of cards you swipe through, and widgets for this month's money, the newest parcel, scheduled texts and a bill that's due.
+- **Balances at a glance:** each bank account's and wallet's last balance, read from its newest text, at the top of For you and Money and in a home-screen widget that follows light and dark. Only an account's last four digits show, and hidden chats stay out.
 - **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and due date when the text gives them.
 - **Readable bank texts:** bKash, Nagad and bank conversations open as receipts, with the original SMS one tap away.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too), number blocking, quick replies, photos by MMS, dual-SIM sending.

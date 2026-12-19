@@ -99,6 +99,9 @@ import kotlin.math.floor
 /** Rows, widgets and the stack all round to this, as on the boards. */
 private const val TILE = 26
 
+/** For you shows this many balances; Money shows them all. */
+private const val FOR_YOU_BALANCES = 3
+
 /**
  * v2.4's tabbed home: the tab names as one big word and its neighbours, then the tabs themselves, swiped sideways.
  * The first time the inbox opens, the words and the first page fly in from the right, a little apart.
@@ -149,6 +152,7 @@ internal fun TabbedHome(
             val parcel = state.parcel
             val bill = state.bill
             val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
+            val balances = state.balances
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
             // chat that shows on two pages could fly from the one you can't see (v2.5.1).
             CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
@@ -157,9 +161,9 @@ internal fun TabbedHome(
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
                     if (tab == InboxTab.ForYou) {
-                        forYou(home, ticket, parcel, bill, onEvent) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
+                        forYou(home, ticket, parcel, bill, balances, onEvent) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
                     } else {
-                        senderTab(tab, home, ticket, parcel, hidden, onEvent)
+                        senderTab(tab, home, ticket, parcel, hidden, balances, onEvent)
                     }
                 }
             }
@@ -286,6 +290,7 @@ private fun LazyListScope.forYou(
     ticket: CodeTicketState?,
     parcel: Parcel?,
     bill: BillLine?,
+    balances: List<BalanceRow>,
     onEvent: (InboxEvent) -> Unit,
     openTab: (InboxTab) -> Unit,
 ) {
@@ -302,6 +307,12 @@ private fun LazyListScope.forYou(
             color = BubbleColors.TextSecondary,
             modifier = Modifier.padding(start = 20.pt, end = 20.pt, top = 10.pt, bottom = 10.pt),
         )
+    }
+    // At one glance: each account's last balance, above everything else (v2.5.1).
+    if (balances.isNotEmpty()) {
+        item(key = "balances", contentType = "balances") {
+            BalancesCard(balances.take(FOR_YOU_BALANCES), balances.size, onEvent) { openTab(InboxTab.Money) }
+        }
     }
     if (tabs.pinned.isNotEmpty()) item(key = "pinned") { PinnedFaces(tabs.pinned, onEvent) }
     item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 6.pt)) }
@@ -354,8 +365,14 @@ private fun LazyListScope.senderTab(
     ticket: CodeTicketState?,
     parcel: Parcel?,
     hidden: Int?,
+    balances: List<BalanceRow>,
     onEvent: (InboxEvent) -> Unit,
 ) {
+    if (tab == InboxTab.Money && balances.isNotEmpty()) {
+        item(key = "balances", contentType = "balances") {
+            Box(Modifier.padding(top = 10.pt)) { BalancesCard(balances, balances.size, onEvent, more = null) }
+        }
+    }
     if (tab == InboxTab.Money) {
         item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 10.pt)) }
         home.month?.let { month ->
@@ -452,6 +469,78 @@ private fun LazyListScope.group(
                     Icon(painterResource(BubbleIcons.Chevron), null, tint = BubbleColors.TextTertiary, modifier = Modifier.size(16.pt))
                 }
             }
+        }
+    }
+}
+
+/**
+ * Each bank account's and wallet's last balance, with the account's last four digits and when the text came (v2.5.1).
+ * A tap opens that chat; [more], when given, opens Money for the rest.
+ */
+@Composable
+private fun BalancesCard(
+    lines: List<BalanceRow>,
+    total: Int,
+    onEvent: (InboxEvent) -> Unit,
+    more: (() -> Unit)?,
+) {
+    Column(
+        Modifier
+            .padding(horizontal = 16.pt, vertical = 6.pt)
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(28.pt))
+            .padding(vertical = 10.pt),
+    ) {
+        Text(
+            stringResource(R.string.balances_title),
+            style = BubbleType.Default.copy(fontSize = 12.5f.ptSp(), fontWeight = FontWeight.SemiBold),
+            color = BubbleColors.TextSecondary,
+            modifier = Modifier.padding(horizontal = 16.pt, vertical = 6.pt),
+        )
+        lines.forEach { line ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .squashClickable(Modifier) { onEvent(InboxEvent.Open(line.threadId)) }
+                    .padding(horizontal = 16.pt, vertical = 8.pt),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.pt),
+            ) {
+                Avatar(line.sender, null, 36.pt, shape = ExpressiveShapes.forKey(line.threadId))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        line.sender,
+                        style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.SemiBold),
+                        color = BubbleColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        line.detail,
+                        style = BubbleType.Default.copy(fontSize = 12.ptSp),
+                        color = BubbleColors.TextTertiary,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    line.amount,
+                    style = BubbleType.Default.copy(fontSize = 17.ptSp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    color = BubbleColors.TextPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (more != null && total > lines.size) {
+            Text(
+                stringResource(R.string.balances_more, total),
+                style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.SemiBold),
+                color = BubbleColors.Accent,
+                modifier =
+                    Modifier
+                        .padding(horizontal = 8.pt)
+                        .squashClickable(Modifier.clip(RoundedCornerShape(12.pt)), onClick = more)
+                        .padding(horizontal = 8.pt, vertical = 8.pt),
+            )
         }
     }
 }
