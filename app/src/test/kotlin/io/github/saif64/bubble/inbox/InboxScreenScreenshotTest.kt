@@ -12,6 +12,7 @@ import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
+import io.github.saif64.bubble.testing.onShownNodeWithText
 import io.github.saif64.bubble.testing.snap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -182,7 +183,7 @@ class InboxScreenScreenshotTest {
         val events = mutableListOf<InboxEvent>()
         compose.setContent { BubbleTheme { InboxScreen(stacked, events::add) } }
         val rider = compose.onNodeWithText("Call 01712345678")
-        compose.onNodeWithText(rafi.snippet).performTouchInput { swipeUp() }
+        compose.onShownNodeWithText(rafi.snippet).performTouchInput { swipeUp() }
         compose.waitForIdle()
         rider.assertIsDisplayed().performClick()
         assertEquals(listOf<InboxEvent>(InboxEvent.Call("01712345678")), events)
