@@ -2,32 +2,52 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.2.0 is out. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.4.0 brings five tabs in bubblePhone's glass look. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/home.png" width="400" alt="The inbox: a fresh code ready to copy above a stack of unread chats"></td>
-    <td><img src="docs/screenshots/banking.png" width="400" alt="A bank's conversation as receipts, with amount, fee, balance and TrxID"></td>
+    <td><img src="docs/screenshots/home.png" width="400" alt="For you: pinned chats, a fresh code and the unread chats as a stack of cards, in the dark theme"></td>
+    <td><img src="docs/screenshots/tabs.png" width="400" alt="The People tab in the light theme: unread chats, a new number and earlier chats"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/codes.png" width="400" alt="The Codes page, each code with a Copy button"></td>
-    <td><img src="docs/screenshots/sections.png" width="400" alt="The inbox in the light theme, with Banking, Courier and Updates sections"></td>
+    <td><img src="docs/screenshots/money.png" width="400" alt="The Money tab: a fresh code, this month's money in and out, and banks and wallets"></td>
+    <td><img src="docs/screenshots/deliveries.png" width="400" alt="The Deliveries tab: a parcel's latest texts with the rider's code ready to copy"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/move.png" width="400" alt="Moving a sender to another tab"></td>
+    <td></td>
   </tr>
 </table>
 
 The names, banks and amounts are made up.
 
+## The five tabs
+
+Swipe sideways between them, or tap a name. Bubble sorts each sender into a tab on the phone as its texts arrive. Light and dark follow the phone.
+
+| | Light | Dark |
+|---|---|---|
+| **For you:** pinned chats, the fresh code, everything unread, and widgets for money, parcels, scheduled texts and bills | <img src="docs/mockups/tab-foryou-light.png" width="260" alt="For you, light"> | <img src="docs/mockups/tab-foryou-dark.png" width="260" alt="For you, dark"> |
+| **People:** unread chats, new numbers to save, then everyone else | <img src="docs/mockups/tab-people-light.png" width="260" alt="People, light"> | <img src="docs/mockups/tab-people-dark.png" width="260" alt="People, dark"> |
+| **Money:** banks, bKash, Nagad and codes, with this month's in and out | <img src="docs/mockups/tab-money-light.png" width="260" alt="Money, light"> | <img src="docs/mockups/tab-money-dark.png" width="260" alt="Money, dark"> |
+| **Deliveries:** each parcel's latest texts and the rider's code | <img src="docs/mockups/tab-deliveries-light.png" width="260" alt="Deliveries, light"> | <img src="docs/mockups/tab-deliveries-dark.png" width="260" alt="Deliveries, dark"> |
+| **Other:** bills and updates, offers and spam | <img src="docs/mockups/tab-other-light.png" width="260" alt="Other, light"> | <img src="docs/mockups/tab-other-dark.png" width="260" alt="Other, dark"> |
+| **Move a sender:** hold a chat and pick a tab | <img src="docs/mockups/move-sender-light.png" width="260" alt="Moving a sender, light"> | <img src="docs/mockups/move-sender-dark.png" width="260" alt="Moving a sender, dark"> |
+
+These are the approved design mockups, drawn with made-up people. To change one, edit its file in `design/readme/mockups/` and run `python3 design/readme/render.py` (needs Google Chrome), or push a commit whose message says `[render readme]`.
+
 ## What it does
 
-- **Sorted inbox:** people, banking, courier, updates, promos and spam each get a section. A sender in the wrong place moves with "Move to…".
-- **Unread first:** unread chats are a stack of cards you swipe through, and a fresh code (OTP) sits on top, ready to copy.
+- **Five tabs:** For you, People, Money, Deliveries and Other, sorted on the phone. A sender in the wrong tab moves with "Move to…", once.
+- **For you first:** pinned chats, a fresh code (OTP) ready to copy, unread chats as a stack of cards you swipe through, and widgets for this month's money, the newest parcel, scheduled texts and a bill that's due.
+- **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and due date when the text gives them.
 - **Readable bank texts:** bKash, Nagad and bank conversations open as receipts, with the original SMS one tap away.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too), number blocking, quick replies, photos by MMS, dual-SIM sending.
 - **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
-- **Yours to tweak:** light, dark or black theme, bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
+- **Yours to tweak:** light, dark or black theme (Auto follows the phone), bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
 - **Bangla SMS done right:** shows, counts, searches and reads codes and amounts correctly.
 
 **Not there yet:** group chats, fingerprint lock and a privacy page, word blocking, encrypted backup and restore.

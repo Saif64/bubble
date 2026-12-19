@@ -1,0 +1,46 @@
+name: Render README
+
+# Renders the README's posters and mockups (design/readme/render.py) on a branch whose newest commit message says
+# "[render readme]", and commits the PNGs back to that branch. Like the screenshot recorder, that push starts no CI
+# run by itself: the next commit on the branch checks it.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    if: contains(github.event.head_commit.message, '[render readme]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+
+      # The mockups show taka and Bangla; Chrome on the runner needs a font that has them.
+      - name: Fonts
+        run: sudo apt-get update -q && sudo apt-get install -yq fonts-noto-core
+
+      - name: Render
+        env:
+          CHROME: google-chrome
+        run: python3 design/readme/render.py
+
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots docs/mockups
+          if git diff --cached --quiet; then
+            echo "Images unchanged."
+          else
+            git commit -m "docs(readme): render posters and mockups"
+            # The screenshot recorder may have pushed to the same branch meanwhile.
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

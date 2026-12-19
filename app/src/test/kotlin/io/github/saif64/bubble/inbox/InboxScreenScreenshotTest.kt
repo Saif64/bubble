@@ -72,6 +72,30 @@ class InboxScreenScreenshotTest {
                 ),
             unknown = 1,
             month = MonthLine("December so far", "৳7,500", "৳6,320"),
+            tabs =
+                tabsOf(
+                    listOf(
+                        HomeChat(rafi, unreadCount = 2),
+                        HomeChat(bkash, "Money", unreadCount = 1, pinnedAt = 1, amount = "+৳2,500", incoming = true, bank = true),
+                        HomeChat(
+                            ConversationItem(1, "Ammu", "Did you eat breakfast? Call me when you are free", "7:58", unread = false),
+                            pinnedAt = 0,
+                        ),
+                        HomeChat(
+                            ConversationItem(3, "Nusrat", "Sent you the photos from Cox's Bazar", "Yesterday", unread = false),
+                            pinnedAt = 2,
+                        ),
+                        HomeChat(ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true), unreadCount = 1),
+                        HomeChat(amex, "Money", amount = "−৳1,820", bank = true),
+                        HomeChat(
+                            ConversationItem(13, "REDX", "Your parcel is out for delivery", "8:30", unread = false),
+                            "Deliveries",
+                            courier = true,
+                        ),
+                        HomeChat(ConversationItem(14, "Shwapno", "Win a gift voucher! Offer till 15 Dec", "Fri", unread = false), "Promos"),
+                    ),
+                    scheduled = 2,
+                ),
         )
 
     private val mockup = InboxUiState(home = home, conversations = listOf(rafi, bkash, amex), loading = false)
