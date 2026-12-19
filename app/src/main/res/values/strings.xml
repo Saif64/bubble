@@ -411,6 +411,7 @@
     <string name="tab_money">Money</string>
     <string name="tab_deliveries">Deliveries</string>
     <string name="tab_other">Other</string>
+    <string name="tab_save_contact">Save</string>
     <string name="tab_empty">Nothing here yet.</string>
     <string name="group_unread">Unread</string>
     <string name="group_new_numbers">New numbers</string>

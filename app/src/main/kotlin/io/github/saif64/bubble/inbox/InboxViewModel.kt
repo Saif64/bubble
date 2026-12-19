@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -194,6 +195,8 @@ class InboxViewModel(
                     bill = bill?.let { (id, _) -> billOf(id) },
                 )
             }.flowOn(Dispatchers.IO)
+            // The inbox draws at once; the widgets' lines fill in when read, rather than holding up the first frame.
+            .onStart { emit(Details()) }
 
     val state: StateFlow<InboxUiState> =
         combine(inbox, ticket, pendingDelete.id, details) { s, fresh, hidden, read ->

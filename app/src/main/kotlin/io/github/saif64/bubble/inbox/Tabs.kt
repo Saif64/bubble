@@ -1,8 +1,12 @@
 package io.github.saif64.bubble.inbox
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,7 +39,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,10 +53,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +82,7 @@ import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.BubbleType
 import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.ExpressiveShapes
+import io.github.saif64.bubble.design.LocalHeroVisibility
 import io.github.saif64.bubble.design.avatarHeroKey
 import io.github.saif64.bubble.design.glass
 import io.github.saif64.bubble.design.hero
@@ -79,6 +93,8 @@ import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.Parcel
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.floor
 
 /** Rows, widgets and the stack all round to this, as on the boards. */
 private const val TILE = 26
@@ -106,6 +122,11 @@ internal fun TabbedHome(
         entered = 1
     }
     val scope = rememberCoroutineScope()
+    val visibility = LocalHeroVisibility.current
+    // Back from another tab goes to For you first, as on bubblePhone (v2.5.1). Not while a chat is opening over the
+    // inbox: that back belongs to the chat.
+    val shown = visibility == null || visibility.transition.targetState == EnterExitState.Visible
+    BackHandler(enabled = shown && pager.settledPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
     Column(Modifier.fillMaxSize().padding(top = top)) {
         header()
         TabHeader(pager, home.tabs.unread, entrance) { scope.launch { pager.animateScrollToPage(it) } }
@@ -119,16 +140,27 @@ internal fun TabbedHome(
                     alpha = p
                 },
             key = { InboxTab.entries[it].name },
+            // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag.
+            beyondViewportPageCount = 1,
         ) { page ->
             val tab = InboxTab.entries[page]
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
-            ) {
-                if (tab == InboxTab.ForYou) {
-                    forYou(home, state, onEvent) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
-                } else {
-                    senderTab(tab, home, state, onEvent)
+            // Only what the pages show: a ticking code redraws its ticket, not every row (v2.5.1).
+            val ticket = state.ticket
+            val parcel = state.parcel
+            val bill = state.bill
+            val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
+            // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
+            // chat that shows on two pages could fly from the one you can't see (v2.5.1).
+            CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
+                ) {
+                    if (tab == InboxTab.ForYou) {
+                        forYou(home, ticket, parcel, bill, onEvent) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
+                    } else {
+                        senderTab(tab, home, ticket, parcel, hidden, onEvent)
+                    }
                 }
             }
         }
@@ -136,8 +168,11 @@ internal fun TabbedHome(
 }
 
 /**
- * The tab names, Windows Phone style: the current one big, the others small beside it, and the row slides to keep
- * the current one at the start. Tapping a name opens its tab; a dot counts what's unread there.
+ * The tab names, Windows Phone style: all one size, the current one bright and the others dimmed, and the row slides
+ * with the finger so the current name stays at the start. Tapping a name opens its tab; a dot counts what's unread.
+ *
+ * v2.5.1: everything that follows the swipe (the row's slide, each name's brightness, the page dots) is read from
+ * [pager] while drawing, so a swipe recomposes and measures nothing here. Only a settled page changes semantics.
  */
 @Composable
 private fun TabHeader(
@@ -146,48 +181,55 @@ private fun TabHeader(
     entrance: Animatable<Float, AnimationVector1D>,
     onPick: (Int) -> Unit,
 ) {
-    val scroll = rememberScrollState()
-    // Where each name starts. They move while the names grow and shrink, and the row follows them there.
-    val starts = remember { mutableStateListOf(*Array(InboxTab.entries.size) { 0 }) }
-    val current = pager.currentPage
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val target = starts[current] - starts[0]
-    LaunchedEffect(target) { scroll.animateScrollTo(target) }
+    // Where each name starts. Written when the names are placed and read only while drawing, so a change redraws
+    // the row and recomposes nothing.
+    val starts = remember { mutableStateListOf(*Array(InboxTab.entries.size) { 0f }) }
+    val settled = pager.settledPage
     Column(Modifier.fillMaxWidth().padding(top = 6.pt)) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = false).padding(start = 20.pt, end = 120.pt),
+            Modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .graphicsLayer {
+                    // The row's slide: between the two names the swipe is between.
+                    val at = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, starts.lastIndex.toFloat())
+                    val i = floor(at).toInt()
+                    val next = (i + 1).coerceAtMost(starts.lastIndex)
+                    translationX = -(starts[i] + (starts[next] - starts[i]) * (at - i) - starts[0])
+                }.wrapContentWidth(Alignment.Start, unbounded = true)
+                .padding(start = 20.pt),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(18.pt),
+            horizontalArrangement = Arrangement.spacedBy(16.pt),
         ) {
             InboxTab.entries.forEachIndexed { i, tab ->
-                val on = i == current
-                val grow by animateFloatAsState(if (on) 1f else 0f, spec, label = "tab")
                 val count = unread[tab] ?: 0
+                val label = stringResource(tab.label)
                 Box(
                     Modifier
-                        .onGloballyPositioned { starts[i] = it.positionInParent().x.toInt() }
+                        .onPlaced { it.positionInParent().x.let { x -> if (starts[i] != x) starts[i] = x } }
                         .graphicsLayer {
-                            // The words fly in one after another.
                             val p = entrance.value
+                            // The names fly in one after another the first time; after that, the swipe dims them.
                             translationX = (1f - p) * (160 + 60 * i).dp.toPx()
-                            alpha = p
-                        }.semantics { selected = on }
-                        .squashClickable(Modifier.clip(RoundedCornerShape(12.pt)), onClickLabel = stringResource(tab.label)) { onPick(i) },
+                            val away = abs(i - (pager.currentPage + pager.currentPageOffsetFraction)).coerceAtMost(1f)
+                            alpha = p * (1f - 0.55f * away)
+                        }.semantics { selected = i == settled }
+                        .squashClickable(Modifier.clip(RoundedCornerShape(12.pt)), onClickLabel = label) { onPick(i) },
                 ) {
                     Text(
-                        stringResource(tab.label),
+                        label,
                         style =
                             BubbleType.Default.copy(
                                 fontFamily = Display,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = (26 + 14 * grow).toInt().ptSp,
-                                letterSpacing = (-0.6f - 0.8f * grow).ptSp(),
+                                fontSize = 36.ptSp,
+                                letterSpacing = (-1.2f).ptSp(),
                             ),
-                        color = if (on) BubbleColors.TextPrimary else BubbleColors.TextSecondary,
+                        color = BubbleColors.TextPrimary,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = if (count > 0 && !on) 10.pt else 0.pt),
+                        modifier = Modifier.padding(end = if (count > 0) 12.pt else 0.pt),
                     )
-                    if (count > 0 && !on) {
+                    if (count > 0) {
                         Text(
                             count.toString(),
                             style = BubbleType.Default.copy(fontSize = 11.ptSp, fontWeight = FontWeight.Bold),
@@ -204,25 +246,46 @@ private fun TabHeader(
                 }
             }
         }
-        Row(Modifier.padding(start = 20.pt, top = 10.pt, bottom = 4.pt), horizontalArrangement = Arrangement.spacedBy(4.pt)) {
-            InboxTab.entries.forEachIndexed { i, _ ->
-                val on = i == current
-                Box(
-                    Modifier
-                        .height(4.pt)
-                        .width(if (on) 24.pt else 8.pt)
-                        .clip(CircleShape)
-                        .background(if (on) BubbleColors.TextPrimary else BubbleColors.TextTertiary.copy(alpha = 0.45f)),
-                )
-            }
-        }
+        PageDots(pager)
     }
+}
+
+/** Five dots; the wide one slides with the swipe, drawn in one pass with no recomposition. */
+@Composable
+private fun PageDots(pager: PagerState) {
+    val on = BubbleColors.TextPrimary
+    val off = BubbleColors.TextTertiary.copy(alpha = 0.45f)
+    Spacer(
+        Modifier
+            .padding(start = 20.pt, top = 10.pt, bottom = 4.pt)
+            .size(width = (24 + 4 * 12).pt, height = 4.pt)
+            .drawBehind {
+                val at = pager.currentPage + pager.currentPageOffsetFraction
+                val gap = 4.pt.toPx()
+                val small = 8.pt.toPx()
+                val wide = 24.pt.toPx()
+                var x = 0f
+                repeat(InboxTab.entries.size) { i ->
+                    val grow = (1f - abs(i - at)).coerceIn(0f, 1f)
+                    val w = small + (wide - small) * grow
+                    drawRoundRect(
+                        color = if (grow > 0.5f) on else off,
+                        topLeft = Offset(x, 0f),
+                        size = Size(w, size.height),
+                        cornerRadius = CornerRadius(size.height / 2),
+                    )
+                    x += w + gap
+                }
+            },
+    )
 }
 
 /** For you: the pinned faces, the fresh code, the unread chats as a stack of cards, then the widgets. */
 private fun LazyListScope.forYou(
     home: Home,
-    state: InboxUiState,
+    ticket: CodeTicketState?,
+    parcel: Parcel?,
+    bill: BillLine?,
     onEvent: (InboxEvent) -> Unit,
     openTab: (InboxTab) -> Unit,
 ) {
@@ -241,10 +304,10 @@ private fun LazyListScope.forYou(
         )
     }
     if (tabs.pinned.isNotEmpty()) item(key = "pinned") { PinnedFaces(tabs.pinned, onEvent) }
-    item(key = "ticket") { CodeTicketSlot(state.ticket, onEvent, Modifier.padding(top = 6.pt)) }
+    item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 6.pt)) }
     if (home.stack.isNotEmpty()) {
         item(key = "stack") { Box(Modifier.padding(top = 6.pt)) { UnreadStack(home.stack, onEvent) } }
-    } else if (state.ticket == null) {
+    } else if (ticket == null) {
         item(key = "caught-up") { CaughtUp() }
     }
     val month = home.month
@@ -256,7 +319,7 @@ private fun LazyListScope.forYou(
                 horizontalArrangement = Arrangement.spacedBy(10.pt),
             ) {
                 if (month != null) MonthWidget(month, Modifier.weight(1f).fillMaxHeight()) { openTab(InboxTab.Money) }
-                if (delivery != null) DeliveryWidget(delivery, state.parcel, Modifier.weight(1f).fillMaxHeight(), onEvent)
+                if (delivery != null) DeliveryWidget(delivery, parcel, Modifier.weight(1f).fillMaxHeight(), onEvent)
             }
         }
     }
@@ -269,17 +332,17 @@ private fun LazyListScope.forYou(
             ) { onEvent(InboxEvent.PickFilter(Filters.SCHEDULED)) }
         }
     }
-    tabs.widgets.bill?.let { bill ->
+    tabs.widgets.bill?.let { chat ->
         item(key = "bill") {
-            val read = state.bill
+            val read = bill
             val line =
                 when {
                     read?.amount != null && read.due != null -> stringResource(R.string.bill_amount_due, read.amount, read.due)
                     read?.amount != null -> read.amount
                     read?.due != null -> stringResource(R.string.bill_due, read.due)
-                    else -> bill.item.snippet
+                    else -> chat.item.snippet
                 }
-            WideWidget(BubbleIcons.Bill, bill.item.title, line) { onEvent(InboxEvent.Open(bill.item.threadId)) }
+            WideWidget(BubbleIcons.Bill, chat.item.title, line) { onEvent(InboxEvent.Open(chat.item.threadId)) }
         }
     }
 }
@@ -288,11 +351,13 @@ private fun LazyListScope.forYou(
 private fun LazyListScope.senderTab(
     tab: InboxTab,
     home: Home,
-    state: InboxUiState,
+    ticket: CodeTicketState?,
+    parcel: Parcel?,
+    hidden: Int?,
     onEvent: (InboxEvent) -> Unit,
 ) {
     if (tab == InboxTab.Money) {
-        item(key = "ticket") { CodeTicketSlot(state.ticket, onEvent, Modifier.padding(top = 10.pt)) }
+        item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 10.pt)) }
         home.month?.let { month ->
             item(key = "month") {
                 Row(
@@ -309,7 +374,6 @@ private fun LazyListScope.senderTab(
         val groups = home.tabs.groups[InboxTab.Other].orEmpty()
         val offers = groups.find { it.title == R.string.group_offers }?.count ?: 0
         val spam = groups.find { it.title == R.string.filter_blocked }?.count ?: 0
-        val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
         item(key = "tiles") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 10.pt),
@@ -329,7 +393,6 @@ private fun LazyListScope.senderTab(
     }
     if (tab == InboxTab.Deliveries) {
         val delivery = home.tabs.widgets.delivery
-        val parcel = state.parcel
         if (delivery != null && parcel != null) item(key = "parcel") { ParcelCard(delivery, parcel, onEvent) }
     }
     val groups = home.tabs.groups[tab].orEmpty()
@@ -353,7 +416,7 @@ private fun LazyListScope.group(
     val more = group.count > group.rows.size
     val lines = group.rows.size + if (more) 1 else 0
     val key = group.title.toString() + group.seeAll
-    item(key = "title-$key") {
+    item(key = "title-$key", contentType = "title") {
         val title = stringResource(group.title)
         Box(Modifier.padding(top = 10.pt)) {
             if (group.unread.isEmpty()) {
@@ -363,11 +426,11 @@ private fun LazyListScope.group(
             }
         }
     }
-    itemsIndexed(group.rows, key = { _, row -> "$key/${row.item.threadId}" }) { i, row ->
-        TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent)
+    itemsIndexed(group.rows, key = { _, row -> "$key/${row.item.threadId}" }, contentType = { _, _ -> "row" }) { i, row ->
+        TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent, save = group.title == R.string.group_new_numbers)
     }
     if (more) {
-        item(key = "more-$key") {
+        item(key = "more-$key", contentType = "more") {
             Column(Modifier.padding(horizontal = 16.pt).glassSegment(cardShape(group.rows.isEmpty(), true, TILE.pt))) {
                 HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
                 Row(
@@ -407,8 +470,11 @@ private fun TabRow(
     shape: Shape,
     divider: Boolean,
     onEvent: (InboxEvent) -> Unit,
+    /** A new number: offers Android's contact editor with the number filled in. Bubble never writes contacts. */
+    save: Boolean = false,
 ) {
     val item = row.item
+    val context = LocalContext.current
     Column(Modifier.padding(horizontal = 16.pt).glassSegment(shape)) {
         if (divider) HorizontalDivider(Modifier.padding(start = 70.pt), thickness = 1.pt, color = BubbleColors.Separator)
         Row(
@@ -442,6 +508,26 @@ private fun TabRow(
                     color = BubbleColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (save) {
+                Text(
+                    stringResource(R.string.tab_save_contact),
+                    style = BubbleType.Default.copy(fontSize = 13.ptSp, fontWeight = FontWeight.Bold),
+                    color = BubbleColors.OnInk,
+                    modifier =
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .squashClickable(Modifier.clip(CircleShape).background(BubbleColors.Ink)) {
+                                val insert =
+                                    Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+                                        .putExtra(ContactsContract.Intents.Insert.PHONE, item.title)
+                                try {
+                                    context.startActivity(insert)
+                                } catch (e: ActivityNotFoundException) {
+                                    // No contacts app on this phone: the tap does nothing.
+                                }
+                            }.padding(horizontal = 12.pt, vertical = 7.pt),
                 )
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.pt)) {
