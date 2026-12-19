@@ -305,6 +305,28 @@ private fun LazyListScope.senderTab(
             }
         }
     }
+    if (tab == InboxTab.Other) {
+        val groups = home.tabs.groups[InboxTab.Other].orEmpty()
+        val offers = groups.find { it.title == R.string.group_offers }?.count ?: 0
+        val spam = groups.find { it.title == R.string.filter_blocked }?.count ?: 0
+        val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
+        item(key = "tiles") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 10.pt),
+                horizontalArrangement = Arrangement.spacedBy(10.pt),
+            ) {
+                Tile(BubbleIcons.Tag, stringResource(R.string.group_offers), offers.toString(), Modifier.weight(1f)) {
+                    onEvent(InboxEvent.PickFilter(HomeSection.Promos.filter))
+                }
+                Tile(BubbleIcons.Block, stringResource(R.string.filter_blocked), spam.toString(), Modifier.weight(1f)) {
+                    onEvent(InboxEvent.PickFilter(HomeSection.Spam.filter))
+                }
+                Tile(BubbleIcons.Lock, stringResource(R.string.filter_hidden), hidden?.toString().orEmpty(), Modifier.weight(1f)) {
+                    onEvent(InboxEvent.PickFilter(Filters.HIDDEN))
+                }
+            }
+        }
+    }
     if (tab == InboxTab.Deliveries) {
         val delivery = home.tabs.widgets.delivery
         val parcel = state.parcel
@@ -751,6 +773,40 @@ private fun WideWidget(
             )
         }
         Icon(painterResource(BubbleIcons.Chevron), null, tint = BubbleColors.TextTertiary, modifier = Modifier.size(16.pt))
+    }
+}
+
+/** Other's square tiles: an icon, a count and a name, opening that list. */
+@Composable
+private fun Tile(
+    icon: Int,
+    label: String,
+    count: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier
+            .height(96.pt)
+            .squashClickable(Modifier.glass(RoundedCornerShape(TILE.pt)), onClick = onClick)
+            .padding(14.pt),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = BubbleColors.TextPrimary, modifier = Modifier.size(20.pt))
+            Text(
+                count,
+                style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 20.ptSp),
+                color = BubbleColors.TextPrimary,
+            )
+        }
+        Text(
+            label,
+            style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.SemiBold),
+            color = BubbleColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

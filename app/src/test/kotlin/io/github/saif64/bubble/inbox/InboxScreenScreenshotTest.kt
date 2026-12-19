@@ -176,7 +176,8 @@ class InboxScreenScreenshotTest {
     fun inbox_412x915_stack() = compose.snap { InboxScreen(stacked, {}) }
 
     @Test
-    @Config(qualifiers = PHONE)
+    // A short phone, so For you is taller than the screen and has a page to scroll.
+    @Config(qualifiers = "w412dp-h640dp-night-xxhdpi")
     fun swipingUpGoesThroughTheStack_thenScrollsThePage() {
         val events = mutableListOf<InboxEvent>()
         compose.setContent { BubbleTheme { InboxScreen(stacked, events::add) } }
