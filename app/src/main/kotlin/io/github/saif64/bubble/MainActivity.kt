@@ -84,6 +84,7 @@ import io.github.saif64.bubble.settings.SettingsPageId
 import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.CodesRoute
+import io.github.saif64.bubble.smartinbox.FeesRoute
 import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
@@ -341,6 +342,10 @@ private fun AppScreens(
                                         stack.push(Route.Settings())
                                     }
 
+                                    is InboxEvent.OpenPage -> {
+                                        stack.push(event.page)
+                                    }
+
                                     is InboxEvent.PickFilter -> {
                                         when (event.key) {
                                             SmartCategory.Codes.name -> {
@@ -403,6 +408,10 @@ private fun AppScreens(
                             }
                             val open = { id: Long -> stack.push(Route.Chat(graph.conversations.primary(id))) }
                             if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
+                        }
+
+                        Route.Fees -> {
+                            FeesRoute(graph, onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) }, onBack = back)
                         }
 
                         Route.Scheduled -> {

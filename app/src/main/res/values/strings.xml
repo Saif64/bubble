@@ -267,6 +267,16 @@
     <string name="money_other">Other</string>
     <string name="money_bill_due">Bill due</string>
     <string name="money_pay_by">Pay by %1$s</string>
+    <string name="fees_title">Fees this year</string>
+    <string name="fees_detail">What banks and wallets took</string>
+    <string name="fees_card">Card fees</string>
+    <string name="fees_sms">SMS charges</string>
+    <string name="fees_excise">Excise duty</string>
+    <string name="fees_account">Account charges</string>
+    <string name="fees_transfer">Transfer and cash-out fees</string>
+    <string name="fees_note">Read from your bank and wallet texts on this phone. A fee without a text isn\'t counted.</string>
+    <string name="fees_empty_title">No fees this year</string>
+    <string name="fees_empty_body">Fees your bank and wallet texts name are added up here.</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>
@@ -473,6 +483,7 @@
     <string name="tab_save_contact">Save</string>
     <string name="balances_title">Balances</string>
     <string name="balances_more">See all %1$d in Money</string>
+    <string name="money_pages_title">More</string>
     <string name="widget_balances_name">Balances</string>
     <string name="widget_balances_title">Balances</string>
     <string name="widget_balances_description">Each bank account\'s and wallet\'s last balance, from its texts</string>

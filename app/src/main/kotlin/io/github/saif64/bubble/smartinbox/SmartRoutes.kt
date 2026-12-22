@@ -60,6 +60,17 @@ fun CodesRoute(
     CodesScreen(cards, note, { copyText(context, label, it.code, sensitive = true) }, onOpen, onBack, onFilter)
 }
 
+/** What banks and wallets took this year, from the card at the end of Money (v2.8). */
+@Composable
+fun FeesRoute(
+    graph: AppGraph,
+    onOpen: (Long) -> Unit,
+    onBack: () -> Unit,
+) {
+    val fees by smartLists(graph).fees.collectAsStateWithLifecycle()
+    FeesScreen(fees, onOpen, onBack)
+}
+
 /** Screen 8. */
 @Composable
 fun MoneyRoute(
