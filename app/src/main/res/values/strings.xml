@@ -277,6 +277,16 @@
     <string name="fees_note">Read from your bank and wallet texts on this phone. A fee without a text isn\'t counted.</string>
     <string name="fees_empty_title">No fees this year</string>
     <string name="fees_empty_body">Fees your bank and wallet texts name are added up here.</string>
+    <string name="paid_title">Paid services</string>
+    <string name="paid_detail">What your operator charges for</string>
+    <string name="paid_per_day">%1$s a day</string>
+    <string name="paid_per_week">%1$s a week</string>
+    <string name="paid_per_month">%1$s a month</string>
+    <string name="paid_stop">Stop</string>
+    <string name="paid_stop_service">Write the message that stops %1$s</string>
+    <string name="paid_note">Read from operators\' texts of the last 90 days. Stop writes the message for you; Bubble never sends it by itself.</string>
+    <string name="paid_empty_title">No paid services</string>
+    <string name="paid_empty_body">Services your operator says it charges for are listed here.</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>

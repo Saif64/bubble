@@ -42,7 +42,7 @@ class BackStackTest {
     }
 
     @Test fun theMoneyPages_comeBack() {
-        listOf(Route.Fees).forEach { assertEquals(it, Route.fromKey(it.key)) }
+        listOf(Route.Fees, Route.PaidServices).forEach { assertEquals(it, Route.fromKey(it.key)) }
     }
 
     @Test fun newMessageKey_survivesCommasSlashesAndBangla() {

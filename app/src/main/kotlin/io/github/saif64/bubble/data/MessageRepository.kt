@@ -52,6 +52,11 @@ private const val DELETE_CHUNK = 500
 private val DATED_WORDS =
     listOf("due", "last date", "pay", "deadline", "expir", "valid", "journey", "travel date", "depart", "তারিখ", "মে%াদ", "যাত্রা")
 
+/** The same for `PaidServices`: নবায়ন has a য় too, and "ক্রি" is in সক্রিয় and নিষ্ক্রিয়. */
+private val SERVICE_WORDS =
+    listOf("activated", "subscribed", "renewed", "started", "charged", "stopped", "cancel", "discontinued", "terminated") +
+        listOf("চালু", "ক্রি", "নবা%ন", "রিনিউ", "সাবস্ক্রাইব", "চার্জ", "কাটা", "বন্ধ", "বাতিল")
+
 /**
  * Messages read from and written to Android's message store (ADR-002): SMS and MMS together. MMS ids are
  * negative throughout, in the search index and smart inbox too.
@@ -140,10 +145,18 @@ class MessageRepository(
         ).firstOrNull()
 
     /** Received texts since [since] that may name a day ahead, oldest first: Coming up reads these (v2.6). */
-    fun datedTexts(since: Long): List<Message> =
+    fun datedTexts(since: Long): List<Message> = received(since, DATED_WORDS)
+
+    /** Received texts since [since] that may be about a paid service, oldest first (v2.8). */
+    fun serviceTexts(since: Long): List<Message> = received(since, SERVICE_WORDS)
+
+    private fun received(
+        since: Long,
+        words: List<String>,
+    ): List<Message> =
         query(
             "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ? AND (" +
-                DATED_WORDS.joinToString(" OR ") { "${Sms.BODY} LIKE '%$it%'" } + ")",
+                words.joinToString(" OR ") { "${Sms.BODY} LIKE '%$it%'" } + ")",
             arrayOf(since.toString()),
         )
 

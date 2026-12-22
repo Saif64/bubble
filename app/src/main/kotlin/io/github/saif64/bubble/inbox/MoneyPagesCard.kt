@@ -33,6 +33,7 @@ import io.github.saif64.bubble.design.squashClickable
 internal fun MoneyPagesCard(onEvent: (InboxEvent) -> Unit) {
     TitledCard(stringResource(R.string.money_pages_title)) {
         PageRow(BubbleIcons.Bill, R.string.fees_title, R.string.fees_detail) { onEvent(InboxEvent.OpenPage(Route.Fees)) }
+        PageRow(BubbleIcons.Updates, R.string.paid_title, R.string.paid_detail) { onEvent(InboxEvent.OpenPage(Route.PaidServices)) }
     }
 }
 

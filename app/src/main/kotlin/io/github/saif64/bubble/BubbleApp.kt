@@ -13,6 +13,7 @@ import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MmsStore
+import io.github.saif64.bubble.data.PaidServiceText
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
@@ -21,6 +22,7 @@ import io.github.saif64.bubble.data.UpcomingText
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.data.oneLineEach
+import io.github.saif64.bubble.data.stillCharging
 import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Reminders
@@ -33,6 +35,7 @@ import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.Ledger
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.PaidServices
 import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -56,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 
 class BubbleApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -241,6 +245,19 @@ class AppGraph(
                 // shortcut: a payment reversed later still settles its bill, until a reversal is stored as one.
                 .filterNot { line -> line.what.amountMinor?.let { smart.paidSince(it, line.since) } ?: false }
                 .sortedBy { it.what.day }
+        }
+
+    /** The services operators' texts of the last 90 days say are charging, newest first; hidden and blocked texts are left out. */
+    suspend fun paidServices(): List<PaidServiceText> =
+        withContext(io) {
+            val marks = hidden.now()
+            val rules = blocks.all()
+            messages
+                .serviceTexts(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(90))
+                .asReversed()
+                .filterNot { marks.hides(it) || isBlocked(rules, it.address, it.body) }
+                .mapNotNull { m -> PaidServices.read(m.address, m.body)?.let { PaidServiceText(m, it) } }
+                .let(::stillCharging)
         }
 
     /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */

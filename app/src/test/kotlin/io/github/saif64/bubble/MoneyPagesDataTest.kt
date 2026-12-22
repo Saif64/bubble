@@ -1,6 +1,7 @@
 package io.github.saif64.bubble
 
 import io.github.saif64.bubble.data.BlockType
+import io.github.saif64.bubble.smart.ChargePeriod
 import io.github.saif64.bubble.testing.FakeTelephony
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -12,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 
 /** Which texts the pages of the Money tab read, through the app's own objects. Names and amounts are made up. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,5 +58,42 @@ class MoneyPagesDataTest {
             graph.search.refile(listOf(store.thread("EBL")))
             hide("bKash")
             assertEquals(listOf(23_000L), fees())
+        }
+
+    private suspend fun services() = graph.paidServices().map { it.service.name ?: it.message.address }
+
+    @Test
+    fun paidServices_oneLineEach_theNewestTextWins() =
+        runBlocking {
+            store.sms("21213", "News Alert service has been activated. Tk 2.78/day. To stop send STOP NA to 21213", now - 9_000)
+            store.sms("21213", "News Alert service has been renewed for Tk 2.78.", now - 8_000)
+            store.sms("1234", "Music Plus service has been renewed. Tk 5/day. To stop send STOP MP to 1234", now - 7_000)
+            store.sms("GP", "Caller Tune service has been activated. Tk 30/month. To stop send STOP CT to 4000", now - 6_000)
+            store.sms("01711000000", "Cricket service has been activated. Tk 2/day", now - 5_000)
+            store.sms("9999", "Old News service has been activated. Tk 2/day", now - TimeUnit.DAYS.toMillis(91))
+            assertEquals(listOf("Caller Tune", "Music Plus", "News Alert"), services())
+            // The renewal didn't say how often, or how to stop.
+            val news = graph.paidServices().last()
+            assertEquals(now - 8_000, news.message.date)
+            assertEquals(ChargePeriod.Day to "STOP NA", news.service.period to news.service.stopText)
+
+            // One stopped by name, one by the number that stops it, without a name.
+            store.sms("1234", "Music Plus has been deactivated successfully.", now - 4_000)
+            store.sms("4000", "Your service has been stopped.", now - 3_000)
+            assertEquals(listOf("News Alert"), services())
+            // And started again.
+            store.sms("1234", "Music Plus service has been activated. Tk 5/day.", now - 2_000)
+            assertEquals(listOf("Music Plus", "News Alert"), services())
+        }
+
+    @Test
+    fun paidServices_leaveOutHiddenAndBlocked() =
+        runBlocking {
+            store.sms("21213", "News Alert service has been activated. Tk 2.78/day", now - 3_000)
+            store.sms("1234", "Music Plus service has been activated. Tk 5/day", now - 2_000)
+            store.sms("GP", "Caller Tune service has been activated. Tk 30/month", now - 1_000)
+            graph.blocks.block(BlockType.Number, "1234")
+            hide("GP")
+            assertEquals(listOf("News Alert"), services())
         }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,7 @@ import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
+import java.util.UUID
 
 /** Connects [NewMessageScreen] to its ViewModel, the system contact picker and speech input. */
 @Composable
@@ -41,8 +43,10 @@ fun NewMessageRoute(
     val resolver = LocalContext.current.applicationContext.contentResolver
     val attach = rememberAttachState()
     val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    // A filled-in message starts afresh each time it is opened; an empty one keeps what was typed.
+    val opening = rememberSaveable { UUID.randomUUID().toString() }
     val vm =
-        viewModel(key = key) {
+        viewModel(key = if (body.isEmpty()) key else "$key/$opening") {
             NewMessageViewModel(
                 graph.contacts,
                 graph.messages,
