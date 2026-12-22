@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the cache's MMS folder: PDUs on their way to or from the system, and camera shots to attach. -->
+<!-- Only two cache folders: MMS PDUs and camera shots to attach, and receipt pictures being shared (v2.7). -->
 <paths>
     <cache-path
         name="mms"
         path="mms/" />
+    <cache-path
+        name="shared"
+        path="shared/" />
 </paths>

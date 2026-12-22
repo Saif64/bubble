@@ -30,8 +30,10 @@ import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.BalanceText
 import io.github.saif64.bubble.smart.Balances
 import io.github.saif64.bubble.smart.ComingUp
+import io.github.saif64.bubble.smart.Ledger
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
@@ -138,14 +140,36 @@ class AppGraph(
                 // The user's "Move to …" wins, but a moved bank's codes are still codes.
                 val category = own.takeUnless { it != SmartCategory.People.name && r.category == SmartCategory.Codes } ?: r.category.name
                 val money = if (category == SmartCategory.Money.name) MoneyParser.parse(normalizeDigits(m.body)) else null
+                val direction = money?.direction ?: money?.amountMinor?.let { balanceDirection(m, it) }
                 bare.copy(
                     category = category,
                     code = r.code.takeIf { category == SmartCategory.Codes.name },
                     amountMinor = money?.amountMinor,
-                    direction = money?.direction?.name,
+                    direction = direction?.name,
                 )
             }
         }
+    }
+
+    /**
+     * Which way a text's money went when its words don't say (v2.7): a card text with an amount and a balance but no
+     * "debited" is spending when the balance before it, less the amount, is the new one. Another account's balance
+     * says nothing about this one.
+     */
+    private fun balanceDirection(
+        m: Message,
+        amount: Long,
+    ): MoneyDirection? {
+        val text = normalizeDigits(m.body)
+        val receipt = ReceiptParser.parse(text)
+        val after = receipt.balanceMinor ?: return null
+        val earlier = runCatching { messages.balanceBefore(m.threadId, m.date) }.getOrNull() ?: return null
+        val earlierText = normalizeDigits(earlier.body)
+        val before = ReceiptParser.parse(earlierText).balanceMinor ?: return null
+        val account = Balances.accountOf(text)
+        val earlierAccount = Balances.accountOf(earlierText)
+        if (account != null && earlierAccount != null && account != earlierAccount) return null
+        return Ledger.direction(before, amount, receipt.feeMinor, after)
     }
 
     /** Whether the index is following the store, so the receiver needn't file a text itself. */

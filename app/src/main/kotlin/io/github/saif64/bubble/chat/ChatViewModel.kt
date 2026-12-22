@@ -22,21 +22,15 @@ import io.github.saif64.bubble.data.ScheduleStatus
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
-import io.github.saif64.bubble.design.chatStamp
-import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.scheduleLabel
 import io.github.saif64.bubble.smart.CodeExtractor
-import io.github.saif64.bubble.smart.MoneyDirection
-import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.normalizeDigits
-import io.github.saif64.bubble.smartinbox.moneyKind
-import io.github.saif64.bubble.smartinbox.signedTaka
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -79,6 +73,7 @@ class ChatViewModel(
     private val io: CoroutineDispatcher,
     private val today: String,
     private val yesterday: String,
+    private val receiptWords: ReceiptWords = ReceiptWords(),
 ) : ViewModel() {
     /** The composer's text. Kept here so a draft survives rotation. */
     val draft = TextFieldState()
@@ -147,8 +142,8 @@ class ChatViewModel(
             simSettings,
             meta.localReactions(),
             scheduler.waiting(),
-            combine(reminders.ids(), hidden.items(), ::Pair),
-        ) { list, s, local, queued, (reminded, marks) ->
+            combine(reminders.ids(), hidden.items(), prefs, ::Triple),
+        ) { list, s, local, queued, (reminded, marks, options) ->
             // Messages hidden one by one are on the Hidden page only. A hidden chat's own are all here, behind the lock.
             val shown = list.filterNot(marks::hidesAlone)
             val waiting =
@@ -156,11 +151,15 @@ class ChatViewModel(
                     ChatRow.Scheduled(it.id, it.body, scheduleLabel(it.sendAt, it.repeat, words), it.status == ScheduleStatus.Failed)
                 }
             val now = System.currentTimeMillis()
+            val receipts = if (isMoneySender(shown)) receipts(shown, now) else null
             ThreadRows(
                 chatRows(shown, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
                 simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
-                if (isMoneySender(shown)) receipts(shown) else null,
+                receipts,
                 list.size,
+                receipts?.let {
+                    ReceiptBook.summary(it, now, options.lowBalanceMinor, options.lowBalanceAlert, options.knownGaps)
+                },
             )
         }.flowOn(io)
 
@@ -177,6 +176,7 @@ class ChatViewModel(
                 messageCount = t.count,
                 sim = t.sim,
                 receipts = t.receipts,
+                money = t.money,
                 parts = smsParts(text).takeIf { it.parts > 1 && attached == null },
                 canSend = address != null && (text.isNotBlank() || attached != null),
                 menu = open,
@@ -266,6 +266,18 @@ class ChatViewModel(
             ChatEvent.Dismiss -> {
                 menu.value = null
                 deleting.value = null
+            }
+
+            is ChatEvent.KnowGap -> {
+                viewModelScope.launch { settings.update { it.copy(knownGaps = it.knownGaps + event.id) } }
+            }
+
+            is ChatEvent.LowBalance -> {
+                viewModelScope.launch { settings.update { it.copy(lowBalanceMinor = event.minor) } }
+            }
+
+            is ChatEvent.LowAlert -> {
+                viewModelScope.launch { settings.update { it.copy(lowBalanceAlert = event.on) } }
             }
 
             else -> {
@@ -421,8 +433,9 @@ class ChatViewModel(
     }
 
     /**
-     * Money senders (bKash, banks) open as receipts. The newest filed text decides, as in the inbox; a few back,
-     * so a text that has just arrived and isn't filed yet doesn't flip the screen.
+     * Money senders (bKash, banks) open as receipts, and so do bill senders (card statements, utilities; v2.7). The
+     * newest filed text decides, as in the inbox; a few back, so a text that has just arrived and isn't filed yet
+     * doesn't flip the screen.
      */
     private suspend fun isMoneySender(list: List<Message>): Boolean {
         if (!prefs.value.smartMoney) return false
@@ -434,7 +447,7 @@ class ChatViewModel(
                 .take(5)
                 .toList()
                 .firstNotNullOfOrNull { m -> meta.category(m.id)?.let { if (it == SmartRepository.HIDDEN) kindOf(m) else it } }
-        return newestFiled == SmartCategory.Money.name
+        return newestFiled == SmartCategory.Money.name || newestFiled == SmartCategory.Bills.name
     }
 
     /** A hidden chat's texts are filed as hidden, so what they are has to be read again. */
@@ -445,34 +458,24 @@ class ChatViewModel(
                 .category.name
         }.getOrNull()
 
-    /** The received texts as receipts, newest first; null when there are none to show. */
-    private fun receipts(list: List<Message>): List<ReceiptItem>? {
-        val now = System.currentTimeMillis()
-        return list
-            .filter { !it.outgoing }
-            .asReversed()
-            .map { m ->
-                val r = ReceiptParser.parse(m.body)
-                ReceiptItem(
-                    id = m.id,
-                    title = moneyKind(m.body).orEmpty(),
-                    time = chatStamp(m.date, now, today = today, yesterday = yesterday),
-                    amount = signedTaka(r.amountMinor, r.direction?.name),
-                    incoming = r.direction?.let { it == MoneyDirection.In },
-                    fee = r.feeMinor?.let(::taka).orEmpty(),
-                    balance = r.balanceMinor?.let(::taka).orEmpty(),
-                    trxId = r.trxId.orEmpty(),
-                    party = r.party.orEmpty(),
-                    text = m.body,
-                )
-            }.takeIf { it.isNotEmpty() }
-    }
+    /**
+     * The received texts as receipts, newest first, with directions the balances show (v2.7); null when there are none
+     * to show, or when a bill sender's texts carry no amount.
+     */
+    private fun receipts(
+        list: List<Message>,
+        now: Long,
+    ): List<ReceiptItem>? =
+        ReceiptBook
+            .items(list.filter { !it.outgoing }, now, receiptWords.copy(today = today, yesterday = yesterday))
+            .takeIf { items -> items.any { it.amount.isNotEmpty() } }
 
     private data class ThreadRows(
         val rows: List<ChatRow>,
         val sim: Sim?,
         val receipts: List<ReceiptItem>?,
         val count: Int,
+        val money: MoneySummary?,
     )
 
     private data class Settings(

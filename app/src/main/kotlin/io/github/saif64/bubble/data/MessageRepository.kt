@@ -121,6 +121,21 @@ class MessageRepository(
             limit,
         )
 
+    /**
+     * The newest received text of [threadId] before [before] that may state a balance, or null: what a balance is
+     * compared with when a text doesn't say which way its money went (v2.7).
+     */
+    fun balanceBefore(
+        threadId: Long,
+        before: Long,
+    ): Message? =
+        query(
+            "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.THREAD_ID} = ? AND ${Sms.DATE} < ? AND (${Sms.BODY} LIKE '%bal%' OR " +
+                "${Sms.BODY} LIKE '%ব্যালেন্স%' OR ${Sms.BODY} LIKE '%ব্যালান্স%')",
+            arrayOf(threadId.toString(), before.toString()),
+            1,
+        ).firstOrNull()
+
     /** Received texts since [since] that may name a day ahead, oldest first: Coming up reads these (v2.6). */
     fun datedTexts(since: Long): List<Message> =
         query(

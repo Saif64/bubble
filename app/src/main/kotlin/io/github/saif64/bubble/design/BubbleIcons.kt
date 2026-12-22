@@ -62,4 +62,6 @@ object BubbleIcons {
     val Link = Lucide.drawable.lucide_ic_link
     val Grip = Lucide.drawable.lucide_ic_grip_vertical
     val Alert = Lucide.drawable.lucide_ic_circle_alert
+    val Share = Lucide.drawable.lucide_ic_share_2
+    val Trail = Lucide.drawable.lucide_ic_chart_spline
 }
