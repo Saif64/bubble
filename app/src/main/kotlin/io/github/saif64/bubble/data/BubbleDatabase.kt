@@ -327,6 +327,15 @@ interface MessageMetaDao {
     )
     fun moneySince(since: Long): Flow<List<DirectionTotal>>
 
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM message_meta WHERE category = 'Money' AND direction = 'Out' " +
+            "AND amount_minor = :amountMinor AND date >= :since)",
+    )
+    suspend fun paidSince(
+        amountMinor: Long,
+        since: Long,
+    ): Boolean
+
     /** MMS (negative ids) never get a ticket. */
     @Query("SELECT * FROM message_meta WHERE category = 'Codes' AND provider_id > 0 ORDER BY date DESC LIMIT 10")
     fun newestCodes(): Flow<List<MessageMeta>>

@@ -17,8 +17,10 @@ import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
+import io.github.saif64.bubble.data.UpcomingText
 import io.github.saif64.bubble.data.changes
 import io.github.saif64.bubble.data.isBlocked
+import io.github.saif64.bubble.data.oneLineEach
 import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Reminders
@@ -27,6 +29,7 @@ import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.BalanceText
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
 import io.github.saif64.bubble.smart.SmartCategory
@@ -49,6 +52,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
 
 class BubbleApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -186,6 +191,32 @@ class AppGraph(
             val marks = hidden.now()
             val texts = messages.balanceTexts().filterNot { marks.hides(it) }
             Balances.read(texts.map { BalanceText(it.address, it.body, it.date, conversations.primary(it.threadId)) })
+        }
+
+    /**
+     * What the texts of the last two months say is coming up, soonest first (v2.6). Hidden and blocked texts are left
+     * out, and so is a bill whose amount has been paid since.
+     */
+    suspend fun comingUp(): List<UpcomingText> =
+        withContext(io) {
+            val marks = hidden.now()
+            val rules = blocks.all()
+            val today = LocalDate.now()
+            val since =
+                today
+                    .minusDays(ComingUp.DAYS_AHEAD)
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            messages
+                .datedTexts(since)
+                .asReversed()
+                .filterNot { marks.hides(it) || isBlocked(rules, it.address, it.body) }
+                .mapNotNull { m -> ComingUp.read(m.address, m.body, today)?.let { UpcomingText(m, it) } }
+                .let(::oneLineEach)
+                // shortcut: a payment reversed later still settles its bill, until a reversal is stored as one.
+                .filterNot { line -> line.what.amountMinor?.let { smart.paidSince(it, line.since) } ?: false }
+                .sortedBy { it.what.day }
         }
 
     /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */
