@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -92,6 +93,7 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.UpcomingKind
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
@@ -153,6 +155,7 @@ internal fun TabbedHome(
             val bill = state.bill
             val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
             val balances = state.balances
+            val comingUp = state.comingUp
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
             // chat that shows on two pages could fly from the one you can't see (v2.5.1).
             CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
@@ -161,7 +164,9 @@ internal fun TabbedHome(
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
                     if (tab == InboxTab.ForYou) {
-                        forYou(home, ticket, parcel, bill, balances, onEvent) { scope.launch { pager.animateScrollToPage(it.ordinal) } }
+                        forYou(home, ticket, parcel, bill, balances, comingUp, onEvent) {
+                            scope.launch { pager.animateScrollToPage(it.ordinal) }
+                        }
                     } else {
                         senderTab(tab, home, ticket, parcel, hidden, balances, onEvent)
                     }
@@ -291,6 +296,7 @@ private fun LazyListScope.forYou(
     parcel: Parcel?,
     bill: BillLine?,
     balances: List<BalanceRow>,
+    comingUp: List<ComingUpRow>,
     onEvent: (InboxEvent) -> Unit,
     openTab: (InboxTab) -> Unit,
 ) {
@@ -321,6 +327,8 @@ private fun LazyListScope.forYou(
     } else if (ticket == null) {
         item(key = "caught-up") { CaughtUp() }
     }
+    val ahead = comingUp.take(COMING_UP_SHOWN)
+    if (ahead.isNotEmpty()) item(key = "coming-up", contentType = "coming-up") { ComingUpCard(ahead, onEvent) }
     val month = home.month
     val delivery = tabs.widgets.delivery
     if (month != null || delivery != null) {
@@ -343,7 +351,14 @@ private fun LazyListScope.forYou(
             ) { onEvent(InboxEvent.PickFilter(Filters.SCHEDULED)) }
         }
     }
-    tabs.widgets.bill?.let { chat ->
+    // A bill Coming up already lists isn't shown twice; another bill from the same sender still is.
+    val listed =
+        ahead.any {
+            it.threadId == tabs.widgets.bill?.item?.threadId &&
+                it.kind == UpcomingKind.Due &&
+                (bill?.amount == null || bill.amount == it.amount)
+        }
+    tabs.widgets.bill?.takeUnless { listed }?.let { chat ->
         item(key = "bill") {
             val read = bill
             val line =
@@ -473,6 +488,29 @@ private fun LazyListScope.group(
     }
 }
 
+/** A frosted card under a small title. */
+@Composable
+internal fun TitledCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .padding(horizontal = 16.pt, vertical = 6.pt)
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(28.pt))
+            .padding(vertical = 10.pt),
+    ) {
+        Text(
+            title,
+            style = BubbleType.Default.copy(fontSize = 12.5f.ptSp(), fontWeight = FontWeight.SemiBold),
+            color = BubbleColors.TextSecondary,
+            modifier = Modifier.padding(horizontal = 16.pt, vertical = 6.pt),
+        )
+        content()
+    }
+}
+
 /**
  * Each bank account's and wallet's last balance, with the account's last four digits and when the text came (v2.5.1).
  * A tap opens that chat; [more], when given, opens Money for the rest.
@@ -484,19 +522,7 @@ private fun BalancesCard(
     onEvent: (InboxEvent) -> Unit,
     more: (() -> Unit)?,
 ) {
-    Column(
-        Modifier
-            .padding(horizontal = 16.pt, vertical = 6.pt)
-            .fillMaxWidth()
-            .glass(RoundedCornerShape(28.pt))
-            .padding(vertical = 10.pt),
-    ) {
-        Text(
-            stringResource(R.string.balances_title),
-            style = BubbleType.Default.copy(fontSize = 12.5f.ptSp(), fontWeight = FontWeight.SemiBold),
-            color = BubbleColors.TextSecondary,
-            modifier = Modifier.padding(horizontal = 16.pt, vertical = 6.pt),
-        )
+    TitledCard(stringResource(R.string.balances_title)) {
         lines.forEach { line ->
             Row(
                 Modifier

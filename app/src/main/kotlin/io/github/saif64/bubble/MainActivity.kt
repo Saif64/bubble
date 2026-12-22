@@ -535,6 +535,8 @@ private fun inboxViewModel(graph: AppGraph): InboxViewModel {
             yesterday,
             { month -> monthSoFar.format(month) },
             balances = graph::balances,
+            comingUp = graph::comingUp,
+            reminders = graph.reminders,
             logLine = { kind, n ->
                 res.getQuantityString(
                     if (kind ==
