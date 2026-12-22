@@ -25,8 +25,11 @@ class Reminders(
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
+    /** The messages waiting for their reminder, and when each rings. */
+    fun times(): Flow<Map<Long, Long>> = dao.observe().map { list -> list.associate { it.messageId to it.at } }.distinctUntilChanged()
+
     /** The messages waiting for their reminder. */
-    fun ids(): Flow<Set<Long>> = dao.observe().map { list -> list.mapTo(HashSet()) { it.messageId } }.distinctUntilChanged()
+    fun ids(): Flow<Set<Long>> = times().map { it.keys }.distinctUntilChanged()
 
     suspend fun set(
         messageId: Long,
