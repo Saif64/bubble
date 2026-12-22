@@ -25,7 +25,8 @@ object SmartClassifier {
     private val offerWords =
         Regex(
             eitherSpelling(
-                """(?<![a-z])(?:offer|discount|cashback|bonus|(?<!toll[ -]|feel )free|win|winner|won|prize|voucher|sale|campaign|promo)(?![a-z])""" +
+                """(?<![a-z])(?:offer|discount|cashback|bonus""" +
+                    """|(?<!toll[ -]|feel )free|win|winner|won|prize|voucher|sale|campaign|promo)(?![a-z])""" +
                     """|অফার|ডিসকাউন্ট|ক্যাশব্যাক|বোনাস|ফ্রি|জিতুন|ক্যাম্পেইন|পুরস্কার|ছাড়(?!া|বে)""",
             ),
             RegexOption.IGNORE_CASE,

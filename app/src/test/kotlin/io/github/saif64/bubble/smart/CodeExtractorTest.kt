@@ -28,8 +28,7 @@ class CodeExtractorTest {
         assertNull(CodeExtractor.meterToken("Reference $digits"))
     }
 
-    @Test fun theYearOfADate_isntACode() =
-        assertNull(extract("Ticket confirmed. Journey Date: 24-Dec-2026, Seat B2", sender = "Shohoz"))
+    @Test fun theYearOfADate_isntACode() = assertNull(extract("Ticket confirmed. Journey Date: 24-Dec-2026, Seat B2", sender = "Shohoz"))
 
     @Test fun aNameThatStartsLikeAMonth_keepsItsCode() {
         assertEquals("482913", extract("Dear Marium, 482913 is your OTP. Do not share it.", sender = "Daraz"))

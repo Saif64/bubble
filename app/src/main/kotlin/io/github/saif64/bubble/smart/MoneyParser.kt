@@ -86,7 +86,8 @@ internal object MoneyParser {
     private val moved =
         Regex(
             eitherSpelling(
-                """(?<![a-z])(?:received|credited|debited|(?<!already )paid|successful|successfully|trx ?id|txn ?id|thank you for (?:your )?pay(?:ment|ing)""" +
+                """(?<![a-z])(?:received|credited|debited|(?<!already )paid|successful|successfully|trx ?id|txn ?id""" +
+                    """|thank you for (?:your )?pay(?:ment|ing)""" +
                     """|refunded|withdrawn|purchase|transferred|deposited)(?![a-z])|সফল|পেয়েছেন|(?:ডেবিট|ক্রেডিট)(?!\s*কার্ড)""" +
                     """|পরিশোধিত|পরিশোধ (?:করা )?হয়েছে|পরিশোধ করেছেন|জমা হয়েছে""",
             ),
