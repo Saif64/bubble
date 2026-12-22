@@ -7,6 +7,7 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.Message
@@ -21,6 +22,7 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.UpcomingText
 import io.github.saif64.bubble.data.changes
+import io.github.saif64.bubble.data.deliveredOnce
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.data.oneLineEach
 import io.github.saif64.bubble.data.stillCharging
@@ -38,7 +40,10 @@ import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.Ledger
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.MoneyText
 import io.github.saif64.bubble.smart.PaidServices
+import io.github.saif64.bubble.smart.PersonLine
+import io.github.saif64.bubble.smart.PersonMoney
 import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -292,6 +297,33 @@ class AppGraph(
         } catch (e: RuntimeException) {
             // The message store or the database can't be read: the text goes out as it always did.
             null
+        }
+
+    /**
+     * What went between the user and the person in [chat] since 1 January, and what they asked for, newest first (v2.8).
+     * Nothing for a group, a business or a short code. The person's hidden and blocked texts are left out.
+     */
+    suspend fun moneyWith(chat: Conversation): List<PersonLine> =
+        withContext(io) {
+            val number = chat.addresses.singleOrNull()
+            val digits = number?.let(PersonMoney::key) ?: return@withContext emptyList()
+            val since =
+                LocalDate
+                    .now()
+                    .withDayOfYear(1)
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            val marks = hidden.now()
+            val rules = blocks.all()
+            val money = smart.moneyAmong(messages.textsNaming(digits, since)).deliveredOnce { it }
+            val texts =
+                messages
+                    .receivedSince(chat.threadIds, since)
+                    .filterNot { marks.hides(it) || isBlocked(rules, it.address, it.body) }
+
+            fun read(list: List<Message>) = list.map { MoneyText(it.body, it.date, it.threadId) }
+            PersonMoney.read(number, read(money), read(texts))
         }
 
     /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */

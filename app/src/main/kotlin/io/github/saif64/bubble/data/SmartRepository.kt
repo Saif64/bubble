@@ -112,6 +112,10 @@ class SmartRepository(
         since: Long,
     ): Boolean = dao.paidSince(amountMinor, since)
 
+    /** Those of [texts] filed under Money, which leaves hidden and blocked ones out. */
+    suspend fun moneyAmong(texts: List<Message>): List<Message> =
+        texts.filter { dao.get("sms", it.id)?.category == SmartCategory.Money.name }
+
     /** The few newest codes, for the inbox's ticket. */
     fun newestCodes(): Flow<List<SmartMessage>> = withMessages(dao.newestCodes())
 
