@@ -45,6 +45,9 @@ fun statusOf(
 /** Enough texts to find every account's last balance, few enough to read in a blink. */
 private const val BALANCE_TEXTS = 300
 
+/** How many texts one delete names. */
+private const val DELETE_CHUNK = 500
+
 /** Every word `ComingUp` looks for contains one of these; "মে%াদ" is মেয়াদ with either spelling of য়. */
 private val DATED_WORDS =
     listOf("due", "last date", "pay", "deadline", "expir", "valid", "journey", "travel date", "depart", "তারিখ", "মে%াদ", "যাত্রা")
@@ -185,11 +188,23 @@ class MessageRepository(
     /** Deletes messages from Android's message store. Negative ids are MMS. */
     suspend fun delete(ids: Collection<Long>) =
         withContext(io) {
-            val threads = byIds(ids).mapTo(HashSet()) { it.threadId }
-            ids.forEach { id ->
-                if (id < 0) mms.delete(id) else resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+            val found = byIds(ids)
+            var (sms, other) = ids.partition { it > 0 }
+            if (sms.size > 1) {
+                deleteByChat(found.filter { it.id > 0 })
+                // A store may keep some back, such as the texts of a SIM that is gone: those go one by one.
+                sms = byIds(sms).map { it.id }
             }
-            onDeleted(threads)
+            sms.forEach { resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, it), null, null) }
+            other.forEach(mms::delete)
+            onDeleted(found.mapTo(HashSet()) { it.threadId })
+        }
+
+    /** At the chat's own address Android brings its line in the chat list up to date, once for each call. */
+    private fun deleteByChat(sms: List<Message>) =
+        sms.groupBy({ it.threadId }, { it.id }).forEach { (thread, ids) ->
+            val chat = ContentUris.withAppendedId(Sms.Conversations.CONTENT_URI, thread)
+            ids.chunked(DELETE_CHUNK).forEach { resolver.delete(chat, "${Sms._ID} IN (${it.joinToString(",")})", null) }
         }
 
     /** One message by id, or null if it's gone. */
