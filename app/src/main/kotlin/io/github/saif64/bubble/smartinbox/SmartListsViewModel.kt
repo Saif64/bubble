@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartMessage
 import io.github.saif64.bubble.data.SmartRepository
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.ZoneId
@@ -51,9 +51,7 @@ class SmartListsViewModel(
         }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val money: StateFlow<Pair<MoneyMonth, List<MoneyRow>>> =
-        smart
-            .money()
-            .map { list -> month(list) to list.map(::row) }
+        combine(smart.money(), smart.thisMonth()) { list, totals -> month(totals) to list.map(::row) }
             .flowOn(io)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoneyMonth() to emptyList())
 
@@ -108,11 +106,10 @@ class SmartListsViewModel(
     }
 
     /** This calendar month's money in and out (spec screen 8's card). */
-    private fun month(list: List<SmartMessage>): MoneyMonth {
-        val now = System.currentTimeMillis()
-        val (moneyIn, moneyOut) = monthTotals(list, now)
+    private fun month(totals: MoneyTotals): MoneyMonth {
+        val (moneyIn, moneyOut) = totals
         val share = if (moneyIn + moneyOut == 0L) 0f else moneyIn.toFloat() / (moneyIn + moneyOut)
-        return MoneyMonth(words.monthSoFar(words.monthName(now)), taka(moneyIn), taka(moneyOut), share)
+        return MoneyMonth(words.monthSoFar(words.monthName(System.currentTimeMillis())), taka(moneyIn), taka(moneyOut), share)
     }
 
     private fun sameDay(
