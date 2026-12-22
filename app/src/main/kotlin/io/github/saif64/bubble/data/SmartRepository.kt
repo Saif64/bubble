@@ -2,6 +2,7 @@ package io.github.saif64.bubble.data
 
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smart.Upcoming
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -19,6 +20,37 @@ data class SmartMessage(
     val meta: MessageMeta,
     val message: Message,
 )
+
+/** One line of Coming up (v2.6): what a sender's texts say of a day ahead. */
+data class UpcomingText(
+    /** The newest of the texts. */
+    val message: Message,
+    val what: Upcoming,
+    /** Every text the line is read from, newest first: a reminder may be on any of them. */
+    val ids: List<Long> = listOf(message.id),
+    /** When the first of them came: a payment since then settles the bill. */
+    val since: Long = message.date,
+)
+
+/**
+ * Texts of one sender about the same day are one line, led by the newest: a second notice often leaves the amount out.
+ * Two different amounts are two bills. [newestFirst] keeps its order.
+ */
+fun oneLineEach(newestFirst: List<UpcomingText>): List<UpcomingText> =
+    newestFirst.fold(emptyList()) { lines, older ->
+        val same =
+            lines.find {
+                it.message.address == older.message.address && it.what.kind == older.what.kind && it.what.day == older.what.day &&
+                    (it.what.amountMinor == null || older.what.amountMinor == null || it.what.amountMinor == older.what.amountMinor)
+            } ?: return@fold lines + older
+        val merged =
+            same.copy(
+                what = same.what.copy(amountMinor = same.what.amountMinor ?: older.what.amountMinor),
+                ids = same.ids + older.ids,
+                since = older.since,
+            )
+        lines.map { if (it === same) merged else it }
+    }
 
 /** This month's money in and out, in poisha. */
 data class MoneyTotals(
@@ -56,6 +88,12 @@ class SmartRepository(
                 fun total(d: MoneyDirection) = list.find { it.direction == d.name }?.total ?: 0
                 MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
             }.flowOn(io)
+
+    /** True when exactly this amount has gone out since: the bill that asked for it is paid. */
+    suspend fun paidSince(
+        amountMinor: Long,
+        since: Long,
+    ): Boolean = dao.paidSince(amountMinor, since)
 
     /** The few newest codes, for the inbox's ticket. */
     fun newestCodes(): Flow<List<SmartMessage>> = withMessages(dao.newestCodes())

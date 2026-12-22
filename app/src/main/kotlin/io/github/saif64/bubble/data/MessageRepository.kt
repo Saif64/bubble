@@ -45,6 +45,10 @@ fun statusOf(
 /** Enough texts to find every account's last balance, few enough to read in a blink. */
 private const val BALANCE_TEXTS = 300
 
+/** Every word `ComingUp` looks for contains one of these; "মে%াদ" is মেয়াদ with either spelling of য়. */
+private val DATED_WORDS =
+    listOf("due", "last date", "pay", "deadline", "expir", "valid", "journey", "travel date", "depart", "তারিখ", "মে%াদ", "যাত্রা")
+
 /**
  * Messages read from and written to Android's message store (ADR-002): SMS and MMS together. MMS ids are
  * negative throughout, in the search index and smart inbox too.
@@ -117,8 +121,30 @@ class MessageRepository(
             limit,
         )
 
+    /** Received texts since [since] that may name a day ahead, oldest first: Coming up reads these (v2.6). */
+    fun datedTexts(since: Long): List<Message> =
+        query(
+            "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ? AND (" +
+                DATED_WORDS.joinToString(" OR ") { "${Sms.BODY} LIKE '%$it%'" } + ")",
+            arrayOf(since.toString()),
+        )
+
     /** How many messages there are: a cheap sign that some were deleted. */
     fun count(): Int = resolver.countRows(Sms.CONTENT_URI) + mms.count()
+
+    /** [count] now and whenever it changes: texts came or were deleted, whichever chat they are in. */
+    fun counts(): Flow<Int> =
+        resolver
+            .changes(ConversationRepository.MMS_SMS)
+            .map {
+                try {
+                    count()
+                } catch (e: SecurityException) {
+                    // Not the default SMS app any more.
+                    0
+                }
+            }.distinctUntilChanged()
+            .flowOn(io)
 
     /** Every message id, for the search index's clean-up. */
     fun allIds(): Set<Long> {
