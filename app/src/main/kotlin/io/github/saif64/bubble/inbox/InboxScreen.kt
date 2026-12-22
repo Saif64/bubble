@@ -154,6 +154,8 @@ data class InboxUiState(
     val bill: BillLine? = null,
     /** v2.5.1: each bank account's and wallet's last balance, newest first. */
     val balances: List<BalanceRow> = emptyList(),
+    /** v2.8: chats whose newest text, already read, asks something; newest first. */
+    val questions: List<QuestionRow> = emptyList(),
     /** v2.6: the days ahead that texts name, soonest first. */
     val comingUp: List<ComingUpRow> = emptyList(),
 )
@@ -248,6 +250,11 @@ sealed interface InboxEvent {
 
     data class CleanUp(
         val kinds: Set<SmartCategory>,
+    ) : InboxEvent
+
+    /** The tick on a Needs a reply line: takes it off for good. */
+    data class ReplyDone(
+        val row: QuestionRow,
     ) : InboxEvent
 
     /** The bell on a Coming up line: sets its reminder, or takes it away. */

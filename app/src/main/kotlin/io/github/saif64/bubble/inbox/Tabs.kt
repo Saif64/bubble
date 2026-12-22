@@ -156,6 +156,7 @@ internal fun TabbedHome(
             val bill = state.bill
             val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
             val balances = state.balances
+            val questions = state.questions
             val comingUp = state.comingUp
             val cleanUp = state.cleanUp
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
@@ -166,7 +167,7 @@ internal fun TabbedHome(
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
                     if (tab == InboxTab.ForYou) {
-                        forYou(home, ticket, parcel, bill, balances, comingUp, onEvent) {
+                        forYou(home, ticket, parcel, bill, balances, questions, comingUp, onEvent) {
                             scope.launch { pager.animateScrollToPage(it.ordinal) }
                         }
                     } else {
@@ -298,6 +299,7 @@ private fun LazyListScope.forYou(
     parcel: Parcel?,
     bill: BillLine?,
     balances: List<BalanceRow>,
+    questions: List<QuestionRow>,
     comingUp: List<ComingUpRow>,
     onEvent: (InboxEvent) -> Unit,
     openTab: (InboxTab) -> Unit,
@@ -326,9 +328,10 @@ private fun LazyListScope.forYou(
     item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 6.pt)) }
     if (home.stack.isNotEmpty()) {
         item(key = "stack") { Box(Modifier.padding(top = 6.pt)) { UnreadStack(home.stack, onEvent) } }
-    } else if (ticket == null) {
+    } else if (ticket == null && questions.isEmpty()) {
         item(key = "caught-up") { CaughtUp() }
     }
+    if (questions.isNotEmpty()) item(key = "needs-reply", contentType = "needs-reply") { NeedsReplyCard(questions, onEvent) }
     val ahead = comingUp.take(COMING_UP_SHOWN)
     if (ahead.isNotEmpty()) item(key = "coming-up", contentType = "coming-up") { ComingUpCard(ahead, onEvent) }
     val month = home.month

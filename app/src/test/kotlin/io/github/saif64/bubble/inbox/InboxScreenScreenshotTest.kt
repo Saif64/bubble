@@ -290,6 +290,52 @@ class InboxScreenScreenshotTest {
         assertEquals(listOf(InboxEvent.ToggleReminder(ahead.first()), InboxEvent.Open(42)), events)
     }
 
+    /** v2.8: questions read and not answered, with a long English and a long Bangla name. */
+    private val waiting =
+        listOf(
+            QuestionRow(51, "Rafi", null, "Are we still on for tonight? 🍕", "8:47", 3),
+            QuestionRow(
+                52,
+                "Mohammad Abdullah Al Mamun Chowdhury",
+                null,
+                "Can you send the bKash for the tickets? ৳1,200 for both",
+                "Yest.",
+                2,
+            ),
+            QuestionRow(
+                53,
+                "মোহাম্মদ আব্দুল্লাহ আল মামুন চৌধুরী",
+                null,
+                "কাল বিকেলে অফিসের পরে আসতে পারবে কি না জানাও, আমরা অপেক্ষা করব",
+                "Sun",
+                1,
+            ),
+        )
+    private val withQuestions = mockup.copy(home = home.copy(stack = emptyList()), questions = waiting, comingUp = ahead.take(1))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_questions() = compose.snap { InboxScreen(withQuestions, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightQuestions() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withQuestions, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_questions() = compose.snap(fontScale = 1.3f) { InboxScreen(withQuestions, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theTickTakesAQuestionOff_andTheLineOpensTheChat() {
+        val events = mutableListOf<InboxEvent>()
+        compose.setContent { BubbleTheme { InboxScreen(withQuestions, events::add) } }
+        compose.onAllNodesWithContentDescription("Mark as done").onFirst().performClick()
+        compose.onNodeWithText("Mohammad Abdullah Al Mamun Chowdhury").performClick()
+        assertEquals(listOf(InboxEvent.ReplyDone(waiting.first()), InboxEvent.Open(52)), events)
+    }
+
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_empty() = compose.snap { InboxScreen(InboxUiState(loading = false), {}) }
