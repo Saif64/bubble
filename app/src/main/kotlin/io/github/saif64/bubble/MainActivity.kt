@@ -454,6 +454,7 @@ private fun AppScreens(
                                 onDeleted = { stack.popToRoot() },
                                 onHidden = { stack.popToRoot() },
                                 onMedia = { stack.push(Route.Media(route.threadId)) },
+                                onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) },
                             )
                         }
 

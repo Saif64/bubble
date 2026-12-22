@@ -47,6 +47,29 @@ import io.github.saif64.bubble.design.Group
 import io.github.saif64.bubble.design.GroupRow
 import io.github.saif64.bubble.design.SectionHeader
 import io.github.saif64.bubble.privacy.BlockSheet
+import io.github.saif64.bubble.smart.MoneyDirection
+
+/** What went between the user and this person this year (v2.8), already formatted for display. */
+data class MoneyBetween(
+    /** The totals; null for a side with nothing on it. */
+    val sent: String? = null,
+    val received: String? = null,
+    /** The newest few, newest first. */
+    val lines: List<MoneyLine> = emptyList(),
+)
+
+data class MoneyLine(
+    /** The chat a tap opens. */
+    val threadId: Long,
+    /** Null for a request. */
+    val direction: MoneyDirection?,
+    /** "৳1,200". */
+    val amount: String,
+    /** "12 Dec". */
+    val date: String,
+    /** The day a request was paid; null while it hasn't been. */
+    val paid: String? = null,
+)
 
 data class ProfileUiState(
     val title: String = "",
@@ -66,6 +89,8 @@ data class ProfileUiState(
     val bubbleColor: Color? = null,
     /** The conversation's sound in Android's settings; null while it's the default. */
     val sound: String? = null,
+    /** Null until it is read, and when there is nothing to show. */
+    val money: MoneyBetween? = null,
     val sheet: ProfileSheet? = null,
 )
 
@@ -81,6 +106,11 @@ sealed interface ProfileEvent {
     data object CopyNumber : ProfileEvent
 
     data object Search : ProfileEvent
+
+    /** A line of "This year": opens the chat of the text it is read from. */
+    data class OpenChat(
+        val threadId: Long,
+    ) : ProfileEvent
 
     data object ToggleMute : ProfileEvent
 
@@ -165,6 +195,7 @@ fun ProfileScreen(
                     )
                 }
             }
+            if (state.money != null) ThisYear(state.money, onEvent)
             SectionHeader(stringResource(R.string.profile_just_for, state.title), top = 2.dp)
             Group {
                 GroupRow(
@@ -293,6 +324,36 @@ private fun Action(
         // The 48dp touch target leaves 5dp under the 38dp circle: the mockup's 4dp gap plus its 1dp CSS border.
         FloatingCircleButton(icon, label, onClick)
         Text(label, style = ActionText, color = BubbleColors.TextSoft)
+    }
+}
+
+/** What was sent and received this year, then the newest payments and requests. */
+@Composable
+private fun ThisYear(
+    money: MoneyBetween,
+    onEvent: (ProfileEvent) -> Unit,
+) {
+    val sent = stringResource(R.string.profile_money_sent)
+    val received = stringResource(R.string.profile_money_received)
+    SectionHeader(stringResource(R.string.profile_this_year), top = 2.dp)
+    Group {
+        if (money.sent != null) GroupRow(sent, value = money.sent)
+        if (money.received != null) GroupRow(received, value = money.received)
+        money.lines.forEachIndexed { i, line ->
+            val settled =
+                line.paid?.let { stringResource(R.string.profile_money_paid, it) } ?: stringResource(R.string.profile_money_unpaid)
+            GroupRow(
+                when (line.direction) {
+                    MoneyDirection.Out -> sent
+                    MoneyDirection.In -> received
+                    null -> stringResource(R.string.profile_money_asked, line.amount)
+                },
+                onClick = { onEvent(ProfileEvent.OpenChat(line.threadId)) },
+                value = line.amount.takeIf { line.direction != null },
+                last = i == money.lines.lastIndex,
+                detail = if (line.direction == null) line.date + " · " + settled else line.date,
+            )
+        }
     }
 }
 

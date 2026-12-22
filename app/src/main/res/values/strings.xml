@@ -377,6 +377,12 @@
     <string name="profile_unmute">Unmute</string>
     <string name="profile_pin">Pin</string>
     <string name="profile_unpin">Unpin</string>
+    <string name="profile_this_year">This year</string>
+    <string name="profile_money_sent">Sent</string>
+    <string name="profile_money_received">Received</string>
+    <string name="profile_money_asked">Asked for %1$s</string>
+    <string name="profile_money_paid">Paid %1$s</string>
+    <string name="profile_money_unpaid">Not paid yet</string>
     <string name="profile_just_for">Just for %1$s</string>
     <string name="profile_bubble_colour">Bubble colour</string>
     <string name="profile_sound">Notification sound</string>

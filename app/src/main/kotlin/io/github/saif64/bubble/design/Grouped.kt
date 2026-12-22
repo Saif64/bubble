@@ -51,6 +51,7 @@ import io.github.saif64.bubble.R
 
 private val SectionText = BubbleType.Default.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp)
 private val ValueText = BubbleType.Default.copy(fontSize = 13.sp)
+private val DetailText = BubbleType.Default.copy(fontSize = 12.sp)
 
 /** A grouped list's header (the mockups' `.sec`): 12sp, semibold, upper case. */
 @Composable
@@ -86,7 +87,8 @@ fun Group(
 
 /**
  * One row of a group (`.it`): at least 42dp tall, 12dp padding, 10dp gaps, a hairline under it unless it's the
- * [last] row. [value] is the grey text on the right; [chevron] marks rows that open another page.
+ * [last] row. [value] is the grey text on the right, [detail] a grey line under the title; [chevron] marks rows that
+ * open another page.
  */
 @Composable
 fun GroupRow(
@@ -99,6 +101,7 @@ fun GroupRow(
     last: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    detail: String? = null,
 ) {
     Column(modifier.then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)) {
         Row(
@@ -108,14 +111,12 @@ fun GroupRow(
         ) {
             leading?.invoke()
             // With a value, the title is measured first, so large text shortens the value and never breaks the title.
-            Text(
-                title,
-                style = BubbleType.Default,
-                color = color,
-                modifier = if (value == null) Modifier.weight(1f) else Modifier,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column((if (value == null) Modifier.weight(1f) else Modifier).padding(vertical = if (detail == null) 0.dp else 8.dp)) {
+                Text(title, style = BubbleType.Default, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (detail != null) {
+                    Text(detail, style = DetailText, color = BubbleColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             if (value != null) {
                 Text(
                     value,
