@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -187,7 +186,7 @@ class InboxViewModel(
      * code, and the bill's amount and due date. Read again only when that chat's newest text changes.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val details: Flow<Details> =
+    private val details: StateFlow<Details> =
         inbox
             .map { s ->
                 val tabs = s.home?.tabs
@@ -209,11 +208,18 @@ class InboxViewModel(
                 Details(
                     parcel = key.parcel?.let { (id, _) -> parcelOf(id) },
                     bill = key.bill?.let { (id, _) -> billOf(id) },
-                    balances = runCatching { balances() }.getOrDefault(emptyList()).map(::rowOf),
+                    balances =
+                        try {
+                            balances().map(::rowOf)
+                        } catch (e: SecurityException) {
+                            // Not the default SMS app: nothing to read.
+                            emptyList()
+                        },
                 )
             }.flowOn(Dispatchers.IO)
-            // The inbox draws at once; the widgets' lines fill in when read, rather than holding up the first frame.
-            .onStart { emit(Details()) }
+            // The inbox draws at once; the widgets' lines fill in when read, rather than holding up the first frame. The
+            // last ones stay while the inbox is off screen, so the cards don't come and go on the way back.
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Details())
 
     val state: StateFlow<InboxUiState> =
         combine(inbox, ticket, pendingDelete.id, details) { s, fresh, hidden, read ->
