@@ -29,6 +29,7 @@ import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.Parcel
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smartinbox.signedTaka
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,6 +71,8 @@ private data class Selection(
     val menu: Long? = null,
     /** The chats "Move to …" is choosing a category for. */
     val moving: Set<Long> = emptySet(),
+    /** The Clean up sheet is open. */
+    val cleaning: Boolean = false,
 )
 
 class InboxViewModel(
@@ -106,7 +109,7 @@ class InboxViewModel(
     private val payments = smart.latestPayments().keepLast()
     private val month = smart.thisMonth().keepLast()
     private val copied = MutableStateFlow(emptySet<Long>())
-    private val pendingDelete = PendingDelete(viewModelScope) { messages.delete(it.ids) }
+    private val pendingDelete = PendingDelete(viewModelScope) { if (it.cleanUp) deleteOld(it.ids) else messages.delete(it.ids) }
 
     private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
@@ -180,6 +183,7 @@ class InboxViewModel(
                 swipeLeft = s.swipeLeft,
                 deleting = sel.deleting,
                 moving = sel.moving,
+                cleaning = sel.cleaning,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
                 filters =
@@ -246,12 +250,28 @@ class InboxViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** What Clean up can delete (v2.8), by kind. Nothing while a clean up waits for its Undo: its widget is gone then. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val old: StateFlow<Map<SmartCategory, List<Long>>> =
+        combine(
+            smart.filed(),
+            // Texts still filed by older rules could be counted as something they aren't.
+            index.upToDate,
+            reminders.ids(),
+            pendingDelete.waiting.map { it?.cleanUp == true }.distinctUntilChanged(),
+        ) { _, upToDate, _, waiting -> upToDate && !waiting }
+            .mapLatest { if (it) readOld() else emptyMap() }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.waiting, details, upcoming) { s, fresh, waiting, read, ahead ->
+        combine(inbox, ticket, combine(pendingDelete.waiting, old, ::Pair), details, upcoming) { s, fresh, (waiting, old), read, ahead ->
             s.copy(
                 home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
                 undo = waiting?.going == false,
+                cleaned = waiting?.ids?.size?.takeIf { waiting.cleanUp } ?: 0,
+                cleanUp = old.mapValues { it.value.size },
                 parcel = read.parcel,
                 bill = read.bill,
                 balances = read.balances,
@@ -407,7 +427,7 @@ class InboxViewModel(
             }
 
             InboxEvent.Dismiss -> {
-                selection.update { it.copy(deleting = emptySet(), moving = emptySet()) }
+                selection.update { it.copy(deleting = emptySet(), moving = emptySet(), cleaning = false) }
             }
 
             InboxEvent.Filter -> {
@@ -428,6 +448,16 @@ class InboxViewModel(
 
             is InboxEvent.DeleteCode -> {
                 pendingDelete.start(Waiting(listOf(event.id)))
+            }
+
+            InboxEvent.AskCleanUp -> {
+                selection.update { it.copy(cleaning = true) }
+            }
+
+            is InboxEvent.CleanUp -> {
+                selection.update { it.copy(cleaning = false) }
+                val ids = old.value.filterKeys(event.kinds::contains).values.flatten()
+                if (ids.isNotEmpty()) pendingDelete.start(Waiting(ids, cleanUp = true))
             }
 
             InboxEvent.UndoDelete -> {
@@ -486,6 +516,28 @@ class InboxViewModel(
         index.upToDate.first { it }
         val expired = smart.expired(settings.settings.first(), System.currentTimeMillis())
         for ((kind, ids) in expired) delete(kind, ids)
+    }
+
+    /** Codes older than a day and offers older than a week, without those a reminder still waits on. */
+    private suspend fun readOld(): Map<SmartCategory, List<Long>> {
+        val kept = reminders.ids().first()
+        return try {
+            smart
+                .expired(AppSettings(codeHours = 24, promoDays = 7), System.currentTimeMillis()) { kind, m ->
+                    SmartClassifier.isClutter(kind, m.address, m.body)
+                }
+                .mapValues { (_, ids) -> ids - kept }
+                .filterValues { it.isNotEmpty() }
+        } catch (e: SecurityException) {
+            // Not the default SMS app: nothing to read.
+            emptyMap()
+        }
+    }
+
+    /** Read again first: since [ids] were listed, one may have been moved, hidden or given a reminder. */
+    private suspend fun deleteOld(ids: List<Long>) {
+        val chosen = ids.toSet()
+        for ((kind, old) in readOld()) old.filter(chosen::contains).let { if (it.isNotEmpty()) delete(kind, it) }
     }
 
     private suspend fun toggleReminder(row: ComingUpRow) {
