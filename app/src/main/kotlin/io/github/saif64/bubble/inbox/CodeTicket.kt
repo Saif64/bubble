@@ -52,6 +52,8 @@ import io.github.saif64.bubble.design.Display
 import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
+import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.CodePurpose
 import io.github.saif64.bubble.smartinbox.spacedCode
 
 /** Deep enough for white text on it to pass 4.5:1. */
@@ -123,6 +125,16 @@ private fun CodeTicket(
                     autoSize = TextAutoSize.StepBased(minFontSize = 22.ptSp, maxFontSize = 44.ptSp),
                     modifier = Modifier.padding(top = 6.pt),
                 )
+                ticket.purpose?.let {
+                    Text(
+                        purposeText(it),
+                        style = BubbleType.Default.copy(fontSize = 14.ptSp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.pt),
+                    )
+                }
                 Countdown(ticket.remainingMs, Modifier.padding(top = 10.pt))
                 val minutes = ((ticket.remainingMs + 59_999) / 60_000).toInt()
                 Text(
@@ -163,6 +175,13 @@ private fun CodeTicket(
                 .background(BubbleColors.Background, CircleShape),
         )
     }
+}
+
+/** "৳25,000 to Daraz", or the amount alone. */
+@Composable
+internal fun purposeText(purpose: CodePurpose): String {
+    val amount = taka(purpose.amountMinor)
+    return purpose.party?.let { stringResource(R.string.code_purpose, amount, it) } ?: amount
 }
 
 /** A bar that drains over the code's five minutes. */

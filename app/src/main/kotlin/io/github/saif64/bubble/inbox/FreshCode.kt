@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.inbox
 
 import io.github.saif64.bubble.data.SmartMessage
+import io.github.saif64.bubble.smart.CodePurpose
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -25,6 +26,8 @@ data class CodeTicketState(
     /** How long it stays on the inbox. */
     val remainingMs: Long,
     val copied: Boolean,
+    /** What it is for, when its text says. */
+    val purpose: CodePurpose? = null,
 )
 
 /**

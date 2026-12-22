@@ -17,6 +17,7 @@ import androidx.compose.ui.test.swipeUp
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.smart.CodePurpose
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
 import io.github.saif64.bubble.testing.PHONE
@@ -443,6 +444,23 @@ class InboxScreenScreenshotTest {
     @Config(qualifiers = PHONE_SMALL)
     fun inbox_360x800_font130_longCode() =
         compose.snap(fontScale = 1.3f) { InboxScreen(withTicket.copy(ticket = withTicket.ticket?.copy(code = "12345678")), {}) }
+
+    private fun ticketFor(party: String?) =
+        withTicket.copy(ticket = withTicket.ticket?.copy(sender = "City Bank", purpose = CodePurpose(2_500_000, party)))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_codePurpose() = compose.snap { InboxScreen(ticketFor("Daraz"), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightCodePurpose() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(ticketFor("Meghna Supershop Dhanmondi Branch"), {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_codePurpose() =
+        compose.snap(fontScale = 1.3f) { InboxScreen(ticketFor("মেঘনা সুপারশপ ধানমন্ডি শাখা"), {}) }
 
     @Test
     @Config(qualifiers = PHONE)
