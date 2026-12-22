@@ -3,6 +3,8 @@ package io.github.saif64.bubble.inbox
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.swipeUp
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.smart.UpcomingKind
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
 import io.github.saif64.bubble.testing.onShownNodeWithText
@@ -22,6 +25,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -216,6 +222,66 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_lightBalances() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withBalances, {}) }
+
+    // A time already past always reads "today 9:00 AM", whatever day the test runs.
+    private val nine =
+        LocalDateTime
+            .of(2026, 1, 1, 9, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+    /** v2.6: the days ahead that texts name, with a long and a Bangla name. */
+    private val ahead =
+        listOf(
+            ComingUpRow(listOf(41), 41, "Shohoz", UpcomingKind.Trip, "Wed", "23", 1, remindOf = LocalDate.EPOCH),
+            ComingUpRow(listOf(42), 42, "GP", UpcomingKind.Ends, "Fri", "25", 3, remindOf = LocalDate.EPOCH),
+            ComingUpRow(
+                listOf(43),
+                43,
+                "Dhaka Electric Supply Company Limited",
+                UpcomingKind.Due,
+                "Mon",
+                "28",
+                6,
+                "৳1,02,340",
+                reminder = nine,
+            ),
+            ComingUpRow(
+                listOf(44),
+                44,
+                "তিতাস গ্যাস ট্রান্সমিশন অ্যান্ড ডিস্ট্রিবিউশন",
+                UpcomingKind.Due,
+                "Wed",
+                "30",
+                8,
+                "৳1,080",
+                remindOf = LocalDate.EPOCH,
+            ),
+        )
+    private val withComingUp = mockup.copy(home = home.copy(stack = emptyList()), comingUp = ahead)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_comingUp() = compose.snap { InboxScreen(withComingUp, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightComingUp() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withComingUp, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_comingUp() = compose.snap(fontScale = 1.3f) { InboxScreen(withComingUp, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theBellAsksForItsReminder_andTheLineOpensTheChat() {
+        val events = mutableListOf<InboxEvent>()
+        compose.setContent { BubbleTheme { InboxScreen(withComingUp, events::add) } }
+        compose.onAllNodesWithContentDescription("Remind me").onFirst().performClick()
+        compose.onNodeWithText("GP").performClick()
+        assertEquals(listOf(InboxEvent.ToggleReminder(ahead.first()), InboxEvent.Open(42)), events)
+    }
 
     @Test
     @Config(qualifiers = PHONE)

@@ -16,11 +16,14 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPayment
 import io.github.saif64.bubble.data.ThreadPrefsRepository
+import io.github.saif64.bubble.data.UpcomingText
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.Parcel
@@ -49,6 +52,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private const val TICK_MS = 5_000L
@@ -83,8 +87,11 @@ class InboxViewModel(
     private val yesterday: String,
     private val monthSoFar: (String) -> String,
     private val logLine: (SmartCategory, Int) -> String,
+    private val reminders: Reminders,
     /** Each account's last balance (v2.5.1); none when the texts can't be read. */
     private val balances: suspend () -> List<Balance> = { emptyList() },
+    /** What the texts say is coming up, soonest first (v2.6). */
+    private val comingUp: suspend () -> List<UpcomingText> = { emptyList() },
 ) : ViewModel() {
     private val selection = MutableStateFlow(Selection())
     private val pinned = prefs.pinned().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -221,8 +228,26 @@ class InboxViewModel(
             // last ones stay while the inbox is off screen, so the cards don't come and go on the way back.
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Details())
 
+    // Read again when a text comes or goes in any chat, when something is hidden or blocked, and when a payment may
+    // have settled a bill. The last list stays while the inbox is off screen, so nothing jumps on the way back.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val upcoming: StateFlow<List<ComingUpRow>> =
+        combine(messages.counts(), hidden.items(), blocks.rules(), payments) { _, _, _, _ -> }
+            .mapLatest {
+                // A line opens the merged chat, which is known once the chats are.
+                threads.first()
+                try {
+                    comingUp()
+                } catch (e: SecurityException) {
+                    // Not the default SMS app: nothing to read.
+                    emptyList()
+                }
+            }.combine(reminders.times()) { list, times -> list.map { rowOf(it, times) } }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.id, details) { s, fresh, hidden, read ->
+        combine(inbox, ticket, pendingDelete.id, details, upcoming) { s, fresh, hidden, read, ahead ->
             s.copy(
                 home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
@@ -230,6 +255,7 @@ class InboxViewModel(
                 parcel = read.parcel,
                 bill = read.bill,
                 balances = read.balances,
+                comingUp = ahead,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
@@ -259,6 +285,22 @@ class InboxViewModel(
             detail = listOfNotNull(b.account?.let(Balances::masked), listTime(b.date, yesterday = yesterday)).joinToString(" · "),
             amount = taka(b.amountMinor),
         )
+
+    private fun rowOf(
+        line: UpcomingText,
+        reminders: Map<Long, Long>,
+    ) = ComingUpRow(
+        messageIds = line.ids,
+        threadId = conversations.primary(line.message.threadId),
+        sender = contacts(line.message.address),
+        kind = line.what.kind,
+        weekday = DateTimeFormatter.ofPattern("EEE", Locale.getDefault()).format(line.what.day),
+        date = DateTimeFormatter.ofPattern("d", Locale.getDefault()).format(line.what.day),
+        days = ChronoUnit.DAYS.between(LocalDate.now(), line.what.day).toInt(),
+        amount = line.what.amountMinor?.let(::taka),
+        remindOf = line.what.day.takeIf { ComingUp.remindAt(it, System.currentTimeMillis()) != null },
+        reminder = line.ids.firstNotNullOfOrNull(reminders::get),
+    )
 
     private data class DetailsKey(
         val parcel: Pair<Long, String>?,
@@ -410,6 +452,10 @@ class InboxViewModel(
                 viewModelScope.launch { conversations.known(event.threadId)?.let { hidden.hide(it) } }
             }
 
+            is InboxEvent.ToggleReminder -> {
+                viewModelScope.launch { toggleReminder(event.row) }
+            }
+
             is InboxEvent.MarkRead -> {
                 viewModelScope.launch { everyThread(event.threadIds).forEach { messages.markRead(it) } }
             }
@@ -440,6 +486,18 @@ class InboxViewModel(
         index.upToDate.first { it }
         val expired = smart.expired(settings.settings.first(), System.currentTimeMillis())
         for ((kind, ids) in expired) delete(kind, ids)
+    }
+
+    private suspend fun toggleReminder(row: ComingUpRow) {
+        if (row.reminder != null) {
+            row.messageIds.forEach { reminders.cancel(it) }
+        } else {
+            // Worked out now: the time shown when the list was read may have passed.
+            val at = row.remindOf?.let { ComingUp.remindAt(it, System.currentTimeMillis()) } ?: return
+            val id = row.messageIds.first()
+            // A reminder keeps the text's own Android thread, not the merged chat's.
+            messages.threadOf(id)?.let { reminders.set(id, it, at) }
+        }
     }
 
     private suspend fun delete(

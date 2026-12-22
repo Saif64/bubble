@@ -147,6 +147,8 @@ data class InboxUiState(
     val bill: BillLine? = null,
     /** v2.5.1: each bank account's and wallet's last balance, newest first. */
     val balances: List<BalanceRow> = emptyList(),
+    /** v2.6: the days ahead that texts name, soonest first. */
+    val comingUp: List<ComingUpRow> = emptyList(),
 )
 
 /** One account's last balance as the balances card shows it (v2.5.1). */
@@ -228,6 +230,11 @@ sealed interface InboxEvent {
     ) : InboxEvent
 
     data object UndoDelete : InboxEvent
+
+    /** The bell on a Coming up line: sets its reminder, or takes it away. */
+    data class ToggleReminder(
+        val row: ComingUpRow,
+    ) : InboxEvent
 
     /** "Call" on a delivery's big card. */
     data class Call(
