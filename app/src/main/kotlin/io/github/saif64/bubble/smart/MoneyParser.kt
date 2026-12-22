@@ -17,12 +17,19 @@ internal object MoneyParser {
     private const val NUMBER = """[0-9](?:[0-9,]*[0-9])?(?:\.[0-9]+)?"""
 
     private val prefixed = Regex("""(?:(?<![A-Za-z])(?:tk|bdt|taka)\.?|৳)[\s:]*($NUMBER)""", RegexOption.IGNORE_CASE)
-    private val suffixed = Regex("""($NUMBER)\s*(?:/-|(?:tk|bdt|taka)(?![A-Za-z])|টাকা)""", RegexOption.IGNORE_CASE)
 
-    /** An amount right after one of these is a fee, a charge or a balance, not the money that moved. */
+    // In "bill for Nov-2026 Tk 2,340" the amount is after the "Tk", not before it.
+    private val suffixed =
+        Regex(
+            """($NUMBER)\s*(?:/-|(?:tk|bdt|taka)(?![A-Za-z])(?!\.?[\s:]*(?:[1-9]|0\.))|টাকা)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** An amount right after one of these is a fee, a balance or a card's minimum, not the money that moved. */
     private val secondaryLabel =
         Regex(
-            """(?:(?<![a-z])(?:fee|fees|charge|charges|vat|balance|bal|avl|available|limit)|ফি|চার্জ|ভ্যাট|ব্যালেন্স|ব্যালান্স)[\s:.-]*(?:is\s*)?$""",
+            """(?:(?<![a-z])(?:fee|fees|charge|charges|vat|balance|bal|avl|available|limit""" +
+                """|min(?:imum)?(?: payment| amount)?(?: due| payable)|minimum(?: payment| amount)?)|ফি|চার্জ|ভ্যাট|ব্যালেন্স|ব্যালান্স)[\s:.-]*(?:is\s*)?$""",
         )
 
     // At the same position the first alternative wins, so "payment received" beats "payment".
@@ -30,11 +37,60 @@ internal object MoneyParser {
         """payment received|received payment|money received|received|credited|cash[ -]?in|deposit(?:ed)?|add(?:ed)? money|refund(?:ed)?"""
     private const val OUT =
         """send money|sent|cash[ -]?out|payment|paid|debited|purchase|recharge|withdrawn|withdrawal|transferred|bill"""
-    private const val IN_BN = """পেয়েছেন|ক্যাশ ইন|জমা|ক্রেডিট|রিফান্ড|অ্যাড মানি"""
-    private const val OUT_BN = """সেন্ড মানি|ক্যাশ আউট|পেমেন্ট|ডেবিট|পাঠিয়েছেন|রিচার্জ|উত্তোলন|বিল"""
+
+    // Without "কার্ড" after it: a bill for a credit card is no credit.
+    private const val IN_BN = """পেয়েছেন|ক্যাশ ইন|জমা|ক্রেডিট(?!\s*কার্ড)|রিফান্ড|অ্যাড মানি"""
+    private const val OUT_BN = """সেন্ড মানি|ক্যাশ আউট|পেমেন্ট|ডেবিট(?!\s*কার্ড)|পাঠিয়েছেন|রিচার্জ|উত্তোলন|বিল"""
     private val direction =
         Regex(
-            """(?<![a-z])(?:($IN)|($OUT))(?![a-z])|($IN_BN)|($OUT_BN)""",
+            eitherSpelling(
+                """(?<![a-z])(?:($IN)|($OUT))(?![a-z])|($IN_BN)|($OUT_BN)""",
+            ),
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** What a text says of another day or another case: "if the payment failed", "will be debited". */
+    private val unreal =
+        Regex(
+            """(?<![a-z])(?:(?:if|unless|in case)(?![a-z])[^.,;!?।]{0,80}|(?:will|shall|to) be(?: [a-z]+){0,2})""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** Money that came back, whatever the text says of the payment it was for. */
+    private val returned =
+        Regex(
+            """(?<![a-z])(?<!not |not been )(?:refunded|reversed|refund(?! request).{0,60} (?:received|credited|successful|completed|processed))(?![a-z])""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** No money moved. */
+    private val failed =
+        Regex(
+            eitherSpelling(
+                """(?<![a-z])(?:failed|unsuccessful|declined|rejected|insufficient""" +
+                    """|not (?:yet )?(?:been )?(?:successful|completed|processed|received|credited|debited|paid))(?![a-z])""" +
+                    """|could not be|ব্যর্থ|অসফল|হয়নি""",
+            ),
+            RegexOption.IGNORE_CASE,
+        )
+
+    /** A bill or a card statement asks for money; nothing is paid yet, unless the text also says so in [moved]. */
+    private val owed =
+        Regex(
+            eitherSpelling(
+                """(?<![a-z])(?:due(?! to)|outstanding|payable|last date|pay by|pay before)(?![a-z])|বকেয়া|শেষ তারিখ""",
+            ),
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val moved =
+        Regex(
+            eitherSpelling(
+                """(?<![a-z])(?:received|credited|debited|(?<!already )paid|successful|successfully|trx ?id|txn ?id""" +
+                    """|thank you for (?:your )?pay(?:ment|ing)""" +
+                    """|refunded|withdrawn|purchase|transferred|deposited)(?![a-z])|সফল|পেয়েছেন|(?:ডেবিট|ক্রেডিট)(?!\s*কার্ড)""" +
+                    """|পরিশোধিত|পরিশোধ (?:করা )?হয়েছে|পরিশোধ করেছেন|জমা হয়েছে""",
+            ),
             RegexOption.IGNORE_CASE,
         )
 
@@ -56,15 +112,19 @@ internal object MoneyParser {
         (prefixed.findAll(text) + suffixed.findAll(text))
             .sortedBy { it.range.first }
             .firstOrNull { m ->
-                val before = text.substring(max(0, m.range.first - 16), m.range.first).lowercase()
+                val before = text.substring(max(0, m.range.first - 32), m.range.first).lowercase()
                 !secondaryLabel.containsMatchIn(before)
             }
 
     /** Where the main amount sits in [text], currency included, and its value in poisha: for highlighting it. */
     fun mainAmount(text: String): Pair<IntRange, Long>? = mainMatch(text)?.let { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
 
+    /** Null when the text doesn't say, and when no money moved: a payment that failed, or a bill still to pay. */
     private fun direction(text: String): MoneyDirection? {
-        val m = direction.find(text) ?: return null
+        val stated = unreal.replace(text, "")
+        if (returned.containsMatchIn(stated)) return MoneyDirection.In
+        if (failed.containsMatchIn(stated) || (owed.containsMatchIn(stated) && !moved.containsMatchIn(stated))) return null
+        val m = direction.find(stated) ?: return null
         return if (m.groups[1] != null || m.groups[3] != null) MoneyDirection.In else MoneyDirection.Out
     }
 

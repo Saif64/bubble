@@ -12,3 +12,12 @@ fun normalizeDigits(text: String): String {
     }
     return String(chars)
 }
+
+/**
+ * [pattern] for texts that write য় and ড় as one character or as a letter and a dot: phones and banks send both, and
+ * a regex compares characters.
+ */
+internal fun eitherSpelling(pattern: String): String =
+    pattern
+        .replace("\u09AF\u09BC", "(?:\u09AF\u09BC|\u09DF)")
+        .replace("\u09A1\u09BC", "(?:\u09A1\u09BC|\u09DC)")
