@@ -23,6 +23,7 @@
     <string name="inbox_search_messages">Search messages</string>
     <string name="inbox_new">New</string>
     <string name="code_from">Code from %1$s</string>
+    <string name="code_purpose">%1$s to %2$s</string>
     <string name="code_copy">Copy</string>
     <string name="code_delete">Delete</string>
     <string name="code_open">Open the message</string>

@@ -23,6 +23,7 @@ import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.CodePurposes
 import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Notices
@@ -705,6 +706,7 @@ class InboxViewModel(
         code = meta.code.orEmpty(),
         remainingMs = (message.date + FRESH_CODE_MS - now).coerceAtMost(FRESH_CODE_MS),
         copied = message.id in done,
+        purpose = CodePurposes.read(message.address, message.body),
     )
 
     /** A chat is muted when every Android thread behind it is (ADR-008), as the mute action reads it. */
