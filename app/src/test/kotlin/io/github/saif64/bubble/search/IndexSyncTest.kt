@@ -190,5 +190,7 @@ class IndexSyncTest {
             assertEquals(mapOf(7L to 250L, 8L to 400L), meta.newestPayments().first().associate { it.threadId to it.amountMinor })
             assertEquals(mapOf("In" to 400L, "Out" to 250L), meta.moneySince(20).first().associate { it.direction to it.total })
             assertEquals(listOf(3L), meta.newestCodes().first().map { it.providerId })
+            // Money today counts what came before the newest text, which it adds itself (ADR-016).
+            assertEquals(mapOf("Out" to 250L), meta.moneyBetween(20, 40).associate { it.direction to it.total })
         }
 }

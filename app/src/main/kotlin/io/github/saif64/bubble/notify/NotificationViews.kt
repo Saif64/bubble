@@ -51,6 +51,49 @@ class NotificationArtist(
         }
     }
 
+    /**
+     * Whether [draw] has a card of its own for this text: a code's ticket or a bank text's receipt. Chats are left to
+     * Android's conversation style (ADR-016), which keeps the Conversations section, bubbles and priority.
+     */
+    fun draws(smart: SmartResult): Boolean =
+        (smart.category == SmartCategory.Codes && smart.code != null) ||
+            (smart.category == SmartCategory.Money && smart.amountMinor != null)
+
+    /**
+     * Money today (ADR-016): the day's money in and out as one card, with the newest text under it. [newest] is
+     * "bKash · Received ৳2,500"; [text] is a low balance warning or the newest text's first sentence.
+     */
+    fun moneyToday(
+        inMinor: Long,
+        outMinor: Long,
+        newest: String,
+        text: String,
+    ): NotificationViews {
+        val label = context.getString(R.string.money_today)
+        val moneyIn = signedTaka(inMinor, MoneyDirection.In.name)
+        val moneyOut = signedTaka(outMinor, MoneyDirection.Out.name)
+        val inPicture = number(moneyIn)
+        val outPicture = number(moneyOut)
+
+        fun fill(layout: Int) =
+            views(layout).apply {
+                setImageViewBitmap(R.id.notify_number_in, inPicture)
+                setContentDescription(R.id.notify_number_in, context.getString(R.string.money_today_in, taka(inMinor)))
+                setImageViewBitmap(R.id.notify_number, outPicture)
+                setContentDescription(R.id.notify_number, context.getString(R.string.money_today_out, taka(outMinor)))
+            }
+        val small = fill(R.layout.notify_money_today)
+        small.setTextViewText(R.id.notify_name, label)
+        small.setTextViewText(R.id.notify_detail, newest)
+        small.fit(R.id.notify_name, 14f)
+        small.fit(R.id.notify_detail, 12f)
+        val big = fill(R.layout.notify_money_today_big)
+        big.setTextViewText(R.id.notify_detail, label)
+        big.setTextViewText(R.id.notify_fields, newest)
+        big.setTextViewText(R.id.notify_text, text)
+        return NotificationViews(small, big)
+    }
+
     fun bubbles(
         name: String,
         avatar: Bitmap,
