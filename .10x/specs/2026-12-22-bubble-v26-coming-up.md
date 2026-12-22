@@ -1,6 +1,6 @@
 # Bubble v2.6: Coming up, and three fixes
 
-**Released as 2.6.0** with the fixes below and the reader behind Coming up (PRs 9 to 14). The Coming up card in For you and the bell's new line are on `wip/record-coming-up`, not in 2.6.0.
+**Released as 2.6.0:** the fixes below and the reader behind Coming up (PRs 9 to 14), and the Coming up card with the bell's line (from `wip/record-coming-up`, in the 2.6.0 PR).
 
 **Asked for:** 2026-12-22 by the owner, who picked Coming up as the favourite from the v2.3 boards. Built in the v2.5 look.
 

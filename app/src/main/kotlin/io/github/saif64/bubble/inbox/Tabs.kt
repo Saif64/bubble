@@ -352,9 +352,13 @@ private fun LazyListScope.forYou(
         }
     }
     // A bill Coming up already lists isn't shown twice; another bill from the same sender still is.
+    val billThread =
+        tabs.widgets.bill
+            ?.item
+            ?.threadId
     val listed =
         ahead.any {
-            it.threadId == tabs.widgets.bill?.item?.threadId &&
+            it.threadId == billThread &&
                 it.kind == UpcomingKind.Due &&
                 (bill?.amount == null || bill.amount == it.amount)
         }
