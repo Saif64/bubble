@@ -352,8 +352,9 @@ class Notifier(
             if (at >= 0) text.setSpan(StyleSpan(Typeface.BOLD), at, at + code.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val amount = smart.amountMinor
-        if (smart.category == SmartCategory.Money && amount != null) {
-            val verb = if (smart.direction == MoneyDirection.Out) R.string.notify_money_out else R.string.notify_money_in
+        val direction = smart.direction
+        if (smart.category == SmartCategory.Money && amount != null && direction != null) {
+            val verb = if (direction == MoneyDirection.Out) R.string.notify_money_out else R.string.notify_money_in
             val summary = context.getString(verb, taka(amount))
             text.insert(0, "$summary · ")
             text.setSpan(StyleSpan(Typeface.BOLD), 0, summary.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
