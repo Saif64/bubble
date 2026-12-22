@@ -46,6 +46,7 @@ fun ProfileRoute(
     onDeleted: () -> Unit,
     onHidden: () -> Unit,
     onMedia: () -> Unit = {},
+    onOpen: (threadId: Long) -> Unit = {},
 ) {
     val vm =
         viewModel(key = "profile/$threadId") {
@@ -59,6 +60,7 @@ fun ProfileRoute(
                 graph.notifier,
                 graph.search,
                 graph.io,
+                graph::moneyWith,
             )
         }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -145,6 +147,10 @@ fun ProfileRoute(
 
                 ProfileEvent.Search -> {
                     onSearch()
+                }
+
+                is ProfileEvent.OpenChat -> {
+                    onOpen(event.threadId)
                 }
 
                 // shortcut: bubble colour (screen 24, slice 11) and photos & links (screen 21, slice 12b).
