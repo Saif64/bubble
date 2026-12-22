@@ -49,10 +49,22 @@ internal object CodeExtractor {
     /** The year of "24-Dec-2026" isn't a code; the code in "Dear Marium, 482913" is. */
     private val monthBefore = Regex("""(?<![a-z])(?:$MONTH)[\s,.'-]*$""")
 
+    private val meterWords = Regex("""(?<![a-z])(?:tokens?|meter|prepaid)(?![a-z])|টোকেন|মিটার""", RegexOption.IGNORE_CASE)
+    private val meterToken = Regex("""(?<![0-9])(?:[0-9]{4}[ -]?){4}[0-9]{4}(?![0-9])""")
+
+    /** A prepaid meter's 20-digit token as the meter takes it, one per line when a text carries several; null without one. */
+    fun meterToken(text: String): String? =
+        meterToken
+            .findAll(text)
+            .joinToString("\n") { it.value.filter(Char::isDigit) }
+            .takeIf { it.isNotEmpty() && meterWords.containsMatchIn(text) }
+
     fun extract(
         sender: String,
         text: String,
     ): String? {
+        // Four digits of a meter token aren't a code, and a token mustn't be deleted with old codes.
+        if (meterToken(text) != null) return null
         val tokens =
             token
                 .findAll(text)

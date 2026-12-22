@@ -18,6 +18,16 @@ class CodeExtractorTest {
 
     @Test fun colonRightBeforeCode() = assertEquals("88213", extract("OTP:88213"))
 
+    @Test fun aMeterToken_isReadWhole_andIsntACode() {
+        val digits = "38174405229671508834"
+        val spaced = "Meter 0123, Token: 3817 4405 2296 7150 8834. PIN not needed"
+        assertEquals(digits, CodeExtractor.meterToken(spaced))
+        assertEquals(digits, CodeExtractor.meterToken("Your prepaid token is 3817-4405-2296-7150-8834"))
+        assertEquals("$digits\n$digits", CodeExtractor.meterToken("Tokens: $digits, $digits"))
+        assertNull(extract(spaced, sender = "DESCO"))
+        assertNull(CodeExtractor.meterToken("Reference $digits"))
+    }
+
     @Test fun theYearOfADate_isntACode() =
         assertNull(extract("Ticket confirmed. Journey Date: 24-Dec-2026, Seat B2", sender = "Shohoz"))
 
