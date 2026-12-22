@@ -106,20 +106,20 @@ class InboxViewModel(
     private val payments = smart.latestPayments().keepLast()
     private val month = smart.thisMonth().keepLast()
     private val copied = MutableStateFlow(emptySet<Long>())
-    private val pendingDelete = PendingDelete(viewModelScope) { messages.delete(listOf(it)) }
+    private val pendingDelete = PendingDelete(viewModelScope) { messages.delete(it.ids) }
 
     private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
     // Ticks every few seconds, and only while a ticket shows: enough for a bar that drains over five minutes.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ticket: StateFlow<Fresh> =
-        combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
-            Tickets(if (s.smartCodes) list else emptyList(), done, hidden)
+        combine(codes, settings.settings, copied, pendingDelete.waiting) { list, s, done, waiting ->
+            Tickets(if (s.smartCodes) list else emptyList(), done, waiting?.ids.orEmpty())
         }.transformLatest { t ->
             do {
                 val now = System.currentTimeMillis()
                 val state = freshCode(t.codes, now, t.hidden)?.toTicket(now, t.copied)
-                val count = t.codes.count { it.message.id > 0 && it.message.id != t.hidden && now - it.message.date < FRESH_CODE_MS }
+                val count = t.codes.count { it.message.id > 0 && it.message.id !in t.hidden && now - it.message.date < FRESH_CODE_MS }
                 emit(Fresh(state, count))
                 if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
@@ -247,11 +247,11 @@ class InboxViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.id, details, upcoming) { s, fresh, hidden, read, ahead ->
+        combine(inbox, ticket, pendingDelete.waiting, details, upcoming) { s, fresh, waiting, read, ahead ->
             s.copy(
                 home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
-                undo = hidden != null,
+                undo = waiting?.going == false,
                 parcel = read.parcel,
                 bill = read.bill,
                 balances = read.balances,
@@ -427,7 +427,7 @@ class InboxViewModel(
             }
 
             is InboxEvent.DeleteCode -> {
-                pendingDelete.start(event.id)
+                pendingDelete.start(Waiting(listOf(event.id)))
             }
 
             InboxEvent.UndoDelete -> {
@@ -640,7 +640,7 @@ class InboxViewModel(
     private data class Tickets(
         val codes: List<SmartMessage>,
         val copied: Set<Long>,
-        val hidden: Long?,
+        val hidden: List<Long>,
     )
 
     private fun SmartMessage.toTicket(

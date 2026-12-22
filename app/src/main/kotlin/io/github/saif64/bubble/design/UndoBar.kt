@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,9 @@ fun UndoBar(
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Keeps its words while it slides away.
+    val last = remember { arrayOf(message) }
+    if (visible) last[0] = message
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = visible,
@@ -49,7 +53,7 @@ fun UndoBar(
             horizontalArrangement = Arrangement.spacedBy(8.pt),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(message, style = BubbleType.Default.copy(fontSize = 15.ptSp), color = BubbleColors.OnInk)
+            Text(last[0], style = BubbleType.Default.copy(fontSize = 15.ptSp), color = BubbleColors.OnInk)
             Text(
                 stringResource(R.string.action_undo),
                 style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.Bold),
