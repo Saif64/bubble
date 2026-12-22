@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import io.github.saif64.bubble.BubbleApp
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.BlockType
+import io.github.saif64.bubble.newmessage.NewMessageViewModel
 import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.smart.CodePurpose
 import io.github.saif64.bubble.testing.FakeTelephony
@@ -163,6 +164,35 @@ class SentCodeTest {
         }
         assertNull(chat.codes.asking.value)
         assertEquals(2, sentTexts().size)
+    }
+
+    @Test
+    fun aNewMessage_asksToo() {
+        store.sms("CITY BANK", body, now)
+        val message =
+            NewMessageViewModel(
+                graph.contacts,
+                graph.messages,
+                graph.sender,
+                graph.sims,
+                graph.scheduler,
+                graph.mms,
+                app.contentResolver,
+                graph.settings,
+                Dispatchers.IO,
+                graph::codeIn,
+                listOf(to),
+                "482913",
+            )
+        screen.launch { message.state.collect {} }
+        until { message.state.value.canSend }
+        message.send {}
+        until { message.codes.asking.value != null }
+        assertEquals("482913", message.draft.text.toString())
+        assertEquals(emptyList<String>(), sentTexts())
+        message.sendAnyway {}
+        until { sentTexts().isNotEmpty() }
+        assertEquals(listOf("482913"), sentTexts())
     }
 
     @Test

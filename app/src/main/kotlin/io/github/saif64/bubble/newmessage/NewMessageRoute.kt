@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.chat.AttachOverlay
+import io.github.saif64.bubble.chat.SentCodeSheet
 import io.github.saif64.bubble.chat.rememberAttachState
 import io.github.saif64.bubble.chat.rememberVoiceInput
 import io.github.saif64.bubble.data.AppSettings
@@ -57,12 +58,14 @@ fun NewMessageRoute(
                 resolver,
                 graph.settings,
                 graph.io,
+                graph::codeIn,
                 to,
                 body,
             )
         }
     var later by remember { mutableStateOf<SendLater?>(null) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val sentCode by vm.codes.asking.collectAsStateWithLifecycle()
     val voice = rememberVoiceInput(vm.draft)
     // The picker grants read access to the one number chosen, so no contacts permission is needed for it.
     val picker =
@@ -128,6 +131,7 @@ fun NewMessageRoute(
             onQuickReply = { vm.draft.setTextAndPlaceCursorAtEnd(it) },
             onEditReplies = onEditReplies,
         )
+        sentCode?.let { SentCodeSheet(it, onSend = { vm.sendAnyway(onSent) }, onCancel = vm.codes::cancel) }
         later?.let { chosen ->
             SendLaterOverlay(chosen, onChange = { later = it }, onSave = { vm.schedule(it, onSent) })
         }
