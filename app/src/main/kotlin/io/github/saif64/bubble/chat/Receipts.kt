@@ -201,6 +201,8 @@ private sealed interface Line {
         val item: ReceiptItem,
         val first: Boolean,
         val last: Boolean,
+        /** In full, in place of its row. */
+        val open: Boolean,
     ) : Line {
         override val key = "r/${item.id}"
     }
@@ -216,7 +218,10 @@ private sealed interface Line {
 private fun linesOf(
     older: List<ReceiptItem>,
     latest: ReceiptItem?,
+    opened: Long?,
 ): List<Line> {
+    // Texts without an amount and the receipt open in full break the card, so its ends are rounded around them.
+    fun isRow(r: ReceiptItem?) = r != null && r.amount.isNotEmpty() && r.id != opened
     val lines = mutableListOf<Line>()
     var i = 0
     while (i < older.size) {
@@ -234,8 +239,7 @@ private fun linesOf(
                 if (r.amount.isEmpty()) {
                     Line.Plain(r)
                 } else {
-                    // Texts without an amount break the card, so its ends are rounded around them.
-                    Line.Receipt(r, first = j == 0 || day[j - 1].amount.isEmpty(), last = day.getOrNull(j + 1)?.amount.isNullOrEmpty())
+                    Line.Receipt(r, first = !isRow(day.getOrNull(j - 1)), last = !isRow(day.getOrNull(j + 1)), open = r.id == opened)
                 }
         }
         i = end
@@ -252,7 +256,7 @@ internal fun ReceiptList(
     receipts: List<ReceiptItem>,
     padding: PaddingValues,
     onCopy: (String) -> Unit,
-    onOriginal: () -> Unit,
+    onOriginal: (id: Long) -> Unit,
     modifier: Modifier = Modifier,
     money: MoneySummary? = null,
     filter: String = ReceiptFilter.ALL,
@@ -272,9 +276,11 @@ internal fun ReceiptList(
     }
     val shown = remember(receipts, filter) { receipts.filter { ReceiptFilter.keeps(filter, it) } }
     val latest = shown.firstOrNull { it.amount.isNotEmpty() }
+    // One older receipt at a time is open in full, for its details and to share it.
+    var opened by rememberSaveable { mutableStateOf<Long?>(null) }
     val lines =
-        remember(shown, latest) {
-            linesOf(shown.filter { it !== latest && (filter == ReceiptFilter.ALL || it.amount.isNotEmpty()) }, latest)
+        remember(shown, latest, opened) {
+            linesOf(shown.filter { it !== latest && (filter == ReceiptFilter.ALL || it.amount.isNotEmpty()) }, latest, opened)
         }
     LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = padding) {
         if (money?.balanceMinor != null) {
@@ -299,7 +305,7 @@ internal fun ReceiptList(
         if (latest != null) {
             item(key = "latest/${latest.id}") {
                 Box(Modifier.padding(horizontal = 16.pt)) {
-                    FullReceipt(latest, onCopy, onOriginal) { onOpen(ReceiptPages.share(latest.id)) }
+                    FullReceipt(latest, onCopy, { onOriginal(latest.id) }) { onOpen(ReceiptPages.share(latest.id)) }
                 }
             }
         }
@@ -308,7 +314,15 @@ internal fun ReceiptList(
                 when (line) {
                     is Line.Day -> DayHeading(line)
                     is Line.Plain -> Box(Modifier.padding(vertical = 6.pt)) { MessageBubble(line.item.text, outgoing = false) }
-                    is Line.Receipt -> ReceiptRow(line.item, line.first, line.last)
+                    is Line.Receipt -> {
+                        if (line.open) {
+                            FullReceipt(line.item, onCopy, { onOriginal(line.item.id) }, onClose = { opened = null }) {
+                                onOpen(ReceiptPages.share(line.item.id))
+                            }
+                        } else {
+                            ReceiptRow(line.item, line.first, line.last) { opened = line.item.id }
+                        }
+                    }
                 }
             }
         }
@@ -602,14 +616,17 @@ private fun FullReceipt(
     receipt: ReceiptItem,
     onCopy: (String) -> Unit,
     onOriginal: () -> Unit,
+    onClose: (() -> Unit)? = null,
     onShare: () -> Unit,
 ) {
+    val close = stringResource(R.string.receipt_close)
     var copied by rememberSaveable(receipt.id) { mutableStateOf(false) }
     Column(
         Modifier
             .padding(bottom = 16.pt)
             .fillMaxWidth()
             .then(cardSurface())
+            .then(if (onClose == null) Modifier else Modifier.clickable(onClickLabel = close, onClick = onClose))
             .padding(18.pt),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.pt)) {
@@ -780,12 +797,13 @@ private fun DayHeading(day: Line.Day) {
     }
 }
 
-/** One older receipt: a row in its day's card. */
+/** One older receipt: a row in its day's card. A tap opens it in full. */
 @Composable
 private fun ReceiptRow(
     receipt: ReceiptItem,
     first: Boolean,
     last: Boolean,
+    onOpen: () -> Unit,
 ) {
     val top = if (first) 24.pt else 0.dp
     val bottom = if (last) 24.pt else 0.dp
@@ -793,7 +811,8 @@ private fun ReceiptRow(
         Modifier
             .padding(bottom = if (last) 6.pt else 0.dp)
             .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-            .background(BubbleColors.Surface),
+            .background(BubbleColors.Surface)
+            .clickable(onClickLabel = stringResource(R.string.receipt_open), role = Role.Button, onClick = onOpen),
     ) {
         if (!first) HorizontalDivider(thickness = 1.pt, color = BubbleColors.Separator)
         Row(
