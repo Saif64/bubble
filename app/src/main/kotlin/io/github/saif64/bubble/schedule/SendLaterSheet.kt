@@ -130,9 +130,25 @@ fun pickDateTime(
 ) {
     val zone = ZoneId.systemDefault()
     val start = Instant.ofEpochMilli(from).atZone(zone)
-    DatePickerDialog(context, { _, y, m, d ->
+    pickDate(context, start.toLocalDate()) { day ->
         TimePickerDialog(context, { _, h, min ->
-            onPicked(ZonedDateTime.of(LocalDate.of(y, m + 1, d), LocalTime.of(h, min), zone).toInstant().toEpochMilli())
+            onPicked(ZonedDateTime.of(day, LocalTime.of(h, min), zone).toInstant().toEpochMilli())
         }, start.hour, start.minute, DateFormat.is24HourFormat(context)).show()
-    }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+    }
+}
+
+/** Android's own date picker, starting from [day]; days before [first] or after [last] can't be chosen. */
+fun pickDate(
+    context: Context,
+    day: LocalDate,
+    first: LocalDate? = null,
+    last: LocalDate? = null,
+    onPicked: (LocalDate) -> Unit,
+) {
+    fun millis(date: LocalDate) = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    DatePickerDialog(context, { _, y, m, d -> onPicked(LocalDate.of(y, m + 1, d)) }, day.year, day.monthValue - 1, day.dayOfMonth)
+        .apply {
+            first?.let { datePicker.minDate = millis(it) }
+            last?.let { datePicker.maxDate = millis(it) }
+        }.show()
 }
