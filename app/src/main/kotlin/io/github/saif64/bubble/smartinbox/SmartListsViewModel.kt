@@ -124,7 +124,11 @@ class SmartListsViewModel(
         return FeesYear(
             year = LocalDate.now().year.toString(),
             total = taka(all.sumOf { it.amountMinor }),
-            kinds = FeeKind.entries.map { it to sum(it) }.filter { it.second > 0 }.map { (kind, minor) -> kind to taka(minor) },
+            kinds =
+                FeeKind.entries
+                    .map { it to sum(it) }
+                    .filter { it.second > 0 }
+                    .map { (kind, minor) -> kind to taka(minor) },
             rows =
                 texts.map { (m, fees) ->
                     val who = sender(m.address)

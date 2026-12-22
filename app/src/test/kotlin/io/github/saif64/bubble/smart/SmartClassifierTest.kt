@@ -199,7 +199,8 @@ class SmartClassifierTest {
         }
         listOf(
             "SHOHOZ" to "Your ticket is confirmed: Dhaka to Sylhet, 10 Jan 2027 10:30 PM, Coach 5021, seat B3. PNR 8XK2QF. Call 16374",
-            "BRAC BANK" to "BDT 12,500.00 debited from A/C 1234***7890 for loan EMI. Never share OTP or PIN. For any query please call at 16221.",
+            "BRAC BANK" to
+                "BDT 12,500.00 debited from A/C 1234***7890 for loan EMI. Never share OTP or PIN. For any query please call at 16221.",
             "BDTICKETS" to "Your ticket is confirmed: Dhaka to Sylhet, 10 Jan 2027. Fare Tk 1800, Discount Tk 100. PNR 8XK2QF.",
             "CITYBANK" to "Statement of card 4412***1234: Total due BDT 12,500.00, due date 10 Jan 2027. Pay by bKash & enjoy 5% cashback.",
             "LABAID" to "Your appointment with Dr. Karim is confirmed for 10 Jan 2027. Follow-up visit within 30 days is free.",

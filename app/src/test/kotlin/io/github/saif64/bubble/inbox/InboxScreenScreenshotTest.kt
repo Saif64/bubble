@@ -319,8 +319,7 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightQuestions() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withQuestions, {}) }
+    fun inbox_412x915_lightQuestions() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withQuestions, {}) }
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
@@ -429,8 +428,7 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_cleanUp() =
-        compose.snap(fontScale = 1.3f) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+    fun inbox_360x800_font130_cleanUp() = compose.snap(fontScale = 1.3f) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
 
     private val cleaning = withCleanUp.copy(cleaning = true)
 
@@ -445,8 +443,7 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_cleanUpSheet() =
-        compose.snap(fontScale = 1.3f) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+    fun inbox_360x800_font130_cleanUpSheet() = compose.snap(fontScale = 1.3f) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
@@ -505,8 +502,7 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_codePurpose() =
-        compose.snap(fontScale = 1.3f) { InboxScreen(ticketFor("মেঘনা সুপারশপ ধানমন্ডি শাখা"), {}) }
+    fun inbox_360x800_font130_codePurpose() = compose.snap(fontScale = 1.3f) { InboxScreen(ticketFor("মেঘনা সুপারশপ ধানমন্ডি শাখা"), {}) }
 
     @Test
     @Config(qualifiers = PHONE)

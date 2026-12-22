@@ -31,14 +31,16 @@ object Fees {
         Regex(
             eitherSpelling(
                 """(?<![a-z\u0980-\u09FF])(?:""" +
-                    """((?:$TERM\s+)?(?:(?:credit|debit|prepaid|visa)\s+){0,2}$NOT_ANOTHERS(?:card|কার্ড|কার্ডের)\s+(?:$TERM\s+){0,3}$FEE""" +
+                    """((?:$TERM\s+)?(?:(?:credit|debit|prepaid|visa)\s+){0,2}""" +
+                    """$NOT_ANOTHERS(?:card|কার্ড|কার্ডের)\s+(?:$TERM\s+){0,3}$FEE""" +
                     """|(?<!card )$NOT_ANOTHERS(?:annual|yearly|renewal|late\s+payment|বার্ষিক)\s+(?:fees?|ফি))""" +
                     """|((?:sms|এস\s?এম\s?এস)\s+(?:(?:banking|alerts?|notification|service""" +
                     """|ব্যাংকিং|এলার্ট|অ্যালার্ট|সার্ভিস)\s+){0,3}$FEE""" +
                     """|$FEE\s+(?:for|of)\s+sms)""" +
                     """|(excise(?:\s+duty)?|(?:আবগারি|এক্সাইজ)(?:\s+(?:শুল্ক|ডিউটি))?)""" +
                     """|((?:$ACCOUNT\s+)?(?:$PERIOD\s+)?""" +
-                    """(?<!(?:flat|apartment|building|society) )(?:maintenance|service|ledger|cheque\s?book|statement|রক্ষণাবেক্ষণ|মেইনটেন্যান্স|সার্ভিস|চেক\s?বই)\s+$FEE""" +
+                    """(?<!(?:flat|apartment|building|society) )(?:maintenance|service|ledger|cheque\s?book""" +
+                    """|statement|রক্ষণাবেক্ষণ|মেইনটেন্যান্স|সার্ভিস|চেক\s?বই)\s+$FEE""" +
                     """|$ACCOUNT\s+(?:$PERIOD\s+)?$FEE)""" +
                     """|((?:transfer|beftn|npsb|rtgs|eft|atm|withdrawal|cash[- ]?out|send\s?money""" +
                     """|ট্রান্সফার|ক্যাশ\s?আউট|সেন্ড\s?মানি|উত্তোলন)""" +
