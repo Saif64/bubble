@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.7.0 rethinks bank receipts: your balance now comes first, card payments that the text doesn't call spending are read from the balance and counted, and each bank or wallet gets a balance trail that flags a missing text, a page of where the money went, and receipts you can share as a picture. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.8.0 answers more of the everyday questions from the texts you already have: which services your operator charges for and how to stop them, what went between you and a person this year, what a code is for, who still waits for a reply, and what the bank took in fees. Search finds Bangla words typed in English letters. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
@@ -46,7 +46,11 @@ These are the approved design mockups, drawn with made-up people. To change one,
 - **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and last day to pay when the text gives them. A prepaid meter's whole token copies in one tap.
 - **Readable bank texts:** bKash, Nagad, bank, card and bill conversations open as receipts, balance first, with the original SMS one tap away. A card payment whose text doesn't say which way the money went is read from the balance before it. Shop names are tidied, and the receipts group by day.
 - **Balance trail and where it went:** each sender's balance over 7, 30 or 90 days, with a flag when a jump has no text behind it and a heads-up in the notification when a balance runs low; this month's spending by shop, against last month. A receipt shares as a picture, with the balance hidden unless you show it.
-- **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
+- **Money, answered:** the paid services your operator charges for, with a stop message ready for you to send; this year's bank fees; your money texts of any dates as a spreadsheet file; and, in a person's profile, what went between you and what they asked for.
+- **Careful with codes:** the ticket says what a code is for ("৳25,000 to Daraz"), and Bubble asks before you send a code that has just come.
+- **Needs a reply:** questions from people you read and didn't answer, in For you until you answer or tick them off.
+- **Clean up:** old offers and used-up codes go in one tap, with an Undo.
+- **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, `taka` finds `টাকা`, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
 - **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
 - **Yours to tweak:** light, dark or black theme (Auto follows the phone), bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
