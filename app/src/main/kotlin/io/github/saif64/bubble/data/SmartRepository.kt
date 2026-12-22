@@ -89,6 +89,18 @@ class SmartRepository(
                 MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
             }.flowOn(io)
 
+    /**
+     * The day's money in and out from texts that came before [until]. Money today adds the newest text itself, since
+     * the index may or may not have it yet (ADR-016).
+     */
+    suspend fun todayBefore(until: Long): MoneyTotals =
+        withContext(io) {
+            val list = dao.moneyBetween(dayStart(until), until)
+
+            fun total(d: MoneyDirection) = list.find { it.direction == d.name }?.total ?: 0
+            MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
+        }
+
     /** True when exactly this amount has gone out since: the bill that asked for it is paid. */
     suspend fun paidSince(
         amountMinor: Long,
@@ -154,6 +166,19 @@ class SmartRepository(
         /** Hidden texts (ADR-014): in no list, ticket or total. */
         const val HIDDEN = "Hidden"
         private const val HOUR_MS = 60 * 60 * 1000L
+
+        /** Midnight at the start of the day [now] falls in. */
+        fun dayStart(
+            now: Long,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): Long =
+            Instant
+                .ofEpochMilli(now)
+                .atZone(zone)
+                .toLocalDate()
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
 
         /** Midnight on the first of the month [now] falls in. */
         fun monthStart(

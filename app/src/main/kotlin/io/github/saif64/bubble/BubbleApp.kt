@@ -13,6 +13,7 @@ import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MmsStore
+import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
@@ -299,7 +300,26 @@ class AppGraph(
             return
         }
         val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
-        notifier.onReceived(sms, threadId, saved, smart, options())
+        val today = if (saved) moneyToday(smart, sms.receivedAt) else null
+        notifier.onReceived(sms, threadId, saved, smart, options(), today)
+    }
+
+    /**
+     * The day's money with this text added (ADR-016), for Money today. Null when it isn't a payment with a direction,
+     * or the day's texts can't be read: it is then announced on its own, as before.
+     */
+    private suspend fun moneyToday(
+        result: SmartResult,
+        at: Long,
+    ): MoneyTotals? {
+        if (result.category != SmartCategory.Money) return null
+        val amount = result.amountMinor ?: return null
+        val direction = result.direction ?: return null
+        val before = runCatching { smart.todayBefore(at) }.getOrNull() ?: return null
+        return when (direction) {
+            MoneyDirection.In -> before.copy(moneyIn = before.moneyIn + amount)
+            MoneyDirection.Out -> before.copy(moneyOut = before.moneyOut + amount)
+        }
     }
 }
 

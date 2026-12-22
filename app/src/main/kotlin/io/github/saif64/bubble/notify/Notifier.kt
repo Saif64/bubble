@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -40,18 +41,25 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.initialOf
 import io.github.saif64.bubble.design.paletteOf
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.inbox.InboxTab
+import io.github.saif64.bubble.smart.CodeExtractor
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.smart.mobileIn
+import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.mms.MmsService
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Posts Bubble's notifications (spec §8, ADR-015): one conversation notification per thread on the channel its
@@ -86,7 +94,11 @@ class Notifier(
         )
     }
 
-    /** Announces a received SMS. When it couldn't be saved, the notification itself carries the full text. */
+    /**
+     * Announces a received SMS. When it couldn't be saved, the notification itself carries the full text. Living cards
+     * (ADR-016): a code counts down and leaves by itself, a bank text with [today]'s totals folds into Money today, and
+     * a parcel on its way becomes a Live Update on Android 16.
+     */
     fun onReceived(
         sms: IncomingSms,
         threadId: Long,
@@ -94,6 +106,8 @@ class Notifier(
         smart: SmartResult,
         /** The Notifications page's switches and the quick replies. */
         options: AppSettings = AppSettings(),
+        /** The day's money in and out, this text included; null when it isn't a payment or wasn't counted. */
+        today: MoneyTotals? = null,
     ) {
         if (saved && threadId in visibleThreads) return
         val contact = contacts.find(sms.address)
@@ -112,6 +126,11 @@ class Notifier(
             post(TAG_UNSAVED, sms.receivedAt.toInt(), builder.build())
             return
         }
+        if (smart.category == SmartCategory.Money && today != null && smart.amountMinor != null && smart.direction != null) {
+            moneyToday(sms, name, smart, today, options)
+            return
+        }
+        if (smart.category == SmartCategory.Deliveries && liveDelivery(sms, threadId, name, options)) return
         val avatar = avatar(name, contact.photoUri)
         val icon = IconCompat.createWithBitmap(avatar)
         val person =
@@ -137,7 +156,9 @@ class Notifier(
                 .setGroup(shortcut)
                 .setWhen(sms.receivedAt)
                 .setPublicVersion(publicVersion(channel, unread.size, options))
-                .drawn(isPriority(channel, shortcut)) { artist.draw(name, avatar, texts, smart) }
+        // Chats stay Android's conversation (ADR-016); codes and receipts get Bubble's card.
+        if (artist.draws(smart)) builder.drawn(isPriority(channel, shortcut)) { artist.draw(name, avatar, texts, smart) }
+        if (smart.category == SmartCategory.Codes && smart.code != null) countDown(builder, sms)
         if (smart.category == SmartCategory.Unknown && options.silentUnknown) builder.setSilent(true)
         when (smart.category) {
             SmartCategory.Codes -> {
@@ -235,6 +256,7 @@ class Notifier(
     /** A chat was hidden: takes its notification away, and its name out of the launcher and the share sheet. */
     fun forget(threadId: Long) {
         cancel(threadId)
+        manager.cancel(TAG_LIVE, threadId.toInt())
         ShortcutManagerCompat.removeLongLivedShortcuts(context, listOf(shortcutId(threadId)))
     }
 
@@ -269,6 +291,122 @@ class Notifier(
         val sound = channel.sound ?: return context.getString(R.string.profile_sound_none)
         return RingtoneManager.getRingtone(context, sound)?.getTitle(context)
     }
+
+    /**
+     * A code lives as long as its text says it is valid (ten minutes when it doesn't say): the header counts down and
+     * Android removes the card when time is up. Copying the code marks it read, which takes it away sooner.
+     */
+    private fun countDown(
+        builder: NotificationCompat.Builder,
+        sms: IncomingSms,
+    ) {
+        val now = System.currentTimeMillis()
+        val ends = sms.receivedAt + CodeLife.minutesIn(sms.body) * MINUTE_MS
+        val left = (ends - now).coerceAtLeast(MINUTE_MS)
+        builder
+            .setWhen(now + left)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setTimeoutAfter(left)
+    }
+
+    /**
+     * Money today: every bank text of the day folds into one card with the day's in and out, so a busy day leaves one
+     * notification instead of one per bank. It alerts for the day's first text and for a low balance; later texts
+     * update it quietly. It leaves at midnight, and a tap opens the Money tab.
+     */
+    private fun moneyToday(
+        sms: IncomingSms,
+        name: String,
+        smart: SmartResult,
+        today: MoneyTotals,
+        options: AppSettings,
+    ) {
+        val amount = smart.amountMinor ?: return
+        val low = lowBalance(sms.body, smart, options)
+        val verb = if (smart.direction == MoneyDirection.Out) R.string.notify_money_out else R.string.notify_money_in
+        val newest = "$name · ${context.getString(verb, taka(amount))}"
+        val totals = context.getString(R.string.money_today_totals, taka(today.moneyIn), taka(today.moneyOut))
+        val text = low?.let { context.getString(R.string.notify_low_balance, taka(it)) } ?: Notices.firstSentence(sms.body)
+        val builder =
+            NotificationCompat
+                .Builder(context, MONEY)
+                .setSmallIcon(BubbleIcons.Chat)
+                .setColor(accent(options))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true)
+                .setContentIntent(openMoney())
+                .setContentTitle(context.getString(R.string.money_today))
+                .setContentText(totals)
+                .setStyle(NotificationCompat.BigTextStyle().bigText("$totals\n$newest\n$text"))
+                .setWhen(sms.receivedAt)
+                .setOnlyAlertOnce(low == null)
+                .setTimeoutAfter(untilMidnight(System.currentTimeMillis()))
+                .setPublicVersion(publicVersion(MONEY, 1, options))
+                .drawn { artist.moneyToday(today.moneyIn, today.moneyOut, newest, text) }
+        post(TAG_MONEY_TODAY, 0, builder.build())
+    }
+
+    /**
+     * A parcel on its way becomes a Live Update on Android 16 (ADR-016): a chip in the status bar with the rider's code,
+     * and a progress card in Android's own look, which a Live Update must keep. The courier's "delivered" text takes it
+     * away; so does Android, three hours on. False when this text isn't one: it is then announced as usual.
+     */
+    private fun liveDelivery(
+        sms: IncomingSms,
+        threadId: Long,
+        name: String,
+        options: AppSettings,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return false
+        when (DeliveryStage.of(normalizeDigits(sms.body))) {
+            DeliveryStage.OnTheWay -> {}
+
+            DeliveryStage.Delivered -> {
+                manager.cancel(TAG_LIVE, threadId.toInt())
+                return false
+            }
+
+            null -> {
+                return false
+            }
+        }
+        val code = CodeExtractor.extract(sms.address, normalizeDigits(sms.body))
+        val style =
+            NotificationCompat
+                .ProgressStyle()
+                .setProgressSegments(List(STAGES) { NotificationCompat.ProgressStyle.Segment(STAGE_LENGTH) })
+                .setProgress(STAGE_LENGTH * 2)
+        val builder =
+            base(DELIVERIES, threadId, options)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setContentTitle(context.getString(R.string.notify_on_the_way, name))
+                .setContentText(Notices.firstSentence(sms.body))
+                .setStyle(style)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setRequestPromotedOngoing(true)
+                .setWhen(sms.receivedAt)
+                .setTimeoutAfter(LIVE_MS)
+                .setPublicVersion(publicVersion(DELIVERIES, 1, options))
+        if (code != null) {
+            builder.setShortCriticalText(code)
+            builder.addAction(copyAction(threadId, code))
+        }
+        mobileIn(sms.body)?.let { builder.addAction(callAction(threadId, it)) }
+        post(TAG_LIVE, threadId.toInt(), builder.build())
+        return true
+    }
+
+    private fun openMoney(): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            MONEY_TODAY_REQUEST,
+            MainActivity.openTab(context, InboxTab.Money),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     private fun base(
         channel: String,
@@ -351,12 +489,7 @@ class Notifier(
         options: AppSettings,
     ): CharSequence {
         val text = SpannableStringBuilder(body)
-        val low =
-            if (smart.category == SmartCategory.Money && options.lowBalanceAlert) {
-                ReceiptParser.parse(body).balanceMinor?.takeIf { it < options.lowBalanceMinor }
-            } else {
-                null
-            }
+        val low = lowBalance(body, smart, options)
         if (low != null) {
             val warning = context.getString(R.string.notify_low_balance, taka(low))
             text.insert(0, "$warning · ")
@@ -377,6 +510,18 @@ class Notifier(
         }
         return text
     }
+
+    /** The balance a bank text leaves, when it is under the user's line (v2.7); null otherwise or when switched off. */
+    private fun lowBalance(
+        body: String,
+        smart: SmartResult,
+        options: AppSettings,
+    ): Long? =
+        if (smart.category == SmartCategory.Money && options.lowBalanceAlert) {
+            ReceiptParser.parse(body).balanceMinor?.takeIf { it < options.lowBalanceMinor }
+        } else {
+            null
+        }
 
     private fun copyAction(
         threadId: Long,
@@ -534,10 +679,34 @@ class Notifier(
         private const val TAG_UNSAVED = "unsaved"
         private const val TAG_FAILED = "failed"
         private const val TAG_REMINDER = "reminder"
+        const val TAG_MONEY_TODAY = "money_today"
+        const val TAG_LIVE = "live"
+        private const val MONEY_TODAY_REQUEST = -2
+        private const val MINUTE_MS = 60_000L
+        private const val LIVE_MS = 3 * 60 * MINUTE_MS
+        private const val STAGES = 3
+        private const val STAGE_LENGTH = 100
         private const val MAX_MESSAGES = 8
         private const val AVATAR_PX = 128
 
         private fun shortcutId(threadId: Long) = "thread/$threadId"
+
+        /** From [now] to the next midnight, when Money today starts again. */
+        fun untilMidnight(
+            now: Long,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): Long {
+            val midnight =
+                Instant
+                    .ofEpochMilli(now)
+                    .atZone(zone)
+                    .toLocalDate()
+                    .plusDays(1)
+                    .atStartOfDay(zone)
+                    .toInstant()
+                    .toEpochMilli()
+            return midnight - now
+        }
 
         fun channelFor(category: SmartCategory) =
             when (category) {

@@ -8,11 +8,13 @@ import android.app.NotificationManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import io.github.saif64.bubble.BubbleApp
+import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.sms.IncomingSms
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -91,7 +93,7 @@ class NotifierTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    fun everyText_isDrawnByBubble_onTheStyleThatKeepsTheButtons() {
+    fun codesAndReceipts_areDrawnByBubble_chatsStayConversations() {
         for (category in SmartCategory.entries) {
             notifier.onReceived(
                 sms("01711000000", "Tk 500 and 482913"),
@@ -100,9 +102,59 @@ class NotifierTest {
                 SmartResult(category, code = "482913", amountMinor = 50_000),
             )
             val n = posted()!!
-            assertEquals("$category", "DecoratedCustomViewStyle", n.style())
-            assertTrue("$category", n.contentView != null && n.headsUpContentView != null && n.bigContentView != null)
+            if (category == SmartCategory.Codes || category == SmartCategory.Money) {
+                assertEquals("$category", "DecoratedCustomViewStyle", n.style())
+                assertTrue("$category", n.contentView != null && n.headsUpContentView != null && n.bigContentView != null)
+            } else {
+                // ADR-016: Android's conversation, which keeps the Conversations section, bubbles and priority.
+                assertEquals("$category", "MessagingStyle", n.style())
+                assertNull("$category", n.bigContentView)
+            }
         }
+    }
+
+    @Test fun code_countsDown_andLeavesWhenItsTextSaysItExpires() {
+        val now = System.currentTimeMillis()
+        notifier.onReceived(
+            IncomingSms("16216", "Your code is 482913. Valid for 5 minutes.", sentAt = now, receivedAt = now, subId = 1),
+            7,
+            saved = true,
+            SmartResult(SmartCategory.Codes, code = "482913"),
+        )
+        val n = posted()!!
+        assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertTrue(n.timeoutAfter in 4 * 60_000L..5 * 60_000L)
+    }
+
+    @Test fun bankTexts_foldIntoMoneyToday() {
+        val smart = SmartResult(SmartCategory.Money, amountMinor = 250_000, direction = MoneyDirection.In)
+        notifier.onReceived(
+            sms("bKash", "Cash In Tk 2,500.00 successful."),
+            7,
+            saved = true,
+            smart,
+            today = MoneyTotals(moneyIn = 1_250_000, moneyOut = 324_000),
+        )
+        assertNull(posted())
+        val n = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!
+        assertEquals(Notifier.MONEY, n.channelId)
+        assertEquals("Money today", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("In ৳12,500 · Out ৳3,240", n.lastText())
+        assertNotNull(n.contentIntent)
+        assertTrue(n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+    }
+
+    @Test fun untilMidnight_endsAtTheNextDay() {
+        val zone = java.time.ZoneId.of("Asia/Dhaka")
+        val tenPm =
+            java.time.LocalDate
+                .of(2026, 12, 22)
+                .atTime(22, 0)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        assertEquals(2 * 60 * 60_000L, Notifier.untilMidnight(tenPm, zone))
     }
 
     @Test fun aPriorityPerson_staysAConversation_soTheyRingThroughDoNotDisturb() {

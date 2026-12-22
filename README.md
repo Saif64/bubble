@@ -47,7 +47,7 @@ These are the approved design mockups, drawn with made-up people. To change one,
 - **Readable bank texts:** bKash, Nagad, bank, card and bill conversations open as receipts, balance first, with the original SMS one tap away. A card payment whose text doesn't say which way the money went is read from the balance before it. Shop names are tidied, and the receipts group by day.
 - **Balance trail and where it went:** each sender's balance over 7, 30 or 90 days, with a flag when a jump has no text behind it and a heads-up in the notification when a balance runs low; this month's spending by shop, against last month. A receipt shares as a picture, with the balance hidden unless you show it.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
-- **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
+- **Notifications that live:** chats are Android conversations, a code ticket counts down and leaves by itself, the day's bank texts fold into one Money today card, and a parcel on its way is a Live Update on Android 16.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
 - **Yours to tweak:** light, dark or black theme (Auto follows the phone), bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
 - **Bangla SMS done right:** shows, counts, searches and reads codes and amounts correctly.

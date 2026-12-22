@@ -1,6 +1,6 @@
 # ADR-015: Notifications draw their own content inside the conversation style
 
-**Status:** Accepted
+**Status:** Accepted; the chat part is superseded by ADR-016
 **Date:** 2026-12-15
 **Feature:** bubble-v22
 **Author:** 10x-Team (Architect + Staff Engineer)

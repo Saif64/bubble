@@ -327,6 +327,19 @@ interface MessageMetaDao {
     )
     fun moneySince(since: Long): Flow<List<DirectionTotal>>
 
+    /** [moneySince] between [since] and [until], read once: the day's money before the newest text (ADR-016). */
+    @Query(
+        "SELECT m.direction AS direction, SUM(m.amount_minor) AS total FROM message_meta m " +
+            "WHERE m.category = 'Money' AND m.date >= :since AND m.date < :until AND m.amount_minor IS NOT NULL AND NOT EXISTS (" +
+            "SELECT 1 FROM message_meta o WHERE o.category = 'Money' AND o.date BETWEEN m.date - 600000 AND m.date + 600000 " +
+            "AND o.amount_minor = m.amount_minor AND o.direction != m.direction AND o.counterparty != m.counterparty) " +
+            "GROUP BY m.direction",
+    )
+    suspend fun moneyBetween(
+        since: Long,
+        until: Long,
+    ): List<DirectionTotal>
+
     @Query(
         "SELECT EXISTS(SELECT 1 FROM message_meta WHERE category = 'Money' AND direction = 'Out' " +
             "AND amount_minor = :amountMinor AND date >= :since)",
