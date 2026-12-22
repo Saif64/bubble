@@ -22,8 +22,7 @@ class ComingUpListTest {
     private val graph = app.graph
     private val now = System.currentTimeMillis()
 
-    private fun inDays(days: Long) =
-        DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(LocalDate.now().plusDays(days))
+    private fun inDays(days: Long) = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(LocalDate.now().plusDays(days))
 
     /** Room must be read off the main thread, as in the app. */
     private fun <T> io(block: suspend () -> T): T {
