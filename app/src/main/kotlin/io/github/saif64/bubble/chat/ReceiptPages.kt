@@ -406,12 +406,16 @@ private fun SharePage(
                 },
         )
         PageCard(padding = 4.pt) {
-            ShareSwitch(stringResource(R.string.share_show_balance), stringResource(R.string.share_show_balance_note), showBalance) {
-                showBalance =
-                    it
-            }
+            ShareSwitch(
+                stringResource(R.string.share_show_balance),
+                stringResource(R.string.share_show_balance_note),
+                showBalance,
+                last = receipt.account.isEmpty() && receipt.trxId.isEmpty(),
+            ) { showBalance = it }
             if (receipt.account.isNotEmpty()) {
-                ShareSwitch(stringResource(R.string.share_show_account), null, showAccount) { showAccount = it }
+                ShareSwitch(stringResource(R.string.share_show_account), null, showAccount, last = receipt.trxId.isEmpty()) {
+                    showAccount = it
+                }
             }
             if (receipt.trxId.isNotEmpty()) {
                 ShareSwitch(stringResource(R.string.share_show_reference), null, showReference, last = true) { showReference = it }

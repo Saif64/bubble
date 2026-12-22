@@ -212,8 +212,11 @@ private sealed interface Line {
     }
 }
 
-/** The older receipts under days, each day with what it added up to. */
-private fun linesOf(older: List<ReceiptItem>): List<Line> {
+/** The older receipts under days, each day with what it added up to, the latest receipt's day counting it too. */
+private fun linesOf(
+    older: List<ReceiptItem>,
+    latest: ReceiptItem?,
+): List<Line> {
     val lines = mutableListOf<Line>()
     var i = 0
     while (i < older.size) {
@@ -221,7 +224,7 @@ private fun linesOf(older: List<ReceiptItem>): List<Line> {
         var end = i
         while (end < older.size && older[end].day == label) end++
         val day = older.subList(i, end)
-        val signed = day.filter { it.amountMinor != null && it.incoming != null }
+        val signed = (day + listOfNotNull(latest?.takeIf { it.day == label })).filter { it.amountMinor != null && it.incoming != null }
         if (label.isNotEmpty()) {
             val total = signed.sumOf { if (it.incoming == true) it.amountMinor ?: 0 else -(it.amountMinor ?: 0) }
             lines += Line.Day(label, total.takeIf { signed.isNotEmpty() })
@@ -271,7 +274,7 @@ internal fun ReceiptList(
     val latest = shown.firstOrNull { it.amount.isNotEmpty() }
     val lines =
         remember(shown, latest) {
-            linesOf(shown.filter { it !== latest && (filter == ReceiptFilter.ALL || it.amount.isNotEmpty()) })
+            linesOf(shown.filter { it !== latest && (filter == ReceiptFilter.ALL || it.amount.isNotEmpty()) }, latest)
         }
     LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = padding) {
         if (money?.balanceMinor != null) {
