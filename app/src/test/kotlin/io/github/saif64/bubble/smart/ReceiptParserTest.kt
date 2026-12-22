@@ -55,8 +55,24 @@ class ReceiptParserTest {
     }
 
     @Test
+    fun aRateOrAHotline_isNotAFee() {
+        assertEquals(null, parse("Cash Out Tk 1,000.00 successful. Now Cash Out charge 1.49% at your Priyo agent").feeMinor)
+        assertEquals(null, parse("Cash In Tk 500.00 successful, free of charge. 16247 for help").feeMinor)
+        assertEquals(500L, parse("Send Money Tk 500.00 successful. Fee: Tk. 5.00. Cash Out charge 1.49%").feeMinor)
+    }
+
+    @Test
     fun numbersAreMaskedAndNamesKept() {
         assertEquals("017••••512", maskParty("01712XXX512"))
         assertEquals("SHWAPNO", maskParty("SHWAPNO"))
+    }
+
+    @Test
+    fun aBareNumberAfterFee_isNotAFee() {
+        assertEquals(null, parse("Payment Tk 3,500.00 to 01712345678 successful. Ref service charge 3500").feeMinor)
+        assertEquals(null, parse("Annual Card Fee 2026 will be taken soon").feeMinor)
+        assertEquals(500L, parse("Send Money Tk 500.00 successful. Fee 5.00").feeMinor)
+        assertEquals(500L, parse("Send Money Tk 500.00 successful. Charge 5 Tk.").feeMinor)
+        assertEquals(500L, parse("সেন্ড মানি ৫০০ টাকা সফল। চার্জ ৫ টাকা").feeMinor)
     }
 }
