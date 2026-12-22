@@ -164,6 +164,35 @@ class MessageRepository(
             arrayOf(since.toString()),
         )
 
+    /**
+     * Received texts since [since] that name the number ending in [digits], its last ten, oldest first: what a person
+     * was paid is read from these (v2.8). In either script, and with or without the dash of "01712-345678".
+     */
+    fun textsNaming(
+        digits: String,
+        since: Long,
+    ): List<Message> {
+        val number = "%" + digits.take(4) + "%" + digits.drop(4) + "%"
+        val bangla = number.map { if (it == '%') it else '০' + it.digitToInt() }.joinToString("")
+        return query(
+            "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ? AND (${Sms.BODY} LIKE ? OR ${Sms.BODY} LIKE ?)",
+            arrayOf(since.toString(), number, bangla),
+        )
+    }
+
+    /** What came in on a chat since [since], oldest first. */
+    fun receivedSince(
+        threadIds: List<Long>,
+        since: Long,
+    ): List<Message> {
+        val ids = threadIds.joinToString(",")
+        return merge(
+            query("${Sms.THREAD_ID} IN ($ids) AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ?", arrayOf(since.toString())),
+            // The MMS tables keep seconds.
+            mms.load("thread_id IN ($ids) AND msg_box = 1 AND date >= ?", arrayOf((since / 1000).toString())),
+        )
+    }
+
     /** How many messages there are: a cheap sign that some were deleted. */
     fun count(): Int = resolver.countRows(Sms.CONTENT_URI) + mms.count()
 
