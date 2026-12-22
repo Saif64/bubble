@@ -25,6 +25,18 @@ class SnippetTest {
     }
 
     @Test
+    fun aBanglishWordMarksTheBanglaOneThatSoundsLikeIt() {
+        assertEquals("টাকার", highlighted("আপনার ৫০০ টাকার বিল", "taka"))
+        assertEquals("ভালো", highlighted("থাকা যাবে, সব ভালো তো?", "valo"))
+        // As typed comes first, but only as a word of its own: "Islami" isn't what was looked for.
+        assertEquals("taka", highlighted("টাকা মানে taka", "taka"))
+        assertEquals("আমি", highlighted("Islami Bank: আমি আসছি", "ami"))
+    }
+
+    @Test
+    fun theFirstWordTheTextHasIsMarked() = assertEquals("টাকা", highlighted("৫০০ টাকা পেয়েছেন", "bkash taka"))
+
+    @Test
     fun cutNeverStartsOnAVowelSign() {
         // 22 vowel signs put the plain cut position on a mark.
         val (text, _) = snippet("ক" + "ে".repeat(30) + " টিকেট", "টিকেট")
