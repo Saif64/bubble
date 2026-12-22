@@ -29,10 +29,12 @@ import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.scheduleLabel
+import io.github.saif64.bubble.smart.CodeExtractor
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
+import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.smartinbox.moneyKind
 import io.github.saif64.bubble.smartinbox.signedTaka
 import io.github.saif64.bubble.sms.Sim
@@ -382,7 +384,7 @@ class ChatViewModel(
                 id,
                 row.text,
                 row.outgoing,
-                code = smart?.code,
+                code = smart?.code ?: CodeExtractor.meterToken(normalizeDigits(row.text)),
                 amount = smart?.amountMinor?.let(::plainAmount),
                 reminded = row.reminded,
             )
