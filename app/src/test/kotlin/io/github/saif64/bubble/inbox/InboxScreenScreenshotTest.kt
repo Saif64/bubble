@@ -1,10 +1,15 @@
 package io.github.saif64.bubble.inbox
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -12,6 +17,7 @@ import androidx.compose.ui.test.swipeUp
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
@@ -334,6 +340,89 @@ class InboxScreenScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_selectFiltered() = compose.snap { InboxScreen(selecting.copy(filter = "Codes"), {}) }
+
+    /** v2.8: old offers and expired codes, with a long and a Bangla name. Names and numbers are made up. */
+    private val withCleanUp =
+        mockup.copy(
+            home =
+                home.copy(
+                    tabs =
+                        tabsOf(
+                            listOf(
+                                HomeChat(
+                                    ConversationItem(50, "Dhaka Electric Supply Company Limited", "Planned outage", "Mon", unread = false),
+                                    "Updates",
+                                ),
+                                HomeChat(
+                                    ConversationItem(
+                                        51,
+                                        "তিতাস গ্যাস ট্রান্সমিশন অ্যান্ড ডিস্ট্রিবিউশন",
+                                        "ডিসেম্বর মাসের বিল প্রস্তুত হয়েছে",
+                                        "Sun",
+                                        unread = false,
+                                    ),
+                                    "Bills",
+                                ),
+                                HomeChat(ConversationItem(14, "Shwapno", "Win a gift voucher!", "Fri", unread = false), "Promos"),
+                            ),
+                            scheduled = 0,
+                        ),
+                ),
+            cleanUp = mapOf(SmartCategory.Codes to 108, SmartCategory.Promos to 1212),
+        )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_cleanUp() = compose.snap { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightCleanUp() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_cleanUp() =
+        compose.snap(fontScale = 1.3f) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+
+    private val cleaning = withCleanUp.copy(cleaning = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_cleanUpSheet() = compose.snap { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightCleanUpSheet() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_cleanUpSheet() =
+        compose.snap(fontScale = 1.3f) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_cleanedUp() =
+        compose.snap(fontScale = 1.3f) {
+            InboxScreen(withCleanUp.copy(cleanUp = emptyMap(), undo = true, cleaned = 1320), {}, openTab = InboxTab.Other)
+        }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun theCleanUpButtonFollowsTheSwitches_andIsOffAtZero() {
+        val events = mutableListOf<InboxEvent>()
+        var state by mutableStateOf(withCleanUp)
+        compose.setContent { BubbleTheme { InboxScreen(state, events::add, openTab = InboxTab.Other) } }
+        compose.onNodeWithText("1212 old offers · 108 expired codes").performClick()
+        state = cleaning
+        compose.onNodeWithText("Delete 1320 texts").assertIsDisplayed()
+        compose.onNodeWithContentDescription("108 expired codes").performClick()
+        compose.onNodeWithText("Delete 1212 texts").performClick()
+        compose.onNodeWithContentDescription("1212 old offers").performClick()
+        compose.onNodeWithText("Delete 0 texts").assertIsNotEnabled().performClick()
+        assertEquals(listOf(InboxEvent.AskCleanUp, InboxEvent.CleanUp(setOf(SmartCategory.Promos))), events)
+    }
 
     private val withTicket = mockup.copy(ticket = CodeTicketState(11, 11, "16216", "482913", 4 * 60_000L + 1, copied = false))
 

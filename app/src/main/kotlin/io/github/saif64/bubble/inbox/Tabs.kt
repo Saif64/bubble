@@ -93,6 +93,7 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -156,6 +157,7 @@ internal fun TabbedHome(
             val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
             val balances = state.balances
             val comingUp = state.comingUp
+            val cleanUp = state.cleanUp
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
             // chat that shows on two pages could fly from the one you can't see (v2.5.1).
             CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
@@ -168,7 +170,7 @@ internal fun TabbedHome(
                             scope.launch { pager.animateScrollToPage(it.ordinal) }
                         }
                     } else {
-                        senderTab(tab, home, ticket, parcel, hidden, balances, onEvent)
+                        senderTab(tab, home, ticket, parcel, hidden, balances, cleanUp, onEvent)
                     }
                 }
             }
@@ -385,6 +387,7 @@ private fun LazyListScope.senderTab(
     parcel: Parcel?,
     hidden: Int?,
     balances: List<BalanceRow>,
+    cleanUp: Map<SmartCategory, Int>,
     onEvent: (InboxEvent) -> Unit,
 ) {
     if (tab == InboxTab.Money && balances.isNotEmpty()) {
@@ -423,6 +426,13 @@ private fun LazyListScope.senderTab(
                 }
                 Tile(BubbleIcons.Lock, stringResource(R.string.filter_hidden), hidden?.toString().orEmpty(), Modifier.weight(1f)) {
                     onEvent(InboxEvent.PickFilter(Filters.HIDDEN))
+                }
+            }
+        }
+        if (cleanUp.isNotEmpty()) {
+            item(key = "clean-up") {
+                WideWidget(BubbleIcons.Trash, stringResource(R.string.clean_up_title), cleanUpLine(cleanUp)) {
+                    onEvent(InboxEvent.AskCleanUp)
                 }
             }
         }

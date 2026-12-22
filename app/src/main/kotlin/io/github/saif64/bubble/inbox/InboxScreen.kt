@@ -364,7 +364,12 @@ fun InboxScreen(
         }
         UndoBar(
             visible = state.undo,
-            message = stringResource(R.string.code_deleted),
+            message =
+                if (state.cleaned > 0) {
+                    pluralStringResource(R.plurals.clean_up_done, state.cleaned, state.cleaned)
+                } else {
+                    stringResource(R.string.code_deleted)
+                },
             onUndo = { onEvent(InboxEvent.UndoDelete) },
             modifier =
                 Modifier
@@ -374,6 +379,7 @@ fun InboxScreen(
         )
         state.menu?.let { ChatMenuSheet(it, onEvent) }
         if (state.moving.isNotEmpty()) MoveSheet(onEvent)
+        if (state.cleaning && state.cleanUp.isNotEmpty()) CleanUpSheet(state.cleanUp, onEvent)
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,
