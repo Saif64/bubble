@@ -33,6 +33,11 @@
         <item quantity="other">%d min left</item>
     </plurals>
     <string name="code_deleted">Code deleted</string>
+    <string name="code_sending">This has the code %1$s just sent you. Anyone who has it can use it.</string>
+    <string name="code_sending_for">This has the code %1$s just sent you, for %2$s. Anyone who has it can use it.</string>
+    <string name="code_sending_hidden">This has a code you just got. Anyone who has it can use it.</string>
+    <string name="code_send_anyway">Send anyway</string>
+    <string name="code_dont_send">Don\'t send</string>
     <string name="action_undo">Undo</string>
     <plurals name="digest_codes">
         <item quantity="one">%d code</item>

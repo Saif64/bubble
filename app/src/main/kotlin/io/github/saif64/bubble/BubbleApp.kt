@@ -2,6 +2,7 @@ package io.github.saif64.bubble
 
 import android.app.Application
 import android.provider.Telephony
+import io.github.saif64.bubble.chat.SentCode
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
@@ -31,6 +32,8 @@ import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.BalanceText
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.CodeExtractor
+import io.github.saif64.bubble.smart.CodePurposes
 import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.Ledger
 import io.github.saif64.bubble.smart.MoneyDirection
@@ -40,12 +43,14 @@ import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.smart.holdsCode
 import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
 import io.github.saif64.bubble.sms.mms.MmsService
 import io.github.saif64.bubble.widget.BalanceWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -260,6 +265,35 @@ class AppGraph(
                 .let(::stillCharging)
         }
 
+    /**
+     * The code in [text] that came in the last quarter of an hour, to ask about before [text] goes out. Read from the
+     * texts themselves: a hidden chat's code is filed without its digits, and one that has just come may not be filed
+     * yet. A hidden code is asked about without a word on whose it is.
+     */
+    suspend fun codeIn(text: String): SentCode? =
+        try {
+            withContext(io) {
+                val marks = hidden.now()
+                val rules = blocks.all()
+                messages
+                    .receivedSince(System.currentTimeMillis() - CODE_LIFE_MS)
+                    .filterNot { isBlocked(rules, it.address, it.body) }
+                    .lastOrNull { m -> CodeExtractor.extract(m.address, normalizeDigits(m.body))?.let { holdsCode(text, it) } ?: false }
+                    ?.let { m ->
+                        if (marks.hides(m)) {
+                            SentCode()
+                        } else {
+                            SentCode(contacts.find(m.address).name ?: m.address, CodePurposes.read(m.address, m.body))
+                        }
+                    }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // The message store or the database can't be read: the text goes out as it always did.
+            null
+        }
+
     /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */
     val openTab = MutableStateFlow<InboxTab?>(null)
 
@@ -329,3 +363,6 @@ private fun resultOf(filed: MessageMeta) =
     )
 
 private const val INDEX_DELAY_MS = 500L
+
+/** Few codes live longer than this, and one that has run out can be sent without a question. */
+private const val CODE_LIFE_MS = 15 * 60 * 1000L
