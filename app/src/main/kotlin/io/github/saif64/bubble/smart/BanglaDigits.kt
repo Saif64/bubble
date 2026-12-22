@@ -21,3 +21,14 @@ internal fun eitherSpelling(pattern: String): String =
     pattern
         .replace("\u09AF\u09BC", "(?:\u09AF\u09BC|\u09DF)")
         .replace("\u09A1\u09BC", "(?:\u09A1\u09BC|\u09DC)")
+
+// "Tk. 500", "A/C No. 12" and "incl. VAT" go on, and "Reason: SMS charge" belongs to the debit before it.
+private val sentenceEnd =
+    Regex(
+        """(?<=[.!?।])(?<!(?<![a-z])(?:tk|bdt|taka|no|a/c|incl)\.)\s+""" +
+            """(?!(?:reason|purpose|details?|narration|remarks?|particulars)(?![a-z]))""",
+        RegexOption.IGNORE_CASE,
+    )
+
+/** [text] as its sentences, each with its full stop, so "If …" in one doesn't cast doubt on another. */
+internal fun sentencesOf(text: String): List<String> = text.split(sentenceEnd)

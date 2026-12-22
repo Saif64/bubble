@@ -486,6 +486,24 @@
     <string name="group_codes">Codes</string>
     <string name="group_updates">Updates and bills</string>
     <string name="group_offers">Offers</string>
+    <string name="clean_up_title">Clean up</string>
+    <plurals name="clean_up_offers">
+        <item quantity="one">%d old offer</item>
+        <item quantity="other">%d old offers</item>
+    </plurals>
+    <plurals name="clean_up_codes">
+        <item quantity="one">%d expired code</item>
+        <item quantity="other">%d expired codes</item>
+    </plurals>
+    <string name="clean_up_note">This deletes the texts from your phone.</string>
+    <plurals name="clean_up_delete">
+        <item quantity="one">Delete %d text</item>
+        <item quantity="other">Delete %d texts</item>
+    </plurals>
+    <plurals name="clean_up_done">
+        <item quantity="one">%d text deleted</item>
+        <item quantity="other">%d texts deleted</item>
+    </plurals>
     <string name="parcel_code">GIVE THE RIDER THIS CODE</string>
     <string name="parcel_code_short">Code %1$s</string>
     <string name="coming_up_title">Coming up</string>

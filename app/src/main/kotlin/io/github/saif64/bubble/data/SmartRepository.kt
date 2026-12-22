@@ -113,15 +113,19 @@ class SmartRepository(
                 messages.byIds(wanted.keys).sortedByDescending { it.date }.mapNotNull { m -> wanted[m.id]?.let { SmartMessage(it, m) } }
             }.flowOn(io)
 
-    /** Codes and promos past their deletion window (spec §12), by kind. */
+    /** Goes off whenever a text is filed, moved, hidden or gone: time to read [expired] again. */
+    fun filed(): Flow<Int> = dao.filed()
+
+    /** Codes and promos past their deletion window (spec §12), by kind; with [only], just the texts it picks. */
     suspend fun expired(
         s: AppSettings,
         now: Long,
+        only: (SmartCategory, Message) -> Boolean = { _, _ -> true },
     ): Map<SmartCategory, List<Long>> =
         withContext(io) {
             mapOf(
-                SmartCategory.Codes to older(SmartCategory.Codes, s.codeHours * HOUR_MS, now),
-                SmartCategory.Promos to older(SmartCategory.Promos, s.promoDays * 24 * HOUR_MS, now),
+                SmartCategory.Codes to older(SmartCategory.Codes, s.codeHours * HOUR_MS, now, only),
+                SmartCategory.Promos to older(SmartCategory.Promos, s.promoDays * 24 * HOUR_MS, now, only),
             ).filterValues { it.isNotEmpty() }
         }
 
@@ -129,6 +133,7 @@ class SmartRepository(
         category: SmartCategory,
         windowMs: Long,
         now: Long,
+        only: (SmartCategory, Message) -> Boolean,
     ): List<Long> {
         if (windowMs <= 0) return emptyList()
         // MMS (negative ids) are never deleted automatically: on some phones that is years of imported history.
@@ -138,6 +143,7 @@ class SmartRepository(
             .filter { now - it.date > windowMs }
             // A person's "gate code 4821" is filed as a code, and is theirs to keep.
             .filter { category != SmartCategory.Codes || Senders.isAlphanumeric(it.address) || Senders.isShortCode(it.address) }
+            .filter { only(category, it) }
             .map { it.id }
     }
 

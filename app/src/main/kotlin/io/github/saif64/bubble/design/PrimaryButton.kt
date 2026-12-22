@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -27,15 +28,17 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     color: Color = BubbleColors.Accent,
     textColor: Color = BubbleColors.OnAccent,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier =
             modifier
+                .alpha(if (enabled) 1f else 0.4f)
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(color)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -137,8 +137,14 @@ data class InboxUiState(
     val filters: List<FilterEntry> = emptyList(),
     /** The newest code under five minutes old (v2). */
     val ticket: CodeTicketState? = null,
-    /** A deleted code can still be brought back. */
+    /** A deleted code, or the [cleaned] texts, can still be brought back. */
     val undo: Boolean = false,
+    /** How many texts a clean up waiting for its Undo takes; 0 when it's the ticket's code that waits. */
+    val cleaned: Int = 0,
+    /** v2.8: how many old offers and expired codes Clean up can delete; a kind with none isn't in it. */
+    val cleanUp: Map<SmartCategory, Int> = emptyMap(),
+    /** The Clean up sheet is open. */
+    val cleaning: Boolean = false,
     /** The menu a long press on a home card or row opens. */
     val menu: ChatMenu? = null,
     /** v2.4: the newest parcel, read from its courier's texts. */
@@ -230,6 +236,13 @@ sealed interface InboxEvent {
     ) : InboxEvent
 
     data object UndoDelete : InboxEvent
+
+    /** Opens the Clean up sheet. */
+    data object AskCleanUp : InboxEvent
+
+    data class CleanUp(
+        val kinds: Set<SmartCategory>,
+    ) : InboxEvent
 
     /** The bell on a Coming up line: sets its reminder, or takes it away. */
     data class ToggleReminder(
@@ -351,7 +364,12 @@ fun InboxScreen(
         }
         UndoBar(
             visible = state.undo,
-            message = stringResource(R.string.code_deleted),
+            message =
+                if (state.cleaned > 0) {
+                    pluralStringResource(R.plurals.clean_up_done, state.cleaned, state.cleaned)
+                } else {
+                    stringResource(R.string.code_deleted)
+                },
             onUndo = { onEvent(InboxEvent.UndoDelete) },
             modifier =
                 Modifier
@@ -361,6 +379,7 @@ fun InboxScreen(
         )
         state.menu?.let { ChatMenuSheet(it, onEvent) }
         if (state.moving.isNotEmpty()) MoveSheet(onEvent)
+        if (state.cleaning && state.cleanUp.isNotEmpty()) CleanUpSheet(state.cleanUp, onEvent)
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,

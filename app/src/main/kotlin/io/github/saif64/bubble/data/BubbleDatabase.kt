@@ -369,6 +369,10 @@ interface MessageMetaDao {
     @Query("SELECT * FROM message_meta WHERE kind = 'sms' AND category = :category")
     suspend fun inCategory(category: String): List<MessageMeta>
 
+    /** Goes off whenever a text is filed, moved, hidden or gone, even when the count stays the same. */
+    @Query("SELECT COUNT(*) FROM message_meta")
+    fun filed(): Flow<Int>
+
     @Query("DELETE FROM message_meta WHERE kind = 'sms' AND provider_id IN (:ids)")
     suspend fun delete(ids: List<Long>)
 
