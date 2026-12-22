@@ -110,7 +110,8 @@ data class DirectionTotal(
 )
 
 /**
- * The search index (spec §8): message text with Bangla digits made ASCII, so "৪৮২৯১৩" and "482913" both match.
+ * The search index (spec §8): message text with Bangla digits made ASCII, so "৪৮২৯১৩" and "482913" both match, and
+ * after it the text's Bangla words by sound (v2.8). Never shown: a text is always read from Android's store.
  * Disposable: it can be rebuilt from the provider at any time. `remove_diacritics=0` keeps Bangla vowel signs.
  */
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61, tokenizerArgs = ["remove_diacritics=0"], notIndexed = ["kind", "provider_id"])
@@ -122,6 +123,12 @@ data class MessageFts(
     val body: String,
 )
 
+/** Where the search index keeps a message. */
+data class IndexedRow(
+    val rowid: Long,
+    @ColumnInfo(name = "provider_id") val providerId: Long,
+)
+
 @Dao
 interface MessageFtsDao {
     @Query("SELECT provider_id FROM message_fts WHERE message_fts MATCH :match AND kind = 'sms' ORDER BY ABS(provider_id) DESC LIMIT 400")
@@ -129,17 +136,24 @@ interface MessageFtsDao {
 
     // Large results are read window by window; a transaction keeps a write in between from corrupting them.
     @Transaction
-    @Query("SELECT provider_id FROM message_fts WHERE kind = :kind")
-    suspend fun ids(kind: String): List<Long>
+    @Query("SELECT rowid, provider_id FROM message_fts WHERE kind = :kind")
+    suspend fun rows(kind: String): List<IndexedRow>
 
     @Insert
     suspend fun insert(rows: List<MessageFts>)
 
-    @Query("DELETE FROM message_fts WHERE kind = :kind AND provider_id IN (:ids)")
-    suspend fun delete(
-        kind: String,
-        ids: List<Long>,
-    )
+    @Query("DELETE FROM message_fts WHERE rowid IN (:rowids)")
+    suspend fun delete(rowids: List<Long>)
+
+    /** Both or neither: an app killed in between doesn't leave texts that can't be found. */
+    @Transaction
+    suspend fun replace(
+        rowids: List<Long>,
+        rows: List<MessageFts>,
+    ) {
+        delete(rowids)
+        insert(rows)
+    }
 }
 
 enum class Repeat { None, Daily, Weekly }
