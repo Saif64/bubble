@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.data
 
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.Upcoming
 import kotlinx.coroutines.CoroutineDispatcher
@@ -132,7 +133,12 @@ class SmartRepository(
         if (windowMs <= 0) return emptyList()
         // MMS (negative ids) are never deleted automatically: on some phones that is years of imported history.
         val ids = dao.inCategory(category.name).map { it.providerId }.filter { it > 0 }
-        return messages.byIds(ids).filter { now - it.date > windowMs }.map { it.id }
+        return messages
+            .byIds(ids)
+            .filter { now - it.date > windowMs }
+            // A person's "gate code 4821" is filed as a code, and is theirs to keep.
+            .filter { category != SmartCategory.Codes || Senders.isAlphanumeric(it.address) || Senders.isShortCode(it.address) }
+            .map { it.id }
     }
 
     /** "Move to …": this sender's texts are filed under [category] from now on. The caller refiles the earlier ones. */
