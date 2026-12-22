@@ -101,15 +101,16 @@ fun snippet(
 ): Pair<String, IntRange?> {
     val flat = body.replace('\n', ' ')
     val word = query.split(Regex("""\s+""")).first()
-    val at = normalizeDigits(flat).indexOf(normalizeDigits(word), ignoreCase = true)
-    if (at < 0) return flat to null
+    val plain = normalizeDigits(flat)
+    val written = spellings(normalizeDigits(word)).firstOrNull { plain.contains(it, ignoreCase = true) } ?: return flat to null
+    val at = plain.indexOf(written, ignoreCase = true)
     var cut = if (at > LEAD) at - LEAD + 1 else 0
     // Splitting a Bangla letter from its vowel sign breaks the shaping: never cut before a mark, and
     // highlight whole words.
     while (cut in 1 until at && flat[cut].isMark()) cut++
     val text = if (cut > 0) "…" + flat.substring(cut) else flat
     var start = at - cut + if (cut > 0) 1 else 0
-    var end = start + word.length
+    var end = start + written.length
     while (start > 0 && text[start - 1].continuesWord()) start--
     while (end < text.length && text[end].continuesWord()) end++
     return text to (start until end)

@@ -19,6 +19,12 @@ class SnippetTest {
     fun banglaDigitsStillMatch() = assertEquals("৪৮২৯১৩", highlighted("কোড ৪৮২৯১৩। জানাবেন না", "482913"))
 
     @Test
+    fun anAmountMatchesHoweverItIsWritten() {
+        assertEquals("1,500", highlighted("Received Tk 1,500.00 from Rafi", "1500"))
+        assertEquals("1500", highlighted("Send 1500 to Rafi", "1,500"))
+    }
+
+    @Test
     fun cutNeverStartsOnAVowelSign() {
         // 22 vowel signs put the plain cut position on a mark.
         val (text, _) = snippet("ক" + "ে".repeat(30) + " টিকেট", "টিকেট")
