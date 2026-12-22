@@ -1,5 +1,7 @@
 package io.github.saif64.bubble.data
 
+import io.github.saif64.bubble.smart.Fee
+import io.github.saif64.bubble.smart.Fees
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** A classified SMS with its message: one row of Codes or Money. */
@@ -51,6 +54,19 @@ fun oneLineEach(newestFirst: List<UpcomingText>): List<UpcomingText> =
                 since = older.since,
             )
         lines.map { if (it === same) merged else it }
+    }
+
+/** A money text and the fees it says were taken (v2.8). */
+data class FeeText(
+    val message: Message,
+    val fees: List<Fee>,
+)
+
+/** Operators sometimes deliver a text twice on a day; its money moved once (v2.8). */
+internal fun <T> List<T>.deliveredOnce(message: (T) -> Message): List<T> =
+    distinctBy {
+        val m = message(it)
+        Triple(m.address, m.body, Instant.ofEpochMilli(m.date).atZone(ZoneId.systemDefault()).toLocalDate())
     }
 
 /** This month's money in and out, in poisha. */
@@ -104,6 +120,22 @@ class SmartRepository(
 
     /** Money texts, newest first. */
     fun money(): Flow<List<SmartMessage>> = withMessages(dao.filedUnder(SmartCategory.Money.name))
+
+    /** The texts of this calendar year that say a fee was taken, newest first (v2.8). */
+    fun feesThisYear(): Flow<List<FeeText>> =
+        money()
+            .map { list ->
+                val zone = ZoneId.systemDefault()
+
+                fun day(m: Message) = Instant.ofEpochMilli(m.date).atZone(zone).toLocalDate()
+                val year = LocalDate.now(zone).year
+                list
+                    .map { it.message }
+                    .filter { day(it).year == year }
+                    .deliveredOnce { it }
+                    .map { FeeText(it, Fees.read(it.body)) }
+                    .filter { it.fees.isNotEmpty() }
+            }.flowOn(io)
 
     private fun withMessages(filed: Flow<List<MessageMeta>>): Flow<List<SmartMessage>> =
         filed

@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.Route
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
@@ -224,6 +225,11 @@ sealed interface InboxEvent {
     ) : InboxEvent
 
     data object CloseFilter : InboxEvent
+
+    /** A row of the card at the end of Money. */
+    data class OpenPage(
+        val page: Route,
+    ) : InboxEvent
 
     /** The ticket's Copy: the host puts the code on the clipboard, the ticket then offers Delete. */
     data class CopyCode(

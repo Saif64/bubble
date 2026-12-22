@@ -453,6 +453,9 @@ private fun LazyListScope.senderTab(
         }
     }
     groups.forEach { group(it, onEvent) }
+    if (tab == InboxTab.Money) {
+        item(key = "money-pages") { Box(Modifier.padding(top = 10.pt)) { MoneyPagesCard(onEvent) } }
+    }
 }
 
 private fun LazyListScope.group(

@@ -54,6 +54,11 @@ sealed interface Route {
         override val key = "money"
     }
 
+    /** What banks and wallets took this year (v2.8). */
+    data object Fees : Route {
+        override val key = "fees"
+    }
+
     /** Screen 21: a chat's photos and links. */
     data class Media(
         val threadId: Long,
@@ -88,6 +93,10 @@ sealed interface Route {
 
                 key == Money.key -> {
                     Money
+                }
+
+                key == Fees.key -> {
+                    Fees
                 }
 
                 key == Scheduled.key -> {

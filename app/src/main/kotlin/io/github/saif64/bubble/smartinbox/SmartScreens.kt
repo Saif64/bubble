@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -78,17 +79,17 @@ data class MoneyMonth(
 )
 
 private val CodeText = BubbleType.Default.copy(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
-private val SmallText = BubbleType.Default.copy(fontSize = 12.sp)
+internal val SmallText = BubbleType.Default.copy(fontSize = 12.sp)
 
 // "In" and "Out" sit in their 14px parent's line box in the mockup (14 × Inter's 1.21 normal height).
 private val LabelText = SmallText.copy(lineHeight = 16.94.sp)
 
-/** The bar of screens 7 and 8: back on the left, the filter menu on the right. */
+/** The bar of screens 7 and 8: back on the left, the filter menu on the right. The pages Money opens have no filter. */
 @Composable
-private fun SmartPage(
+internal fun SmartPage(
     title: String,
     onBack: () -> Unit,
-    onFilter: () -> Unit,
+    onFilter: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     Column(
@@ -103,7 +104,7 @@ private fun SmartPage(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             FloatingCircleButton(BubbleIcons.Back, stringResource(R.string.chat_back), onBack, iconSize = 20.dp)
-            FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), onFilter)
+            if (onFilter != null) FloatingCircleButton(BubbleIcons.Filter, stringResource(R.string.inbox_filter), onFilter)
         }
         Text(
             title,
@@ -113,6 +114,20 @@ private fun SmartPage(
         )
         LazyColumn(Modifier.fillMaxSize(), content = content)
     }
+}
+
+/** A page's leading card, as on screen 8. */
+@Composable
+internal fun SmartCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .fillMaxWidth()
+            .clip(BubbleShapes.Card)
+            .background(BubbleColors.Surface)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        content = content,
+    )
 }
 
 /** Screen 7: every code in large digits with a Copy button; older ones fade. */
@@ -175,14 +190,7 @@ fun MoneyScreen(
 ) {
     SmartPage(stringResource(R.string.filter_money), onBack, onFilter) {
         item(key = "month") {
-            Column(
-                Modifier
-                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                    .fillMaxWidth()
-                    .clip(BubbleShapes.Card)
-                    .background(BubbleColors.Surface)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
+            SmartCard {
                 Text(month.label, style = SmallText, color = BubbleColors.TextSecondary)
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
@@ -215,40 +223,48 @@ fun MoneyScreen(
                 }
             }
         }
-        items(rows, key = { it.id }) { row ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onOpen(row.threadId) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Avatar(row.sender, null, 40.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row {
-                        Text(
-                            row.title,
-                            style = BubbleType.RowName,
-                            color = BubbleColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            row.amount,
-                            style = BubbleType.Default.copy(fontWeight = FontWeight.Bold),
-                            color = if (row.incoming) BubbleColors.Accent else BubbleColors.TextPrimary,
-                        )
-                    }
-                    Text(
-                        row.detail,
-                        style = BubbleType.Preview,
-                        color = BubbleColors.TextSecondary,
-                        maxLines = 1,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Separator)
-                }
-            }
-        }
+        items(rows, key = { it.id }) { MoneyTextRow(it, onOpen) }
         item(key = "note") { Note(stringResource(R.string.money_note), Modifier.padding(top = 8.dp)) }
+    }
+}
+
+/** One money text: a tap opens its chat. A long title gives way to the amount. */
+@Composable
+internal fun MoneyTextRow(
+    row: MoneyRow,
+    onOpen: (Long) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen(row.threadId) }.padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(row.sender, null, 40.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    row.title,
+                    style = BubbleType.RowName,
+                    color = BubbleColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    row.amount,
+                    style = BubbleType.Default.copy(fontWeight = FontWeight.Bold),
+                    color = if (row.incoming) BubbleColors.Accent else BubbleColors.TextPrimary,
+                )
+            }
+            Text(
+                row.detail,
+                style = BubbleType.Preview,
+                color = BubbleColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            HorizontalDivider(thickness = Dp.Hairline, color = BubbleColors.Separator)
+        }
     }
 }
