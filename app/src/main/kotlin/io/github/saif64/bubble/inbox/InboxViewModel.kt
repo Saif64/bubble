@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
+import io.github.saif64.bubble.data.BlockRule
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.Draft
@@ -17,6 +18,7 @@ import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPayment
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.UpcomingText
+import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.schedule.Reminders
@@ -28,6 +30,7 @@ import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.Questions
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -56,8 +59,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 private const val TICK_MS = 5_000L
+
+/** Needs a reply looks this far back. */
+private const val REPLY_DAYS = 7L
 
 private val sectionKeys = HomeSection.entries.mapTo(HashSet()) { it.filter }
 
@@ -265,6 +272,27 @@ class InboxViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    // Read again when a chat gets a text or is read, muted, filed or blocked, and when a question is ticked off.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val questions: StateFlow<List<QuestionRow>> =
+        combine(
+            threads,
+            categories,
+            muted,
+            blocks.rules(),
+            settings.settings.map { it.repliesDone },
+        ) { all, cats, quiet, rules, done -> Triple(all.filter { it.mayWait(cats, quiet) }, rules, done) }
+            .distinctUntilChanged()
+            .mapLatest { (chats, rules, done) ->
+                try {
+                    questionsIn(chats, rules, done)
+                } catch (e: SecurityException) {
+                    // Not the default SMS app: nothing to read.
+                    emptyList()
+                }
+            }.flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<InboxUiState> =
         combine(inbox, ticket, combine(pendingDelete.waiting, old, ::Pair), details, upcoming) { s, fresh, (waiting, old), read, ahead ->
             s.copy(
@@ -278,7 +306,48 @@ class InboxViewModel(
                 balances = read.balances,
                 comingUp = ahead,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+        }.combine(questions) { s, waiting -> s.copy(questions = waiting) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+
+    /** One person's chat, read and not muted, with something new this week: its newest text may be waiting for an answer. */
+    private fun Conversation.mayWait(
+        cats: Map<Long, String>,
+        quiet: List<Long>,
+    ) = !hidden &&
+        !unread &&
+        addresses.singleOrNull()?.let { !Senders.isAlphanumeric(it) && !Senders.isShortCode(it) } == true &&
+        category(cats) == SmartCategory.People.name &&
+        !quiet.containsAll(threadIds) &&
+        date > System.currentTimeMillis() - TimeUnit.DAYS.toMillis(REPLY_DAYS)
+
+    /**
+     * The newest few of [chats] whose last message is a question to the user. The messages are read here, not taken from
+     * the chat list: that one doesn't say who wrote its line, and Android may have shortened it.
+     */
+    private suspend fun questionsIn(
+        chats: List<Conversation>,
+        rules: List<BlockRule>,
+        done: List<String>,
+    ): List<QuestionRow> {
+        val marks = hidden.now()
+        return chats
+            .asSequence()
+            .mapNotNull { chat ->
+                val behind = marks.messages.values.count { it.threadId in chat.threadIds }
+                val text = messages.load(chat.threadIds, limit = 1 + behind).lastOrNull { !marks.hidesAlone(it) } ?: return@mapNotNull null
+                if (text.outgoing || isBlocked(rules, text.address, text.body) || !Questions.asks(text.body)) return@mapNotNull null
+                QuestionRow(
+                    threadId = chat.threadId,
+                    name = chat.title,
+                    photoUri = chat.photoUri,
+                    question = text.body.replace('\n', ' '),
+                    time = listTime(text.date, yesterday = yesterday),
+                    date = text.date,
+                )
+            }.filter { it.key !in done }
+            .take(QUESTIONS_SHOWN)
+            .toList()
+    }
 
     /** The courier's last few texts in this chat, read on the phone. */
     private fun parcelOf(threadId: Long): Parcel? {
@@ -481,6 +550,10 @@ class InboxViewModel(
             is InboxEvent.Hide -> {
                 selection.update { it.copy(menu = null) }
                 viewModelScope.launch { conversations.known(event.threadId)?.let { hidden.hide(it) } }
+            }
+
+            is InboxEvent.ReplyDone -> {
+                viewModelScope.launch { settings.update { it.copy(repliesDone = listOf(event.row.key) + it.repliesDone) } }
             }
 
             is InboxEvent.ToggleReminder -> {

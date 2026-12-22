@@ -554,6 +554,8 @@
     </plurals>
     <string name="parcel_code">GIVE THE RIDER THIS CODE</string>
     <string name="parcel_code_short">Code %1$s</string>
+    <string name="needs_reply_title">Needs a reply</string>
+    <string name="needs_reply_done">Mark as done</string>
     <string name="coming_up_title">Coming up</string>
     <string name="coming_up_due">Due %1$s</string>
     <string name="coming_up_ends">Ends %1$s</string>
