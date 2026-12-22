@@ -103,6 +103,8 @@
     <string name="receipt_copy_trx">Copy TrxID</string>
     <string name="receipt_copied">Copied</string>
     <string name="receipt_see_sms">See the SMS</string>
+    <string name="receipt_open">Open the receipt</string>
+    <string name="receipt_close">Close the receipt</string>
     <string name="receipt_balance_now">Balance now</string>
     <string name="receipt_low">Low</string>
     <string name="receipt_month_out">Spent this month</string>
