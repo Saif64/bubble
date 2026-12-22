@@ -313,9 +313,17 @@ interface MessageMetaDao {
     )
     fun newestPayments(): Flow<List<ThreadPayment>>
 
+    /**
+     * The same amount out of one sender's account and into another's within ten minutes is the user's own money moving
+     * (a bank's debit and bKash's Add Money): neither earned nor spent.
+     * shortcut: matched by amount and time only, compare account numbers if a real payment is ever left out.
+     */
     @Query(
-        "SELECT direction, SUM(amount_minor) AS total FROM message_meta " +
-            "WHERE category = 'Money' AND date >= :since AND amount_minor IS NOT NULL GROUP BY direction",
+        "SELECT m.direction AS direction, SUM(m.amount_minor) AS total FROM message_meta m " +
+            "WHERE m.category = 'Money' AND m.date >= :since AND m.amount_minor IS NOT NULL AND NOT EXISTS (" +
+            "SELECT 1 FROM message_meta o WHERE o.category = 'Money' AND o.date BETWEEN m.date - 600000 AND m.date + 600000 " +
+            "AND o.amount_minor = m.amount_minor AND o.direction != m.direction AND o.counterparty != m.counterparty) " +
+            "GROUP BY m.direction",
     )
     fun moneySince(since: Long): Flow<List<DirectionTotal>>
 

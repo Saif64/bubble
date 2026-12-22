@@ -134,6 +134,23 @@ class IndexSyncTest {
         }
 
     @Test
+    fun theUsersOwnMoneyMoving_isNeitherEarnedNorSpent() =
+        runBlocking {
+            fun money(
+                id: Long,
+                from: String,
+                direction: String,
+                minute: Long,
+            ) = MessageMeta("sms", id, "Money", amountMinor = 500, direction = direction, counterparty = from, date = minute * 60_000)
+            val meta = db.messageMeta()
+            meta.upsertAll(listOf(money(1, "CITY BANK", "Out", 60), money(2, "bKash", "In", 62)))
+            assertTrue(meta.moneySince(0).first().isEmpty())
+            // The same amount an hour later, or twice from one sender, is real.
+            meta.upsertAll(listOf(money(3, "bKash", "In", 180), money(4, "bKash", "Out", 181)))
+            assertEquals(mapOf("In" to 500L, "Out" to 500L), meta.moneySince(0).first().associate { it.direction to it.total })
+        }
+
+    @Test
     fun theHomeQueries_takeTheNewestPerChat() =
         runBlocking {
             val meta = db.messageMeta()
