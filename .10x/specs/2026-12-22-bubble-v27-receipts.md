@@ -1,5 +1,7 @@
 # Bubble v2.7: receipts, rethought
 
+**Released as 2.7.0** (PR 16): everything below, with the version bump the owner asked for.
+
 **Asked for:** 2026-12-22 by the owner, after people liked the bank receipts screen. Board: "bubble bank receipts, rethought". The owner picked the refined screen and all four ideas, with one change: the balance now is the biggest number, since what was spent is already known.
 
 ## The bug it fixes

@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.6.0 adds Coming up, a card in For you with the bills, packs and journeys ahead, and makes the money and bill reading right: the month's totals count only money that moved, a bill shows its last day to pay, a ticket number or a card's last digits is no longer taken for a code, and search finds an amount however it's written. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.7.0 rethinks bank receipts: your balance now comes first, card payments that the text doesn't call spending are read from the balance and counted, and each bank or wallet gets a balance trail that flags a missing text, a page of where the money went, and receipts you can share as a picture. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
@@ -44,7 +44,8 @@ These are the approved design mockups, drawn with made-up people. To change one,
 - **For you first:** pinned chats, a fresh code (OTP) ready to copy, unread chats as a stack of cards you swipe through, widgets for this month's money, the newest parcel, scheduled texts and a bill that's due, and Coming up: bills to pay, packs that end and journeys in the next 60 days, each with a reminder bell.
 - **Balances at a glance:** each bank account's and wallet's last balance, read from its newest text, at the top of For you and Money and in a home-screen widget that follows light and dark. Only an account's last four digits show, and hidden chats stay out.
 - **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and last day to pay when the text gives them. A prepaid meter's whole token copies in one tap.
-- **Readable bank texts:** bKash, Nagad and bank conversations open as receipts, with the original SMS one tap away.
+- **Readable bank texts:** bKash, Nagad, bank, card and bill conversations open as receipts, balance first, with the original SMS one tap away. A card payment whose text doesn't say which way the money went is read from the balance before it. Shop names are tidied, and the receipts group by day.
+- **Balance trail and where it went:** each sender's balance over 7, 30 or 90 days, with a flag when a jump has no text behind it and a heads-up in the notification when a balance runs low; this month's spending by shop, against last month. A receipt shares as a picture, with the balance hidden unless you show it.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
 - **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
