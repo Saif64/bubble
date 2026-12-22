@@ -71,12 +71,16 @@ class ChatViewModel(
     private val mms: MmsService,
     private val resolver: ContentResolver,
     private val io: CoroutineDispatcher,
+    codeIn: suspend (String) -> SentCode?,
     private val today: String,
     private val yesterday: String,
     private val receiptWords: ReceiptWords = ReceiptWords(),
 ) : ViewModel() {
     /** The composer's text. Kept here so a draft survives rotation. */
     val draft = TextFieldState()
+
+    /** Asks before a text with a code that has just come goes out. */
+    val codes = CodeGuard(viewModelScope, codeIn)
 
     private val known = conversations.known(threadId)
     private val conversation = MutableStateFlow(known)
@@ -206,7 +210,7 @@ class ChatViewModel(
     fun onEvent(event: ChatEvent) {
         when (event) {
             ChatEvent.Send -> {
-                send()
+                codes.check(draft.text.toString()) { send() }
             }
 
             ChatEvent.Older -> {
@@ -418,9 +422,8 @@ class ChatViewModel(
         val target = menu.value ?: return
         menu.value = null
         if (prefs.value.reactionsAsText) {
-            send(
-                reactionText(emoji, target.text),
-            )
+            val text = reactionText(emoji, target.text)
+            codes.check(text) { send(text) }
         } else {
             viewModelScope.launch { meta.setReaction(target.id, emoji) }
         }

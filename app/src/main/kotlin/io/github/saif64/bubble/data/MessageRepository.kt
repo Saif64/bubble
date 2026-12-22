@@ -144,6 +144,10 @@ class MessageRepository(
             1,
         ).firstOrNull()
 
+    /** Received texts since [since], oldest first. */
+    fun receivedSince(since: Long): List<Message> =
+        query("${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ?", arrayOf(since.toString()))
+
     /** Received texts since [since] that may name a day ahead, oldest first: Coming up reads these (v2.6). */
     fun datedTexts(since: Long): List<Message> = received(since, DATED_WORDS)
 

@@ -95,12 +95,14 @@ fun ChatRoute(
                 graph.mms,
                 context.applicationContext.contentResolver,
                 graph.io,
+                graph::codeIn,
                 today,
                 yesterday,
                 receiptWords,
             )
         }
     val state by chat.state.collectAsStateWithLifecycle()
+    val sentCode by chat.codes.asking.collectAsStateWithLifecycle()
     val voice = rememberVoiceInput(chat.draft)
     // The state only updates while the chat is on screen, so this reads what the user actually sees.
     val newestIncoming = state.rows.lastOrNull { it is ChatRow.Bubble && !it.outgoing }?.key
@@ -219,6 +221,7 @@ fun ChatRoute(
                     },
             )
             HideGuardSheet(guard)
+            sentCode?.let { SentCodeSheet(it, onSend = { chat.codes.confirm() }, onCancel = chat.codes::cancel) }
             viewing?.let { PhotoViewer(it) { viewing = null } }
             selecting?.let { SelectTextSheet(it) { selecting = null } }
             reminding?.let { id ->
