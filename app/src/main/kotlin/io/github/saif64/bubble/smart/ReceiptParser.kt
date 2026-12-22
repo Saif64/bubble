@@ -16,8 +16,15 @@ object ReceiptParser {
     private const val NUMBER = """([0-9](?:[0-9,]*[0-9])?(?:\.[0-9]+)?)"""
     private const val TAKA = """(?:(?:tk|bdt|taka)\.?|৳)?\s*"""
 
+    // Only an amount of money: "Cash Out charge 1.49%" is a rate, "free of charge. 16247" a hotline, "Card Fee 2026" a
+    // year, and "Ref service charge 3500" the payer's own words.
     private val fee =
-        Regex("""(?:(?<![a-z])(?:fee|charge)(?![a-z])|ফি|চার্জ)[\s:.]*(?:is\s*)?$TAKA$NUMBER""", RegexOption.IGNORE_CASE)
+        Regex(
+            """(?:(?<![a-z])(?:fee|charge)(?![a-z])|ফি|চার্জ)[\s:]*(?:is\s*)?""" +
+                """(?:(?:(?:tk|bdt|taka)\.?|৳)\s*$NUMBER""" +
+                """|$NUMBER(?:(?<=\.[0-9]{2})(?![0-9])|\s*(?:/-|(?:tk|bdt|taka)(?![a-z])(?!\.?[\s:]*[0-9])|টাকা)))(?![0-9.,]*\s*%)""",
+            RegexOption.IGNORE_CASE,
+        )
     private val balance =
         Regex(
             """(?:(?<![a-z])(?:balance|bal)(?![a-z])|ব্যালেন্স|ব্যালান্স)[\s:.]*(?:is\s*)?$TAKA$NUMBER""",
@@ -38,7 +45,7 @@ object ReceiptParser {
         val text = normalizeDigits(body)
         val money = MoneyParser.parse(text)
 
-        fun amount(pattern: Regex) = pattern.find(text)?.let { MoneyParser.toMinor(it.groupValues[1]) }
+        fun amount(pattern: Regex) = pattern.find(text)?.let { MoneyParser.toMinor(it.groupValues.drop(1).first(String::isNotEmpty)) }
         return Receipt(
             amountMinor = money.amountMinor,
             direction = money.direction,
