@@ -71,6 +71,31 @@ fun FeesRoute(
     FeesScreen(fees, onOpen, onBack)
 }
 
+/** The services that charge, from the same card (v2.8). Stop only fills in a message: the user sends it. */
+@Composable
+fun PaidServicesRoute(
+    graph: AppGraph,
+    onOpen: (Long) -> Unit,
+    onStop: (StopText) -> Unit,
+    onBack: () -> Unit,
+) {
+    val yesterday = stringResource(R.string.time_yesterday)
+    val vm =
+        viewModel {
+            PaidServicesViewModel(
+                graph.messages,
+                graph.hidden,
+                graph.blocks,
+                graph.contacts,
+                yesterday,
+                graph.io,
+                graph::paidServices,
+            )
+        }
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    PaidServicesScreen(rows, onOpen, onStop, onBack)
+}
+
 /** Screen 8. */
 @Composable
 fun MoneyRoute(
