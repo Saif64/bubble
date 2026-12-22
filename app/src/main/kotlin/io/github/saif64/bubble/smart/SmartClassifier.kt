@@ -57,6 +57,45 @@ object SmartClassifier {
     /** True for an offer; [text] must already be digit-normalised. */
     internal fun isOffer(text: String): Boolean = offerWords.containsMatchIn(text)
 
+    /** Codes that are used up the minute they come. */
+    private val oneTime =
+        Regex("""(?<![a-z])(?:otp|one[- ]?time|verification|verify)(?![a-z])|ওটিপি|ভেরিফিকেশন|যাচাই""", RegexOption.IGNORE_CASE)
+
+    /** A card's new PIN or a statement's password is needed again. */
+    private val lasting =
+        Regex("""(?<![a-z])(?<!one[- ]?time[- ]|verification )(?:pin|password)\s*(?:is(?![a-z])|:)""", RegexOption.IGNORE_CASE)
+
+    /** Shop wording [offerWords] leaves out: those also decide how a text is filed. */
+    private val cutPrice = Regex("""%\s*off(?![a-z])|(?<![a-z])buy (?:1|one) get(?![a-z])""", RegexOption.IGNORE_CASE)
+
+    /** A ticket, a booking or a bill is needed until its day, even when it names a discount. */
+    private val booked =
+        Regex(
+            """(?<![a-z])(?:pnr|journey|(?:ticket|booking|order|appointment).{0,60}confirmed""" +
+                """|(?:total|min(?:imum)?|payment) due|(?:due|last) date)(?![a-z])|কনফার্ম|নিশ্চিত (?:করা )?হ|যাত্রার|শেষ তারিখ""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    /**
+     * True when Clean up may offer to delete a text filed under [category]: only what is surely an offer or a used-up
+     * code. "Dial 16374" files a ticket under Promos too, and a booking's code is needed until the day.
+     */
+    fun isClutter(
+        category: SmartCategory,
+        sender: String,
+        body: String,
+    ): Boolean {
+        val text = normalizeDigits(body)
+        if (category == SmartCategory.Promos) return (isOffer(text) || cutPrice.containsMatchIn(text)) && !booked.containsMatchIn(text)
+        // The number must stand beside the word for it: "Never share your OTP. For help call us at 16221" holds no code.
+        return !isOffer(text) &&
+            !lasting.containsMatchIn(text) &&
+            sentencesOf(text).any {
+                (oneTime.containsMatchIn(it) && CodeExtractor.extract(sender, it) != null) ||
+                    (Senders.isOtpService(sender) && CodeExtractor.extract("", it) != null)
+            }
+    }
+
     /**
      * @param sender the SMS address: a phone number, a short code or an alphanumeric sender ID.
      * @param body the full message text, English, Bangla or mixed.

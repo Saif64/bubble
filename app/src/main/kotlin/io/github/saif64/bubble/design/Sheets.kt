@@ -160,6 +160,7 @@ fun BoxScope.ConfirmSheet(
     action: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    cancel: String = stringResource(R.string.action_cancel),
 ) {
     BackHandler(onBack = onDismiss)
     val drag = remember { SheetDrag() }
@@ -191,7 +192,7 @@ fun BoxScope.ConfirmSheet(
             )
         }
         Text(
-            stringResource(R.string.action_cancel),
+            cancel,
             style = ActionText,
             color = BubbleColors.Accent,
             modifier =

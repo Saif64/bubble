@@ -40,7 +40,7 @@ class FreshCodeTest {
 
     @Test
     fun aCodeWaitingToBeDeletedIsHidden() {
-        assertNull(freshCode(listOf(code(1, 1_000)), NOW, hidden = 1))
+        assertNull(freshCode(listOf(code(1, 1_000)), NOW, hidden = listOf(1)))
     }
 
     @Test
@@ -56,19 +56,19 @@ class FreshCodeTest {
     private fun pending(
         scope: CoroutineScope,
         deleted: MutableList<Long>,
-    ) = PendingDelete(scope, windowMs = 20) { deleted += it }
+    ) = PendingDelete(scope, windowMs = 20) { deleted += it.ids }
 
     @Test
     fun theDeleteHappensOnlyAfterTheUndoWindow() =
         runBlocking {
             val deleted = mutableListOf<Long>()
             val pending = pending(this, deleted)
-            pending.start(1)
-            assertEquals(1L, pending.id.value)
+            pending.start(Waiting(listOf(1)))
+            assertEquals(listOf(1L), pending.waiting.value?.ids)
             assertEquals(emptyList<Long>(), deleted)
             delay(200)
             assertEquals(listOf(1L), deleted)
-            assertNull(pending.id.value)
+            assertNull(pending.waiting.value)
         }
 
     @Test
@@ -76,11 +76,11 @@ class FreshCodeTest {
         runBlocking {
             val deleted = mutableListOf<Long>()
             val pending = pending(this, deleted)
-            pending.start(1)
+            pending.start(Waiting(listOf(1)))
             pending.undo()
             delay(200)
             assertEquals(emptyList<Long>(), deleted)
-            assertNull(pending.id.value)
+            assertNull(pending.waiting.value)
         }
 
     @Test
@@ -88,8 +88,8 @@ class FreshCodeTest {
         runBlocking {
             val deleted = mutableListOf<Long>()
             val pending = pending(this, deleted)
-            pending.start(1)
-            pending.start(2)
+            pending.start(Waiting(listOf(1)))
+            pending.start(Waiting(listOf(2)))
             delay(200)
             assertEquals(listOf(1L, 2L), deleted)
         }
@@ -99,9 +99,44 @@ class FreshCodeTest {
         runBlocking {
             val deleted = mutableListOf<Long>()
             val scope = CoroutineScope(coroutineContext + Job())
-            pending(scope, deleted).start(1)
+            pending(scope, deleted).start(Waiting(listOf(1)))
             scope.cancel()
             delay(200)
             assertEquals(emptyList<Long>(), deleted)
+        }
+
+    @Test
+    fun aCleanUpGoesAsAWhole_andAtOnceWhenACodeIsDeletedAfterIt() =
+        runBlocking {
+            val deleted = mutableListOf<Long>()
+            val pending = pending(this, deleted)
+            pending.start(Waiting(listOf(1, 2, 3), cleanUp = true))
+            assertEquals(emptyList<Long>(), deleted)
+            pending.start(Waiting(listOf(4)))
+            assertEquals(Waiting(listOf(4)), pending.waiting.value)
+            delay(200)
+            assertEquals(listOf(1L, 2L, 3L, 4L), deleted)
+        }
+
+    @Test
+    fun undoComesTooLateOnceTheDeleteHasBegun() =
+        runBlocking {
+            val deleted = mutableListOf<Long>()
+            val pending =
+                PendingDelete(this, windowMs = 20) {
+                    delay(300)
+                    deleted += it.ids
+                }
+            pending.start(Waiting(listOf(1, 2), cleanUp = true))
+            delay(150)
+            // The bar is gone by now; a tap already under way must not claim the texts are back.
+            pending.undo()
+            assertEquals(true, pending.waiting.value?.going)
+            // A code deleted meanwhile waits for its own Undo, and the clean up isn't sent twice.
+            pending.start(Waiting(listOf(3)))
+            pending.undo()
+            delay(500)
+            assertEquals(listOf(1L, 2L), deleted)
+            assertNull(pending.waiting.value)
         }
 }

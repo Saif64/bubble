@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.FeeText
 import io.github.saif64.bubble.data.MoneyTotals
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartMessage
@@ -11,14 +12,17 @@ import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.design.chatStamp
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.smart.FeeKind
 import io.github.saif64.bubble.smart.MoneyDirection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** Words the lists need from resources, resolved by the screen. */
@@ -34,7 +38,7 @@ data class SmartWords(
     val monthName: (Long) -> String,
 )
 
-/** Screens 7 and 8: codes and money, read from what the indexer filed. */
+/** Screens 7 and 8, codes and money, and this year's fees, read from what the indexer filed. */
 class SmartListsViewModel(
     smart: SmartRepository,
     settings: SettingsRepository,
@@ -54,6 +58,14 @@ class SmartListsViewModel(
         combine(smart.money(), smart.thisMonth()) { list, totals -> month(totals) to list.map(::row) }
             .flowOn(io)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoneyMonth() to emptyList())
+
+    /** Null until read, so the page never says "none" too early. */
+    val fees: StateFlow<FeesYear?> =
+        smart
+            .feesThisYear()
+            .map(::year)
+            .flowOn(io)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun sender(address: String) = contacts.find(address).name ?: address
 
@@ -102,6 +114,27 @@ class SmartListsViewModel(
             incoming,
             who,
             "$who · $time",
+        )
+    }
+
+    private fun year(texts: List<FeeText>): FeesYear {
+        val all = texts.flatMap { it.fees }
+
+        fun sum(kind: FeeKind) = all.filter { it.kind == kind }.sumOf { it.amountMinor }
+        return FeesYear(
+            year = LocalDate.now().year.toString(),
+            total = taka(all.sumOf { it.amountMinor }),
+            kinds =
+                FeeKind.entries
+                    .map { it to sum(it) }
+                    .filter { it.second > 0 }
+                    .map { (kind, minor) -> kind to taka(minor) },
+            rows =
+                texts.map { (m, fees) ->
+                    val who = sender(m.address)
+                    val amount = taka(fees.sumOf { it.amountMinor })
+                    MoneyRow(m.threadId, m.id, who, amount, false, who, listTime(m.date, yesterday = words.yesterday))
+                },
         )
     }
 

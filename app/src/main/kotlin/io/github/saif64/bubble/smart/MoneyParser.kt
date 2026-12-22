@@ -32,6 +32,10 @@ internal object MoneyParser {
                 """|min(?:imum)?(?: payment| amount)?(?: due| payable)|minimum(?: payment| amount)?)|ফি|চার্জ|ভ্যাট|ব্যালেন্স|ব্যালান্স)[\s:.-]*(?:is\s*)?$""",
         )
 
+    /** What is left, or what may be spent: no money that was asked for or moved. */
+    private val balanceLabel =
+        Regex("""(?:(?<![a-z])(?:balance|bal|avl|available|limit)|ব্যালেন্স|ব্যালান্স)[\s:.-]*(?:is\s*)?(?:now\s*)?$""")
+
     // At the same position the first alternative wins, so "payment received" beats "payment".
     private const val IN =
         """payment received|received payment|money received|received|credited|cash[ -]?in|deposit(?:ed)?|add(?:ed)? money|refund(?:ed)?"""
@@ -118,6 +122,20 @@ internal object MoneyParser {
 
     /** Where the main amount sits in [text], currency included, and its value in poisha: for highlighting it. */
     fun mainAmount(text: String): Pair<IntRange, Long>? = mainMatch(text)?.let { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
+
+    /** Every amount in [text], fees too but no balances, in order: where it sits, currency included, and its value in poisha. */
+    fun amounts(text: String): List<Pair<IntRange, Long>> {
+        val before = prefixed.findAll(text).toList()
+        // In "2026 BDT 575" the currency is the second number's.
+        val after = suffixed.findAll(text).filter { s -> before.none { it.range.first in s.range || s.range.first in it.range } }
+        return (before + after)
+            .sortedBy { it.range.first }
+            .filterNot { balanceLabel.containsMatchIn(text.substring(max(0, it.range.first - 24), it.range.first).lowercase()) }
+            .mapNotNull { m -> toMinor(m.groupValues[1])?.let { m.range to it } }
+    }
+
+    /** True when the text says that something didn't go through. */
+    fun hasFailed(text: String): Boolean = failed.containsMatchIn(unreal.replace(text, ""))
 
     /** Null when the text doesn't say, and when no money moved: a payment that failed, or a bill still to pay. */
     private fun direction(text: String): MoneyDirection? {

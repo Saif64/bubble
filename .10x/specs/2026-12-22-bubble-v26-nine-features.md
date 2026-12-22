@@ -1,4 +1,6 @@
-# Bubble v2.6: nine features
+# Bubble v2.8: nine features
+
+**Shipped in:** 2.8.0. It was planned as 2.6; 2.6.0 (Coming up) and 2.7.0 (receipts) went out first. 2.7.0 brought sharing a receipt, so of feature 3 only opening an older one is from here.
 
 **Asked for:** 2026-12-22 by the owner, from a list of nine ideas: "build all these". Condition from the same day: the design on `main` stays as it is. New things use its cards, rows, sheets and colours, and add no new look.
 
@@ -22,14 +24,13 @@ A page listing the services an operator says it is charging for: name, cost ("�
 
 The profile of someone with a number shows what went between you this year: sent, received, then the newest payments. Bank and wallet texts are matched by the number they name (`+8801…`, `8801…` and `01…` are the same). A masked number matches nobody.
 
+- A payment that was sent back is taken off, and a text the operator delivered twice counts once.
 - When the person asked for an exact amount ("1200 taka lagbe", "৳1,200 pathao", "১২০০ টাকা দাও"), the request is listed. It says **Paid** with the date once exactly that amount went to that number afterwards; one payment settles one request.
 - Nothing to show, no section.
 
 ## 3. Share a receipt
 
-A share button on a receipt opens a sheet with the picture exactly as it will be sent: the amount, what it was, who sent the text, the date, the masked number or merchant, and the TrxID. **The balance and the fee are never in it.** A small line says it was made from an SMS, so it can't pass for the bank's own receipt. Share hands the picture to Android's share sheet.
-
-Older receipts open in full on a tap, so they can be shared too.
+Sharing itself is in `2026-12-22-bubble-v27-receipts.md`. Older receipts open in full on a tap, so they can be shared too, and "See the SMS" goes to that receipt's own text.
 
 ## 4. What a code is for
 
@@ -45,13 +46,15 @@ A card in For you with at most three questions from people: the newest text of t
 
 ## 6. Banglish search
 
-Typing "taka" also finds "টাকা", and "bhalo" and "valo" both find "ভালো". What is typed is still searched as typed. Bangla words are indexed once more by how they sound, so every text is indexed again once after the update (`SearchIndex.RULES` 3). The found word is highlighted.
+Typing "taka" also finds "টাকা", and "bhalo" and "valo" both find "ভালো". What is typed is still searched as typed. Bangla words are indexed once more by how they sound, so every text is indexed again once after the update (`SearchIndex.RULES` 4). The found word is highlighted.
 
 ## 7. Clean up
 
 In Other, under the tiles: "Clean up · 12 old offers, 8 expired codes". Only there when there is something to clear. A tap opens a sheet with the two kinds, each of which can be left out, and one button that says how many texts go. Undo stays for a few seconds, and nothing is deleted before it ends.
 
 - Offers older than 7 days; codes older than a day. Never MMS, and never a text with a reminder on it.
+- Only a business's text that is surely an offer or a one-time code. A ticket that says "dial 16374" is filed under offers, and a booking's door code under codes; both are still needed, so neither counts.
+- One Undo at a time, as everywhere in the inbox: deleting something else while a clean up waits finishes the clean up at once.
 
 ## 8. Bank fees this year
 

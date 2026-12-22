@@ -23,6 +23,7 @@
     <string name="inbox_search_messages">Search messages</string>
     <string name="inbox_new">New</string>
     <string name="code_from">Code from %1$s</string>
+    <string name="code_purpose">%1$s to %2$s</string>
     <string name="code_copy">Copy</string>
     <string name="code_delete">Delete</string>
     <string name="code_open">Open the message</string>
@@ -32,6 +33,11 @@
         <item quantity="other">%d min left</item>
     </plurals>
     <string name="code_deleted">Code deleted</string>
+    <string name="code_sending">This has the code %1$s just sent you. Anyone who has it can use it.</string>
+    <string name="code_sending_for">This has the code %1$s just sent you, for %2$s. Anyone who has it can use it.</string>
+    <string name="code_sending_hidden">This has a code you just got. Anyone who has it can use it.</string>
+    <string name="code_send_anyway">Send anyway</string>
+    <string name="code_dont_send">Don\'t send</string>
     <string name="action_undo">Undo</string>
     <plurals name="digest_codes">
         <item quantity="one">%d code</item>
@@ -97,6 +103,8 @@
     <string name="receipt_copy_trx">Copy TrxID</string>
     <string name="receipt_copied">Copied</string>
     <string name="receipt_see_sms">See the SMS</string>
+    <string name="receipt_open">Open the receipt</string>
+    <string name="receipt_close">Close the receipt</string>
     <string name="receipt_balance_now">Balance now</string>
     <string name="receipt_low">Low</string>
     <string name="receipt_month_out">Spent this month</string>
@@ -267,6 +275,41 @@
     <string name="money_other">Other</string>
     <string name="money_bill_due">Bill due</string>
     <string name="money_pay_by">Pay by %1$s</string>
+    <string name="fees_title">Fees this year</string>
+    <string name="fees_detail">What banks and wallets took</string>
+    <string name="fees_card">Card fees</string>
+    <string name="fees_sms">SMS charges</string>
+    <string name="fees_excise">Excise duty</string>
+    <string name="fees_account">Account charges</string>
+    <string name="fees_transfer">Transfer and cash-out fees</string>
+    <string name="fees_note">Read from your bank and wallet texts on this phone. A fee without a text isn\'t counted.</string>
+    <string name="fees_empty_title">No fees this year</string>
+    <string name="fees_empty_body">Fees your bank and wallet texts name are added up here.</string>
+    <string name="paid_title">Paid services</string>
+    <string name="paid_detail">What your operator charges for</string>
+    <string name="paid_per_day">%1$s a day</string>
+    <string name="paid_per_week">%1$s a week</string>
+    <string name="paid_per_month">%1$s a month</string>
+    <string name="paid_stop">Stop</string>
+    <string name="paid_stop_service">Write the message that stops %1$s</string>
+    <string name="paid_note">Read from operators\' texts of the last 90 days. Stop writes the message for you; Bubble never sends it by itself.</string>
+    <string name="paid_empty_title">No paid services</string>
+    <string name="paid_empty_body">Services your operator says it charges for are listed here.</string>
+    <string name="file_title">Save as a file</string>
+    <string name="file_detail">Money texts as a spreadsheet</string>
+    <string name="file_this_month">This month</string>
+    <string name="file_last_month">Last month</string>
+    <string name="file_this_year">This year</string>
+    <string name="file_last_year">Last year</string>
+    <string name="file_from">From</string>
+    <string name="file_to">To</string>
+    <plurals name="file_texts">
+        <item quantity="one">%1$d text</item>
+        <item quantity="other">%1$d texts</item>
+    </plurals>
+    <string name="file_note">Only texts that say an amount and which way it went. You choose where the file goes; anyone who has it can read it.</string>
+    <string name="file_saved">File saved</string>
+    <string name="file_not_saved">Couldn\'t save the file. Try another place.</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>
@@ -336,6 +379,12 @@
     <string name="profile_unmute">Unmute</string>
     <string name="profile_pin">Pin</string>
     <string name="profile_unpin">Unpin</string>
+    <string name="profile_this_year">This year</string>
+    <string name="profile_money_sent">Sent</string>
+    <string name="profile_money_received">Received</string>
+    <string name="profile_money_asked">Asked for %1$s</string>
+    <string name="profile_money_paid">Paid %1$s</string>
+    <string name="profile_money_unpaid">Not paid yet</string>
     <string name="profile_just_for">Just for %1$s</string>
     <string name="profile_bubble_colour">Bubble colour</string>
     <string name="profile_sound">Notification sound</string>
@@ -478,6 +527,7 @@
     <string name="tab_save_contact">Save</string>
     <string name="balances_title">Balances</string>
     <string name="balances_more">See all %1$d in Money</string>
+    <string name="money_pages_title">More</string>
     <string name="widget_balances_name">Balances</string>
     <string name="widget_balances_title">Balances</string>
     <string name="widget_balances_description">Each bank account\'s and wallet\'s last balance, from its texts</string>
@@ -491,8 +541,28 @@
     <string name="group_codes">Codes</string>
     <string name="group_updates">Updates and bills</string>
     <string name="group_offers">Offers</string>
+    <string name="clean_up_title">Clean up</string>
+    <plurals name="clean_up_offers">
+        <item quantity="one">%d old offer</item>
+        <item quantity="other">%d old offers</item>
+    </plurals>
+    <plurals name="clean_up_codes">
+        <item quantity="one">%d expired code</item>
+        <item quantity="other">%d expired codes</item>
+    </plurals>
+    <string name="clean_up_note">This deletes the texts from your phone.</string>
+    <plurals name="clean_up_delete">
+        <item quantity="one">Delete %d text</item>
+        <item quantity="other">Delete %d texts</item>
+    </plurals>
+    <plurals name="clean_up_done">
+        <item quantity="one">%d text deleted</item>
+        <item quantity="other">%d texts deleted</item>
+    </plurals>
     <string name="parcel_code">GIVE THE RIDER THIS CODE</string>
     <string name="parcel_code_short">Code %1$s</string>
+    <string name="needs_reply_title">Needs a reply</string>
+    <string name="needs_reply_done">Mark as done</string>
     <string name="coming_up_title">Coming up</string>
     <string name="coming_up_due">Due %1$s</string>
     <string name="coming_up_ends">Ends %1$s</string>

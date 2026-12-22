@@ -63,7 +63,7 @@ class SearchIndex(
 
     private suspend fun add(batch: List<Message>) {
         file(batch)
-        fts.insert(batch.map { MessageFts(SMS, it.id, it.address, normalizeDigits(it.body)) })
+        fts.insert(batch.map(::rowOf))
         // Answering an unknown number makes it one of the people (spec §10).
         val answered = batch.filter { it.outgoing }.map { it.threadId }.distinct()
         answered.filter { meta.holds(it, SmartCategory.Unknown.name) }.forEach { file(messages.load(it)) }
@@ -77,20 +77,23 @@ class SearchIndex(
         meta.upsertAll(filed.map { it.copy(reaction = reactions[it.providerId]) })
     }
 
-    /** Compares every id with the store. With [refile], files every text again. */
+    /** The text as searches read it: digits in ASCII, then its Bangla words by sound. Only the index holds those. */
+    private fun rowOf(m: Message) = normalizeDigits(m.body).let { MessageFts(SMS, m.id, m.address, it + soundsIn(it)) }
+
+    /** Compares every id with the store. With [refile], files and indexes every text again. */
     private suspend fun compare(refile: Boolean) {
-        val indexed = fts.ids(SMS).toHashSet()
+        // By row: looking a message up by its id reads the whole index each time.
+        val indexed = fts.rows(SMS).groupBy({ it.providerId }, { it.rowid })
         val stored = messages.allIds()
         val count = messages.count()
-        (indexed - stored).chunked(CHUNK).forEach {
-            fts.delete(SMS, it)
-            meta.delete(it)
+        (indexed.keys - stored).chunked(CHUNK).forEach { gone ->
+            fts.delete(gone.flatMap(indexed::getValue))
+            meta.delete(gone)
         }
-        (if (refile) stored else stored - indexed).chunked(CHUNK).forEach { ids ->
+        (if (refile) stored else stored - indexed.keys).chunked(CHUNK).forEach { ids ->
             val batch = messages.byIds(ids)
             file(batch)
-            val missing = batch.filter { it.id !in indexed }
-            if (missing.isNotEmpty()) fts.insert(missing.map { MessageFts(SMS, it.id, it.address, normalizeDigits(it.body)) })
+            fts.replace(ids.flatMap { indexed[it].orEmpty() }, batch.map(::rowOf))
         }
         state.put(
             IndexState(
@@ -113,20 +116,20 @@ class SearchIndex(
     )
 
     /**
-     * Ids of messages matching every word of [query]. Each word matches as a prefix ("টিকেট" finds "টিকেটের"), and an
-     * amount however it is grouped. One search per spelling: how FTS reads OR differs between SQLite builds.
+     * Ids of messages holding every word of [query], each in any of its spellings: "টিকেট" finds "টিকেটের", an amount is
+     * found however it is grouped, and "taka" also finds "টাকা". All in one search: lists cut at 400 rows can't be
+     * compared afterwards without losing some. SQLite builds differ on which of OR and AND binds first; the brackets
+     * read the same in both.
      */
     suspend fun search(query: String): List<Long> {
-        val words = normalizeDigits(query).split(Regex("""\s+""")).map(::spellings)
-        return (0 until words.maxOf { it.size })
-            .mapNotNull { i -> matchOf(words.joinToString(" ") { it.getOrElse(i) { _ -> it.first() } }) }
-            .flatMap { fts.search(it) }
-            .distinct()
+        val words = normalizeDigits(query).split(Regex("""\s+""")).map(::phrases).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return fts.search(words.joinToString(" ") { it.joinToString(" OR ", "(", ")") })
     }
 
     companion object {
-        /** Raise this when the classifier's rules change: every text is then filed again, once. */
-        const val RULES = 3
+        /** Raise this when the classifier's rules or the index's words change: every text is then read again, once. */
+        const val RULES = 4
         private const val SMS = "sms"
         private const val CHUNK = 500
     }
@@ -147,6 +150,13 @@ fun spellings(word: String): List<String> {
     // Always these four in this order: with two amounts in a query, both are tried in the same grouping.
     return listOf(word, digits + rest, lakh + rest, "%,d".format(Locale.ENGLISH, digits.toLong()) + rest)
 }
+
+/**
+ * Every way a text may write [word], each an FTS phrase. Without [matchOf]'s star: FTS skips one after a quote, but
+ * would then read the OR behind it as a word.
+ */
+private fun phrases(word: String): List<String> =
+    spellings(word).mapNotNull { matchOf(it)?.removeSuffix("*") } + listOfNotNull(soundPhrase(word))
 
 /** An FTS MATCH expression: each word quoted, as a prefix; FTS syntax in the input is dropped. Null when empty. */
 fun matchOf(query: String): String? {

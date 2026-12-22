@@ -45,9 +45,17 @@ fun statusOf(
 /** Enough texts to find every account's last balance, few enough to read in a blink. */
 private const val BALANCE_TEXTS = 300
 
+/** How many texts one delete names. */
+private const val DELETE_CHUNK = 500
+
 /** Every word `ComingUp` looks for contains one of these; "মে%াদ" is মেয়াদ with either spelling of য়. */
 private val DATED_WORDS =
     listOf("due", "last date", "pay", "deadline", "expir", "valid", "journey", "travel date", "depart", "তারিখ", "মে%াদ", "যাত্রা")
+
+/** The same for `PaidServices`: নবায়ন has a য় too, and "ক্রি" is in সক্রিয় and নিষ্ক্রিয়. */
+private val SERVICE_WORDS =
+    listOf("activated", "subscribed", "renewed", "started", "charged", "stopped", "cancel", "discontinued", "terminated") +
+        listOf("চালু", "ক্রি", "নবা%ন", "রিনিউ", "সাবস্ক্রাইব", "চার্জ", "কাটা", "বন্ধ", "বাতিল")
 
 /**
  * Messages read from and written to Android's message store (ADR-002): SMS and MMS together. MMS ids are
@@ -136,13 +144,54 @@ class MessageRepository(
             1,
         ).firstOrNull()
 
+    /** Received texts since [since], oldest first. */
+    fun receivedSince(since: Long): List<Message> =
+        query("${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ?", arrayOf(since.toString()))
+
     /** Received texts since [since] that may name a day ahead, oldest first: Coming up reads these (v2.6). */
-    fun datedTexts(since: Long): List<Message> =
+    fun datedTexts(since: Long): List<Message> = received(since, DATED_WORDS)
+
+    /** Received texts since [since] that may be about a paid service, oldest first (v2.8). */
+    fun serviceTexts(since: Long): List<Message> = received(since, SERVICE_WORDS)
+
+    private fun received(
+        since: Long,
+        words: List<String>,
+    ): List<Message> =
         query(
             "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ? AND (" +
-                DATED_WORDS.joinToString(" OR ") { "${Sms.BODY} LIKE '%$it%'" } + ")",
+                words.joinToString(" OR ") { "${Sms.BODY} LIKE '%$it%'" } + ")",
             arrayOf(since.toString()),
         )
+
+    /**
+     * Received texts since [since] that name the number ending in [digits], its last ten, oldest first: what a person
+     * was paid is read from these (v2.8). In either script, and with or without the dash of "01712-345678".
+     */
+    fun textsNaming(
+        digits: String,
+        since: Long,
+    ): List<Message> {
+        val number = "%" + digits.take(4) + "%" + digits.drop(4) + "%"
+        val bangla = number.map { if (it == '%') it else '০' + it.digitToInt() }.joinToString("")
+        return query(
+            "${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ? AND (${Sms.BODY} LIKE ? OR ${Sms.BODY} LIKE ?)",
+            arrayOf(since.toString(), number, bangla),
+        )
+    }
+
+    /** What came in on a chat since [since], oldest first. */
+    fun receivedSince(
+        threadIds: List<Long>,
+        since: Long,
+    ): List<Message> {
+        val ids = threadIds.joinToString(",")
+        return merge(
+            query("${Sms.THREAD_ID} IN ($ids) AND ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX} AND ${Sms.DATE} >= ?", arrayOf(since.toString())),
+            // The MMS tables keep seconds.
+            mms.load("thread_id IN ($ids) AND msg_box = 1 AND date >= ?", arrayOf((since / 1000).toString())),
+        )
+    }
 
     /** How many messages there are: a cheap sign that some were deleted. */
     fun count(): Int = resolver.countRows(Sms.CONTENT_URI) + mms.count()
@@ -185,11 +234,23 @@ class MessageRepository(
     /** Deletes messages from Android's message store. Negative ids are MMS. */
     suspend fun delete(ids: Collection<Long>) =
         withContext(io) {
-            val threads = byIds(ids).mapTo(HashSet()) { it.threadId }
-            ids.forEach { id ->
-                if (id < 0) mms.delete(id) else resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+            val found = byIds(ids)
+            var (sms, other) = ids.partition { it > 0 }
+            if (sms.size > 1) {
+                deleteByChat(found.filter { it.id > 0 })
+                // A store may keep some back, such as the texts of a SIM that is gone: those go one by one.
+                sms = byIds(sms).map { it.id }
             }
-            onDeleted(threads)
+            sms.forEach { resolver.delete(ContentUris.withAppendedId(Sms.CONTENT_URI, it), null, null) }
+            other.forEach(mms::delete)
+            onDeleted(found.mapTo(HashSet()) { it.threadId })
+        }
+
+    /** At the chat's own address Android brings its line in the chat list up to date, once for each call. */
+    private fun deleteByChat(sms: List<Message>) =
+        sms.groupBy({ it.threadId }, { it.id }).forEach { (thread, ids) ->
+            val chat = ContentUris.withAppendedId(Sms.Conversations.CONTENT_URI, thread)
+            ids.chunked(DELETE_CHUNK).forEach { resolver.delete(chat, "${Sms._ID} IN (${it.joinToString(",")})", null) }
         }
 
     /** One message by id, or null if it's gone. */

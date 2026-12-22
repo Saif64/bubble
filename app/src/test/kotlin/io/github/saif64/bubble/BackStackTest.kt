@@ -41,6 +41,10 @@ class BackStackTest {
         assertEquals(Route.Inbox, BackStack.Saver.restore(listOf("chat/x"))!!.top)
     }
 
+    @Test fun theMoneyPages_comeBack() {
+        listOf(Route.Fees, Route.PaidServices, Route.MoneyFile).forEach { assertEquals(it, Route.fromKey(it.key)) }
+    }
+
     @Test fun newMessageKey_survivesCommasSlashesAndBangla() {
         val route = Route.NewMessage(listOf("01711000000", "+8801811000000"), "আজ রাতে/কাল, 10% off?")
         assertEquals(route, Route.fromKey(route.key))

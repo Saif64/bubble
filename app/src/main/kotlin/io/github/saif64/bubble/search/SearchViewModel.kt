@@ -93,27 +93,36 @@ class SearchViewModel(
 
 /**
  * The part of [body] to show for a match of [query]: the first word of the query found (Bangla digits compared as
- * ASCII), with the text before it shortened so the match stays visible on one line.
+ * ASCII, "taka" also as "টাকা"), with the text before it shortened so the match stays visible on one line.
  */
 fun snippet(
     body: String,
     query: String,
 ): Pair<String, IntRange?> {
     val flat = body.replace('\n', ' ')
-    val word = query.split(Regex("""\s+""")).first()
     val plain = normalizeDigits(flat)
-    val written = spellings(normalizeDigits(word)).firstOrNull { plain.contains(it, ignoreCase = true) } ?: return flat to null
-    val at = plain.indexOf(written, ignoreCase = true)
+    val words = normalizeDigits(query).split(Regex("""\s+"""))
+    val found = words.firstNotNullOfOrNull { findWord(plain, it) } ?: return flat to null
+    val at = found.first
     var cut = if (at > LEAD) at - LEAD + 1 else 0
     // Splitting a Bangla letter from its vowel sign breaks the shaping: never cut before a mark, and
     // highlight whole words.
     while (cut in 1 until at && flat[cut].isMark()) cut++
     val text = if (cut > 0) "…" + flat.substring(cut) else flat
     var start = at - cut + if (cut > 0) 1 else 0
-    var end = start + written.length
+    var end = start + found.count()
     while (start > 0 && text[start - 1].continuesWord()) start--
     while (end < text.length && text[end].continuesWord()) end++
     return text to (start until end)
+}
+
+/** Where [text] has [word]: as typed at the start of a word, else as it sounds in Bangla, else anywhere as typed. */
+private fun findWord(
+    text: String,
+    word: String,
+): IntRange? {
+    val typed = spellings(word).flatMap { Regex(Regex.escape(it), RegexOption.IGNORE_CASE).findAll(text).toList() }.map { it.range }
+    return typed.find { it.first == 0 || !text[it.first - 1].continuesWord() } ?: findBySound(text, word) ?: typed.firstOrNull()
 }
 
 private fun Char.isMark() = category == CharCategory.NON_SPACING_MARK || category == CharCategory.COMBINING_SPACING_MARK

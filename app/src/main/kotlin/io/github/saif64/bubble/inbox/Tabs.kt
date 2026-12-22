@@ -93,6 +93,7 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -155,7 +156,9 @@ internal fun TabbedHome(
             val bill = state.bill
             val hidden = state.filters.find { it.key == Filters.HIDDEN }?.count
             val balances = state.balances
+            val questions = state.questions
             val comingUp = state.comingUp
+            val cleanUp = state.cleanUp
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
             // chat that shows on two pages could fly from the one you can't see (v2.5.1).
             CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
@@ -164,11 +167,11 @@ internal fun TabbedHome(
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
                     if (tab == InboxTab.ForYou) {
-                        forYou(home, ticket, parcel, bill, balances, comingUp, onEvent) {
+                        forYou(home, ticket, parcel, bill, balances, questions, comingUp, onEvent) {
                             scope.launch { pager.animateScrollToPage(it.ordinal) }
                         }
                     } else {
-                        senderTab(tab, home, ticket, parcel, hidden, balances, onEvent)
+                        senderTab(tab, home, ticket, parcel, hidden, balances, cleanUp, onEvent)
                     }
                 }
             }
@@ -296,6 +299,7 @@ private fun LazyListScope.forYou(
     parcel: Parcel?,
     bill: BillLine?,
     balances: List<BalanceRow>,
+    questions: List<QuestionRow>,
     comingUp: List<ComingUpRow>,
     onEvent: (InboxEvent) -> Unit,
     openTab: (InboxTab) -> Unit,
@@ -324,9 +328,10 @@ private fun LazyListScope.forYou(
     item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 6.pt)) }
     if (home.stack.isNotEmpty()) {
         item(key = "stack") { Box(Modifier.padding(top = 6.pt)) { UnreadStack(home.stack, onEvent) } }
-    } else if (ticket == null) {
+    } else if (ticket == null && questions.isEmpty()) {
         item(key = "caught-up") { CaughtUp() }
     }
+    if (questions.isNotEmpty()) item(key = "needs-reply", contentType = "needs-reply") { NeedsReplyCard(questions, onEvent) }
     val ahead = comingUp.take(COMING_UP_SHOWN)
     if (ahead.isNotEmpty()) item(key = "coming-up", contentType = "coming-up") { ComingUpCard(ahead, onEvent) }
     val month = home.month
@@ -385,6 +390,7 @@ private fun LazyListScope.senderTab(
     parcel: Parcel?,
     hidden: Int?,
     balances: List<BalanceRow>,
+    cleanUp: Map<SmartCategory, Int>,
     onEvent: (InboxEvent) -> Unit,
 ) {
     if (tab == InboxTab.Money && balances.isNotEmpty()) {
@@ -426,6 +432,13 @@ private fun LazyListScope.senderTab(
                 }
             }
         }
+        if (cleanUp.isNotEmpty()) {
+            item(key = "clean-up") {
+                WideWidget(BubbleIcons.Trash, stringResource(R.string.clean_up_title), cleanUpLine(cleanUp)) {
+                    onEvent(InboxEvent.AskCleanUp)
+                }
+            }
+        }
     }
     if (tab == InboxTab.Deliveries) {
         val delivery = home.tabs.widgets.delivery
@@ -443,6 +456,9 @@ private fun LazyListScope.senderTab(
         }
     }
     groups.forEach { group(it, onEvent) }
+    if (tab == InboxTab.Money) {
+        item(key = "money-pages") { Box(Modifier.padding(top = 10.pt)) { MoneyPagesCard(onEvent) } }
+    }
 }
 
 private fun LazyListScope.group(

@@ -9,6 +9,7 @@ import io.github.saif64.bubble.smart.SmartCategory.Promos
 import io.github.saif64.bubble.smart.SmartCategory.Unknown
 import io.github.saif64.bubble.smart.SmartCategory.Updates
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,5 +186,33 @@ class SmartClassifierTest {
         val start = System.nanoTime()
         SmartClassifier.classify("bKash", body, isKnownContact = false, hasOutgoing = false)
         assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
+    }
+
+    @Test
+    fun cleanUp_takesUsedCodesAndOffers_andNothingStillNeeded() {
+        // Only Codes and Promos are ever read for deleting.
+        fun clutter(
+            sender: String,
+            body: String,
+        ) = SmartClassifier.classify(sender, body, isKnownContact = false, hasOutgoing = false).category.let {
+            it in listOf(SmartCategory.Codes, Promos) && SmartClassifier.isClutter(it, sender, body)
+        }
+        listOf(
+            "SHOHOZ" to "Your ticket is confirmed: Dhaka to Sylhet, 10 Jan 2027 10:30 PM, Coach 5021, seat B3. PNR 8XK2QF. Call 16374",
+            "BRAC BANK" to
+                "BDT 12,500.00 debited from A/C 1234***7890 for loan EMI. Never share OTP or PIN. For any query please call at 16221.",
+            "BDTICKETS" to "Your ticket is confirmed: Dhaka to Sylhet, 10 Jan 2027. Fare Tk 1800, Discount Tk 100. PNR 8XK2QF.",
+            "CITYBANK" to "Statement of card 4412***1234: Total due BDT 12,500.00, due date 10 Jan 2027. Pay by bKash & enjoy 5% cashback.",
+            "LABAID" to "Your appointment with Dr. Karim is confirmed for 10 Jan 2027. Follow-up visit within 30 days is free.",
+            "ShohozBD" to "আপনার টিকেট কনফার্ম হয়েছে। ঢাকা-সিলেট, ১০ জানুয়ারি ২০২৭, সিট B3। ভাড়া ৮৫০ টাকা, ছাড় ৫০ টাকা।",
+        ).forEach { (sender, body) -> assertFalse(body, clutter(sender, body)) }
+        listOf(
+            "bKash" to "Your bKash OTP is 482913. Never share your OTP or PIN with anyone.",
+            "BRAC BANK" to "Your One Time Password is 482913. It is valid for 3 minutes.",
+            "GOOGLE" to "G-482913 is your Google verification code.",
+            "APEX" to "Flat 50% OFF on selected shoes till Friday. Visit your nearest Apex store.",
+            "Lotto" to "Buy 1 Get 1 on all sneakers till 31 Dec!",
+            "Aarong" to "Eid offer: 20% discount on all panjabis till Friday.",
+        ).forEach { (sender, body) -> assertTrue(body, clutter(sender, body)) }
     }
 }

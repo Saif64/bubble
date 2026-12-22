@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
+import io.github.saif64.bubble.Route
 import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.design.Avatar
 import io.github.saif64.bubble.design.BubbleColors
@@ -137,8 +138,14 @@ data class InboxUiState(
     val filters: List<FilterEntry> = emptyList(),
     /** The newest code under five minutes old (v2). */
     val ticket: CodeTicketState? = null,
-    /** A deleted code can still be brought back. */
+    /** A deleted code, or the [cleaned] texts, can still be brought back. */
     val undo: Boolean = false,
+    /** How many texts a clean up waiting for its Undo takes; 0 when it's the ticket's code that waits. */
+    val cleaned: Int = 0,
+    /** v2.8: how many old offers and expired codes Clean up can delete; a kind with none isn't in it. */
+    val cleanUp: Map<SmartCategory, Int> = emptyMap(),
+    /** The Clean up sheet is open. */
+    val cleaning: Boolean = false,
     /** The menu a long press on a home card or row opens. */
     val menu: ChatMenu? = null,
     /** v2.4: the newest parcel, read from its courier's texts. */
@@ -147,6 +154,8 @@ data class InboxUiState(
     val bill: BillLine? = null,
     /** v2.5.1: each bank account's and wallet's last balance, newest first. */
     val balances: List<BalanceRow> = emptyList(),
+    /** v2.8: chats whose newest text, already read, asks something; newest first. */
+    val questions: List<QuestionRow> = emptyList(),
     /** v2.6: the days ahead that texts name, soonest first. */
     val comingUp: List<ComingUpRow> = emptyList(),
 )
@@ -219,6 +228,11 @@ sealed interface InboxEvent {
 
     data object CloseFilter : InboxEvent
 
+    /** A row of the card at the end of Money. */
+    data class OpenPage(
+        val page: Route,
+    ) : InboxEvent
+
     /** The ticket's Copy: the host puts the code on the clipboard, the ticket then offers Delete. */
     data class CopyCode(
         val id: Long,
@@ -230,6 +244,18 @@ sealed interface InboxEvent {
     ) : InboxEvent
 
     data object UndoDelete : InboxEvent
+
+    /** Opens the Clean up sheet. */
+    data object AskCleanUp : InboxEvent
+
+    data class CleanUp(
+        val kinds: Set<SmartCategory>,
+    ) : InboxEvent
+
+    /** The tick on a Needs a reply line: takes it off for good. */
+    data class ReplyDone(
+        val row: QuestionRow,
+    ) : InboxEvent
 
     /** The bell on a Coming up line: sets its reminder, or takes it away. */
     data class ToggleReminder(
@@ -351,7 +377,12 @@ fun InboxScreen(
         }
         UndoBar(
             visible = state.undo,
-            message = stringResource(R.string.code_deleted),
+            message =
+                if (state.cleaned > 0) {
+                    pluralStringResource(R.plurals.clean_up_done, state.cleaned, state.cleaned)
+                } else {
+                    stringResource(R.string.code_deleted)
+                },
             onUndo = { onEvent(InboxEvent.UndoDelete) },
             modifier =
                 Modifier
@@ -361,6 +392,7 @@ fun InboxScreen(
         )
         state.menu?.let { ChatMenuSheet(it, onEvent) }
         if (state.moving.isNotEmpty()) MoveSheet(onEvent)
+        if (state.cleaning && state.cleanUp.isNotEmpty()) CleanUpSheet(state.cleanUp, onEvent)
         if (state.filterOpen) {
             FilterMenu(
                 state.filters,

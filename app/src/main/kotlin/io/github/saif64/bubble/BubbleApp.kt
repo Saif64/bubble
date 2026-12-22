@@ -2,10 +2,12 @@ package io.github.saif64.bubble
 
 import android.app.Application
 import android.provider.Telephony
+import io.github.saif64.bubble.chat.SentCode
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BubbleDatabase
 import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.Message
@@ -14,14 +16,17 @@ import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MmsStore
 import io.github.saif64.bubble.data.MoneyTotals
+import io.github.saif64.bubble.data.PaidServiceText
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.UpcomingText
 import io.github.saif64.bubble.data.changes
+import io.github.saif64.bubble.data.deliveredOnce
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.data.oneLineEach
+import io.github.saif64.bubble.data.stillCharging
 import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.schedule.Reminders
@@ -30,20 +35,28 @@ import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.BalanceText
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.CodeExtractor
+import io.github.saif64.bubble.smart.CodePurposes
 import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.Ledger
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.MoneyParser
+import io.github.saif64.bubble.smart.MoneyText
+import io.github.saif64.bubble.smart.PaidServices
+import io.github.saif64.bubble.smart.PersonLine
+import io.github.saif64.bubble.smart.PersonMoney
 import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smart.SmartResult
+import io.github.saif64.bubble.smart.holdsCode
 import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.sms.IncomingSms
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
 import io.github.saif64.bubble.sms.mms.MmsService
 import io.github.saif64.bubble.widget.BalanceWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -57,6 +70,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 
 class BubbleApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -244,6 +258,75 @@ class AppGraph(
                 .sortedBy { it.what.day }
         }
 
+    /** The services operators' texts of the last 90 days say are charging, newest first; hidden and blocked texts are left out. */
+    suspend fun paidServices(): List<PaidServiceText> =
+        withContext(io) {
+            val marks = hidden.now()
+            val rules = blocks.all()
+            messages
+                .serviceTexts(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(90))
+                .asReversed()
+                .filterNot { marks.hides(it) || isBlocked(rules, it.address, it.body) }
+                .mapNotNull { m -> PaidServices.read(m.address, m.body)?.let { PaidServiceText(m, it) } }
+                .let(::stillCharging)
+        }
+
+    /**
+     * The code in [text] that came in the last quarter of an hour, to ask about before [text] goes out. Read from the
+     * texts themselves: a hidden chat's code is filed without its digits, and one that has just come may not be filed
+     * yet. A hidden code is asked about without a word on whose it is.
+     */
+    suspend fun codeIn(text: String): SentCode? =
+        try {
+            withContext(io) {
+                val marks = hidden.now()
+                val rules = blocks.all()
+                messages
+                    .receivedSince(System.currentTimeMillis() - CODE_LIFE_MS)
+                    .filterNot { isBlocked(rules, it.address, it.body) }
+                    .lastOrNull { m -> CodeExtractor.extract(m.address, normalizeDigits(m.body))?.let { holdsCode(text, it) } ?: false }
+                    ?.let { m ->
+                        if (marks.hides(m)) {
+                            SentCode()
+                        } else {
+                            SentCode(contacts.find(m.address).name ?: m.address, CodePurposes.read(m.address, m.body))
+                        }
+                    }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // The message store or the database can't be read: the text goes out as it always did.
+            null
+        }
+
+    /**
+     * What went between the user and the person in [chat] since 1 January, and what they asked for, newest first (v2.8).
+     * Nothing for a group, a business or a short code. The person's hidden and blocked texts are left out.
+     */
+    suspend fun moneyWith(chat: Conversation): List<PersonLine> =
+        withContext(io) {
+            val number = chat.addresses.singleOrNull()
+            val digits = number?.let(PersonMoney::key) ?: return@withContext emptyList()
+            val since =
+                LocalDate
+                    .now()
+                    .withDayOfYear(1)
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            val marks = hidden.now()
+            val rules = blocks.all()
+            val money = smart.moneyAmong(messages.textsNaming(digits, since)).deliveredOnce { it }
+            val texts =
+                messages
+                    .receivedSince(chat.threadIds, since)
+                    .filterNot { marks.hides(it) || isBlocked(rules, it.address, it.body) }
+
+            fun read(list: List<Message>) = list.map { MoneyText(it.body, it.date, it.threadId) }
+            PersonMoney.read(number, read(money), read(texts))
+        }
+
     /** A tab the home-screen widget asked the inbox to open; the inbox clears it once it has. */
     val openTab = MutableStateFlow<InboxTab?>(null)
 
@@ -332,3 +415,6 @@ private fun resultOf(filed: MessageMeta) =
     )
 
 private const val INDEX_DELAY_MS = 500L
+
+/** Few codes live longer than this, and one that has run out can be sent without a question. */
+private const val CODE_LIFE_MS = 15 * 60 * 1000L

@@ -1,6 +1,9 @@
 package io.github.saif64.bubble.data
 
+import io.github.saif64.bubble.smart.Fee
+import io.github.saif64.bubble.smart.Fees
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.Upcoming
 import kotlinx.coroutines.CoroutineDispatcher
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** A classified SMS with its message: one row of Codes or Money. */
@@ -50,6 +54,19 @@ fun oneLineEach(newestFirst: List<UpcomingText>): List<UpcomingText> =
                 since = older.since,
             )
         lines.map { if (it === same) merged else it }
+    }
+
+/** A money text and the fees it says were taken (v2.8). */
+data class FeeText(
+    val message: Message,
+    val fees: List<Fee>,
+)
+
+/** Operators sometimes deliver a text twice on a day; its money moved once (v2.8). */
+internal fun <T> List<T>.deliveredOnce(message: (T) -> Message): List<T> =
+    distinctBy {
+        val m = message(it)
+        Triple(m.address, m.body, Instant.ofEpochMilli(m.date).atZone(ZoneId.systemDefault()).toLocalDate())
     }
 
 /** This month's money in and out, in poisha. */
@@ -107,6 +124,10 @@ class SmartRepository(
         since: Long,
     ): Boolean = dao.paidSince(amountMinor, since)
 
+    /** Those of [texts] filed under Money, which leaves hidden and blocked ones out. */
+    suspend fun moneyAmong(texts: List<Message>): List<Message> =
+        texts.filter { dao.get("sms", it.id)?.category == SmartCategory.Money.name }
+
     /** The few newest codes, for the inbox's ticket. */
     fun newestCodes(): Flow<List<SmartMessage>> = withMessages(dao.newestCodes())
 
@@ -116,6 +137,22 @@ class SmartRepository(
     /** Money texts, newest first. */
     fun money(): Flow<List<SmartMessage>> = withMessages(dao.filedUnder(SmartCategory.Money.name))
 
+    /** The texts of this calendar year that say a fee was taken, newest first (v2.8). */
+    fun feesThisYear(): Flow<List<FeeText>> =
+        money()
+            .map { list ->
+                val zone = ZoneId.systemDefault()
+
+                fun day(m: Message) = Instant.ofEpochMilli(m.date).atZone(zone).toLocalDate()
+                val year = LocalDate.now(zone).year
+                list
+                    .map { it.message }
+                    .filter { day(it).year == year }
+                    .deliveredOnce { it }
+                    .map { FeeText(it, Fees.read(it.body)) }
+                    .filter { it.fees.isNotEmpty() }
+            }.flowOn(io)
+
     private fun withMessages(filed: Flow<List<MessageMeta>>): Flow<List<SmartMessage>> =
         filed
             .distinctUntilChanged()
@@ -124,15 +161,19 @@ class SmartRepository(
                 messages.byIds(wanted.keys).sortedByDescending { it.date }.mapNotNull { m -> wanted[m.id]?.let { SmartMessage(it, m) } }
             }.flowOn(io)
 
-    /** Codes and promos past their deletion window (spec §12), by kind. */
+    /** Goes off whenever a text is filed, moved, hidden or gone: time to read [expired] again. */
+    fun filed(): Flow<Int> = dao.filed()
+
+    /** Codes and promos past their deletion window (spec §12), by kind; with [only], just the texts it picks. */
     suspend fun expired(
         s: AppSettings,
         now: Long,
+        only: (SmartCategory, Message) -> Boolean = { _, _ -> true },
     ): Map<SmartCategory, List<Long>> =
         withContext(io) {
             mapOf(
-                SmartCategory.Codes to older(SmartCategory.Codes, s.codeHours * HOUR_MS, now),
-                SmartCategory.Promos to older(SmartCategory.Promos, s.promoDays * 24 * HOUR_MS, now),
+                SmartCategory.Codes to older(SmartCategory.Codes, s.codeHours * HOUR_MS, now, only),
+                SmartCategory.Promos to older(SmartCategory.Promos, s.promoDays * 24 * HOUR_MS, now, only),
             ).filterValues { it.isNotEmpty() }
         }
 
@@ -140,11 +181,18 @@ class SmartRepository(
         category: SmartCategory,
         windowMs: Long,
         now: Long,
+        only: (SmartCategory, Message) -> Boolean,
     ): List<Long> {
         if (windowMs <= 0) return emptyList()
         // MMS (negative ids) are never deleted automatically: on some phones that is years of imported history.
         val ids = dao.inCategory(category.name).map { it.providerId }.filter { it > 0 }
-        return messages.byIds(ids).filter { now - it.date > windowMs }.map { it.id }
+        return messages
+            .byIds(ids)
+            .filter { now - it.date > windowMs }
+            // A person's "gate code 4821" is filed as a code, and is theirs to keep.
+            .filter { category != SmartCategory.Codes || Senders.isAlphanumeric(it.address) || Senders.isShortCode(it.address) }
+            .filter { only(category, it) }
+            .map { it.id }
     }
 
     /** "Move to …": this sender's texts are filed under [category] from now on. The caller refiles the earlier ones. */

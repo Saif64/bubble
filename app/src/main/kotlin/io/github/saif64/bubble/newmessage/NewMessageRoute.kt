@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.chat.AttachOverlay
+import io.github.saif64.bubble.chat.SentCodeSheet
 import io.github.saif64.bubble.chat.rememberAttachState
 import io.github.saif64.bubble.chat.rememberVoiceInput
 import io.github.saif64.bubble.data.AppSettings
@@ -26,6 +28,7 @@ import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
+import java.util.UUID
 
 /** Connects [NewMessageScreen] to its ViewModel, the system contact picker and speech input. */
 @Composable
@@ -41,8 +44,10 @@ fun NewMessageRoute(
     val resolver = LocalContext.current.applicationContext.contentResolver
     val attach = rememberAttachState()
     val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    // A filled-in message starts afresh each time it is opened; an empty one keeps what was typed.
+    val opening = rememberSaveable { UUID.randomUUID().toString() }
     val vm =
-        viewModel(key = key) {
+        viewModel(key = if (body.isEmpty()) key else "$key/$opening") {
             NewMessageViewModel(
                 graph.contacts,
                 graph.messages,
@@ -53,12 +58,14 @@ fun NewMessageRoute(
                 resolver,
                 graph.settings,
                 graph.io,
+                graph::codeIn,
                 to,
                 body,
             )
         }
     var later by remember { mutableStateOf<SendLater?>(null) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val sentCode by vm.codes.asking.collectAsStateWithLifecycle()
     val voice = rememberVoiceInput(vm.draft)
     // The picker grants read access to the one number chosen, so no contacts permission is needed for it.
     val picker =
@@ -124,6 +131,7 @@ fun NewMessageRoute(
             onQuickReply = { vm.draft.setTextAndPlaceCursorAtEnd(it) },
             onEditReplies = onEditReplies,
         )
+        sentCode?.let { SentCodeSheet(it, onSend = { vm.sendAnyway(onSent) }, onCancel = vm.codes::cancel) }
         later?.let { chosen ->
             SendLaterOverlay(chosen, onChange = { later = it }, onSave = { vm.schedule(it, onSent) })
         }

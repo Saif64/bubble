@@ -282,6 +282,8 @@ fun ChatScreen(
     // A chat opens on its newest message and stays there as texts arrive, the bars are measured and the keyboard
     // opens, until the user scrolls up.
     var following by rememberSaveable { mutableStateOf(true) }
+    // The row "See the SMS" asked for, until the message box that shows with it is measured.
+    var sought by remember { mutableIntStateOf(-1) }
     LaunchedEffect(list) {
         snapshotFlow { list.isScrollInProgress }
             .drop(1)
@@ -296,6 +298,13 @@ fun ChatScreen(
     // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
     var shownRows by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.rows.size, headerHeight, composerHeight, receipts == null) {
+        if (sought >= 0 && receipts == null) {
+            list.scrollToItem(sought)
+            if (composerHeight > 0.dp) {
+                sought = -1
+                following = !list.canScrollForward
+            }
+        }
         if (following && state.rows.isNotEmpty()) {
             // The new row is laid out behind the composer first; then the list rises by exactly its height.
             if (state.rows.size > shownRows && shownRows > 0) withFrameNanos { }
@@ -322,7 +331,12 @@ fun ChatScreen(
                     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp,
                 ),
                 onCopy = { onEvent(ChatEvent.CopyText(it)) },
-                onOriginal = { showReceipts = false },
+                onOriginal = { id ->
+                    // An older receipt's text is further up than where the chat opens.
+                    sought = state.rows.indexOfFirst { it is ChatRow.Bubble && it.id == id }
+                    following = sought < 0
+                    showReceipts = false
+                },
                 money = state.money,
                 filter = receiptFilter,
                 onFilter = { receiptFilter = it },

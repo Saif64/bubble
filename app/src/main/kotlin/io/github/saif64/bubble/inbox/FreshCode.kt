@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.inbox
 
 import io.github.saif64.bubble.data.SmartMessage
+import io.github.saif64.bubble.smart.CodePurpose
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -13,7 +14,7 @@ import kotlinx.coroutines.withContext
 /** A code gets its ticket on the inbox only this long after it arrives. */
 const val FRESH_CODE_MS = 5 * 60 * 1000L
 
-/** How long a deleted code can still be brought back. */
+/** How long deleted texts can still be brought back. */
 const val UNDO_MS = 5_000L
 
 /** The code on the inbox ticket. */
@@ -25,6 +26,8 @@ data class CodeTicketState(
     /** How long it stays on the inbox. */
     val remainingMs: Long,
     val copied: Boolean,
+    /** What it is for, when its text says. */
+    val purpose: CodePurpose? = null,
 )
 
 /**
@@ -34,11 +37,19 @@ data class CodeTicketState(
 fun freshCode(
     codes: List<SmartMessage>,
     now: Long,
-    hidden: Long? = null,
+    hidden: List<Long> = emptyList(),
 ): SmartMessage? =
     codes
-        .filter { it.message.id > 0 && it.message.id != hidden && it.meta.code != null && now - it.message.date < FRESH_CODE_MS }
+        .filter { it.message.id > 0 && it.message.id !in hidden && it.meta.code != null && now - it.message.date < FRESH_CODE_MS }
         .maxByOrNull { it.message.date }
+
+/** Texts waiting to be deleted: the ticket's code, or everything a clean up takes. */
+data class Waiting(
+    val ids: List<Long>,
+    val cleanUp: Boolean = false,
+    /** The time for Undo is over and they are being deleted: hundreds of texts take a moment. */
+    val going: Boolean = false,
+)
 
 /**
  * A delete that waits [windowMs] for an Undo. Cancelling [scope] before the wait ends deletes nothing, so a killed
@@ -47,30 +58,34 @@ fun freshCode(
 class PendingDelete(
     private val scope: CoroutineScope,
     private val windowMs: Long = UNDO_MS,
-    private val delete: suspend (Long) -> Unit,
+    private val delete: suspend (Waiting) -> Unit,
 ) {
-    private val waiting = MutableStateFlow<Long?>(null)
+    private val current = MutableStateFlow<Waiting?>(null)
 
-    /** The id waiting to be deleted. */
-    val id: StateFlow<Long?> = waiting
+    /** What waits to be deleted. */
+    val waiting: StateFlow<Waiting?> = current
     private var job: Job? = null
 
-    fun start(id: Long) {
-        val earlier = waiting.value
+    fun start(next: Waiting) {
+        val earlier = current.value
         job?.cancel()
         // Only one can wait: an earlier one goes now.
-        if (earlier != null && earlier != id) scope.launch { delete(earlier) }
-        waiting.value = id
+        if (earlier != null && earlier != next && !earlier.going) scope.launch { delete(earlier) }
+        current.value = next
         job =
             scope.launch {
                 delay(windowMs)
-                withContext(NonCancellable) { delete(id) }
-                waiting.value = null
+                val going = next.copy(going = true)
+                current.value = going
+                withContext(NonCancellable) { delete(next) }
+                // Another may have started meanwhile, and waits now.
+                current.compareAndSet(going, null)
             }
     }
 
     fun undo() {
+        if (current.value?.going == true) return
         job?.cancel()
-        waiting.value = null
+        current.value = null
     }
 }

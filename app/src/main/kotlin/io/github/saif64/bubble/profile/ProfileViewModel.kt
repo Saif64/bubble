@@ -10,13 +10,17 @@ import io.github.saif64.bubble.data.BlockRepository
 import io.github.saif64.bubble.data.BlockType
 import io.github.saif64.bubble.data.ContactInfo
 import io.github.saif64.bubble.data.ContactLookup
+import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.maskedNumber
+import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.notify.Notifier
 import io.github.saif64.bubble.search.SearchIndex
+import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.PersonLine
 import io.github.saif64.bubble.sms.carrierOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +30,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** "This year" lists this many payments and requests; its totals count them all. */
+private const val LINES_SHOWN = 5
 
 class ProfileViewModel(
     private val threadId: Long,
@@ -37,6 +48,8 @@ class ProfileViewModel(
     private val notifier: Notifier,
     private val index: SearchIndex,
     private val io: CoroutineDispatcher,
+    /** What went between the user and this person this year, newest first (v2.8). */
+    private val moneyWith: suspend (Conversation) -> List<PersonLine> = { emptyList() },
 ) : ViewModel() {
     /** What the Block sheet will block; prefilled with this person's number. */
     val blockValue = TextFieldState()
@@ -45,6 +58,7 @@ class ProfileViewModel(
     private val conversation = MutableStateFlow(known)
     private val contact = MutableStateFlow(ContactInfo(null, null))
     private val sound = MutableStateFlow<String?>(null)
+    private val money = MutableStateFlow<MoneyBetween?>(null)
     private val sheet = MutableStateFlow<ProfileSheet?>(null)
 
     /** The contact for Android's editor, or null when this number isn't saved yet. */
@@ -60,6 +74,8 @@ class ProfileViewModel(
                 conversation.value = conversations.conversation(threadId)
                 address?.let { contact.value = contacts.find(it) }
                 sound.value = notifier.soundName(threadId)
+                // Last: it reads a year of texts, and the rest of the profile is already on screen.
+                money.value = conversation.value?.let { between(moneyWith(it)) }
             }
         }
     }
@@ -91,11 +107,33 @@ class ProfileViewModel(
                 sound = s,
                 sheet = open,
             )
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            ProfileUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri),
+        }.combine(money) { s, m -> s.copy(money = m) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                ProfileUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri),
+            )
+
+    private fun between(lines: List<PersonLine>): MoneyBetween? {
+        if (lines.isEmpty()) return null
+        val format = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).withZone(ZoneId.systemDefault())
+
+        fun day(millis: Long) = format.format(Instant.ofEpochMilli(millis))
+
+        fun total(way: MoneyDirection) =
+            lines
+                .filter { it.direction == way }
+                .takeIf { it.isNotEmpty() }
+                ?.let { all -> taka(all.sumOf { it.amountMinor }) }
+        return MoneyBetween(
+            sent = total(MoneyDirection.Out),
+            received = total(MoneyDirection.In),
+            lines =
+                lines.take(LINES_SHOWN).map {
+                    MoneyLine(it.threadId, it.direction, taka(it.amountMinor), day(it.date), it.paidOn?.let(::day))
+                },
         )
+    }
 
     fun toggleMute() =
         launch {

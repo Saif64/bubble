@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.BlockRepository
+import io.github.saif64.bubble.data.BlockRule
 import io.github.saif64.bubble.data.Conversation
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.Draft
@@ -17,18 +18,22 @@ import io.github.saif64.bubble.data.SwipeAction
 import io.github.saif64.bubble.data.ThreadPayment
 import io.github.saif64.bubble.data.ThreadPrefsRepository
 import io.github.saif64.bubble.data.UpcomingText
+import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.listTime
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.schedule.Reminders
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.Balance
 import io.github.saif64.bubble.smart.Balances
+import io.github.saif64.bubble.smart.CodePurposes
 import io.github.saif64.bubble.smart.ComingUp
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.Notices
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.Questions
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
+import io.github.saif64.bubble.smart.SmartClassifier
 import io.github.saif64.bubble.smartinbox.signedTaka
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,8 +59,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 private const val TICK_MS = 5_000L
+
+/** Needs a reply looks this far back. */
+private const val REPLY_DAYS = 7L
 
 private val sectionKeys = HomeSection.entries.mapTo(HashSet()) { it.filter }
 
@@ -70,6 +79,8 @@ private data class Selection(
     val menu: Long? = null,
     /** The chats "Move to …" is choosing a category for. */
     val moving: Set<Long> = emptySet(),
+    /** The Clean up sheet is open. */
+    val cleaning: Boolean = false,
 )
 
 class InboxViewModel(
@@ -106,20 +117,20 @@ class InboxViewModel(
     private val payments = smart.latestPayments().keepLast()
     private val month = smart.thisMonth().keepLast()
     private val copied = MutableStateFlow(emptySet<Long>())
-    private val pendingDelete = PendingDelete(viewModelScope) { messages.delete(listOf(it)) }
+    private val pendingDelete = PendingDelete(viewModelScope) { if (it.cleanUp) deleteOld(it.ids) else messages.delete(it.ids) }
 
     private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
     // Ticks every few seconds, and only while a ticket shows: enough for a bar that drains over five minutes.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ticket: StateFlow<Fresh> =
-        combine(codes, settings.settings, copied, pendingDelete.id) { list, s, done, hidden ->
-            Tickets(if (s.smartCodes) list else emptyList(), done, hidden)
+        combine(codes, settings.settings, copied, pendingDelete.waiting) { list, s, done, waiting ->
+            Tickets(if (s.smartCodes) list else emptyList(), done, waiting?.ids.orEmpty())
         }.transformLatest { t ->
             do {
                 val now = System.currentTimeMillis()
                 val state = freshCode(t.codes, now, t.hidden)?.toTicket(now, t.copied)
-                val count = t.codes.count { it.message.id > 0 && it.message.id != t.hidden && now - it.message.date < FRESH_CODE_MS }
+                val count = t.codes.count { it.message.id > 0 && it.message.id !in t.hidden && now - it.message.date < FRESH_CODE_MS }
                 emit(Fresh(state, count))
                 if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
@@ -180,6 +191,7 @@ class InboxViewModel(
                 swipeLeft = s.swipeLeft,
                 deleting = sel.deleting,
                 moving = sel.moving,
+                cleaning = sel.cleaning,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
                 filters =
@@ -246,18 +258,96 @@ class InboxViewModel(
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** What Clean up can delete (v2.8), by kind. Nothing while a clean up waits for its Undo: its widget is gone then. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val old: StateFlow<Map<SmartCategory, List<Long>>> =
+        combine(
+            smart.filed(),
+            // Texts still filed by older rules could be counted as something they aren't.
+            index.upToDate,
+            reminders.ids(),
+            pendingDelete.waiting.map { it?.cleanUp == true }.distinctUntilChanged(),
+        ) { _, upToDate, _, waiting -> upToDate && !waiting }
+            .mapLatest { if (it) readOld() else emptyMap() }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    // Read again when a chat gets a text or is read, muted, filed or blocked, and when a question is ticked off.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val questions: StateFlow<List<QuestionRow>> =
+        combine(
+            threads,
+            categories,
+            muted,
+            blocks.rules(),
+            settings.settings.map { it.repliesDone },
+        ) { all, cats, quiet, rules, done -> Triple(all.filter { it.mayWait(cats, quiet) }, rules, done) }
+            .distinctUntilChanged()
+            .mapLatest { (chats, rules, done) ->
+                try {
+                    questionsIn(chats, rules, done)
+                } catch (e: SecurityException) {
+                    // Not the default SMS app: nothing to read.
+                    emptyList()
+                }
+            }.flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<InboxUiState> =
-        combine(inbox, ticket, pendingDelete.id, details, upcoming) { s, fresh, hidden, read, ahead ->
+        combine(inbox, ticket, combine(pendingDelete.waiting, old, ::Pair), details, upcoming) { s, fresh, (waiting, old), read, ahead ->
             s.copy(
                 home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
                 ticket = fresh.ticket,
-                undo = hidden != null,
+                undo = waiting?.going == false,
+                cleaned = waiting?.ids?.size?.takeIf { waiting.cleanUp } ?: 0,
+                cleanUp = old.mapValues { it.value.size },
                 parcel = read.parcel,
                 bill = read.bill,
                 balances = read.balances,
                 comingUp = ahead,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+        }.combine(questions) { s, waiting -> s.copy(questions = waiting) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+
+    /** One person's chat, read and not muted, with something new this week: its newest text may be waiting for an answer. */
+    private fun Conversation.mayWait(
+        cats: Map<Long, String>,
+        quiet: List<Long>,
+    ) = !hidden &&
+        !unread &&
+        addresses.singleOrNull()?.let { !Senders.isAlphanumeric(it) && !Senders.isShortCode(it) } == true &&
+        category(cats) == SmartCategory.People.name &&
+        !quiet.containsAll(threadIds) &&
+        date > System.currentTimeMillis() - TimeUnit.DAYS.toMillis(REPLY_DAYS)
+
+    /**
+     * The newest few of [chats] whose last message is a question to the user. The messages are read here, not taken from
+     * the chat list: that one doesn't say who wrote its line, and Android may have shortened it.
+     */
+    private suspend fun questionsIn(
+        chats: List<Conversation>,
+        rules: List<BlockRule>,
+        done: List<String>,
+    ): List<QuestionRow> {
+        val marks = hidden.now()
+        return chats
+            .asSequence()
+            .mapNotNull { chat ->
+                val behind = marks.messages.values.count { it.threadId in chat.threadIds }
+                val text = messages.load(chat.threadIds, limit = 1 + behind).lastOrNull { !marks.hidesAlone(it) } ?: return@mapNotNull null
+                if (text.outgoing || isBlocked(rules, text.address, text.body) || !Questions.asks(text.body)) return@mapNotNull null
+                QuestionRow(
+                    threadId = chat.threadId,
+                    name = chat.title,
+                    photoUri = chat.photoUri,
+                    question = text.body.replace('\n', ' '),
+                    time = listTime(text.date, yesterday = yesterday),
+                    date = text.date,
+                )
+            }.filter { it.key !in done }
+            .take(QUESTIONS_SHOWN)
+            .toList()
+    }
 
     /** The courier's last few texts in this chat, read on the phone. */
     private fun parcelOf(threadId: Long): Parcel? {
@@ -407,7 +497,7 @@ class InboxViewModel(
             }
 
             InboxEvent.Dismiss -> {
-                selection.update { it.copy(deleting = emptySet(), moving = emptySet()) }
+                selection.update { it.copy(deleting = emptySet(), moving = emptySet(), cleaning = false) }
             }
 
             InboxEvent.Filter -> {
@@ -427,7 +517,21 @@ class InboxViewModel(
             }
 
             is InboxEvent.DeleteCode -> {
-                pendingDelete.start(event.id)
+                pendingDelete.start(Waiting(listOf(event.id)))
+            }
+
+            InboxEvent.AskCleanUp -> {
+                selection.update { it.copy(cleaning = true) }
+            }
+
+            is InboxEvent.CleanUp -> {
+                selection.update { it.copy(cleaning = false) }
+                val ids =
+                    old.value
+                        .filterKeys(event.kinds::contains)
+                        .values
+                        .flatten()
+                if (ids.isNotEmpty()) pendingDelete.start(Waiting(ids, cleanUp = true))
             }
 
             InboxEvent.UndoDelete -> {
@@ -450,6 +554,10 @@ class InboxViewModel(
             is InboxEvent.Hide -> {
                 selection.update { it.copy(menu = null) }
                 viewModelScope.launch { conversations.known(event.threadId)?.let { hidden.hide(it) } }
+            }
+
+            is InboxEvent.ReplyDone -> {
+                viewModelScope.launch { settings.update { it.copy(repliesDone = listOf(event.row.key) + it.repliesDone) } }
             }
 
             is InboxEvent.ToggleReminder -> {
@@ -486,6 +594,27 @@ class InboxViewModel(
         index.upToDate.first { it }
         val expired = smart.expired(settings.settings.first(), System.currentTimeMillis())
         for ((kind, ids) in expired) delete(kind, ids)
+    }
+
+    /** Codes older than a day and offers older than a week, without those a reminder still waits on. */
+    private suspend fun readOld(): Map<SmartCategory, List<Long>> {
+        val kept = reminders.ids().first()
+        return try {
+            smart
+                .expired(AppSettings(codeHours = 24, promoDays = 7), System.currentTimeMillis()) { kind, m ->
+                    SmartClassifier.isClutter(kind, m.address, m.body)
+                }.mapValues { (_, ids) -> ids - kept }
+                .filterValues { it.isNotEmpty() }
+        } catch (e: SecurityException) {
+            // Not the default SMS app: nothing to read.
+            emptyMap()
+        }
+    }
+
+    /** Read again first: since [ids] were listed, one may have been moved, hidden or given a reminder. */
+    private suspend fun deleteOld(ids: List<Long>) {
+        val chosen = ids.toSet()
+        for ((kind, old) in readOld()) old.filter(chosen::contains).let { if (it.isNotEmpty()) delete(kind, it) }
     }
 
     private suspend fun toggleReminder(row: ComingUpRow) {
@@ -640,7 +769,7 @@ class InboxViewModel(
     private data class Tickets(
         val codes: List<SmartMessage>,
         val copied: Set<Long>,
-        val hidden: Long?,
+        val hidden: List<Long>,
     )
 
     private fun SmartMessage.toTicket(
@@ -653,6 +782,7 @@ class InboxViewModel(
         code = meta.code.orEmpty(),
         remainingMs = (message.date + FRESH_CODE_MS - now).coerceAtMost(FRESH_CODE_MS),
         copied = message.id in done,
+        purpose = CodePurposes.read(message.address, message.body),
     )
 
     /** A chat is muted when every Android thread behind it is (ADR-008), as the mute action reads it. */

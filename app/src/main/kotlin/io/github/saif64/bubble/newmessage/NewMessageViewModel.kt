@@ -7,6 +7,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.saif64.bubble.chat.CodeGuard
+import io.github.saif64.bubble.chat.SentCode
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ContactHit
 import io.github.saif64.bubble.data.ContactLookup
@@ -52,11 +54,15 @@ class NewMessageViewModel(
     private val resolver: ContentResolver,
     private val settings: SettingsRepository,
     private val io: CoroutineDispatcher,
+    codeIn: suspend (String) -> SentCode?,
     to: List<String>,
     body: String,
 ) : ViewModel() {
     val query = TextFieldState()
     val draft = TextFieldState(body)
+
+    /** Asks before a text with a code that has just come goes out. */
+    val codes = CodeGuard(viewModelScope, codeIn)
 
     private val recipients = MutableStateFlow<List<Recipient>>(emptyList())
     private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
@@ -137,6 +143,13 @@ class NewMessageViewModel(
 
     /** Sends to the one recipient and reports the thread it went to, or null if it couldn't be stored. */
     fun send(onSent: (threadId: Long) -> Unit) {
+        if (state.value.canSend) codes.check(draft.text.toString()) { deliver(onSent) }
+    }
+
+    /** The answer to [codes]' question. [onSent] is the page's own now: it may have been drawn anew since the first tap. */
+    fun sendAnyway(onSent: (threadId: Long) -> Unit) = codes.confirm { deliver(onSent) }
+
+    private fun deliver(onSent: (threadId: Long) -> Unit) {
         if (!state.value.canSend) return
         val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
         val body = draft.text.toString().trim()

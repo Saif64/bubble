@@ -84,7 +84,10 @@ import io.github.saif64.bubble.settings.SettingsPageId
 import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.CodesRoute
+import io.github.saif64.bubble.smartinbox.FeesRoute
+import io.github.saif64.bubble.smartinbox.MoneyFileRoute
 import io.github.saif64.bubble.smartinbox.MoneyRoute
+import io.github.saif64.bubble.smartinbox.PaidServicesRoute
 import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
@@ -341,6 +344,10 @@ private fun AppScreens(
                                         stack.push(Route.Settings())
                                     }
 
+                                    is InboxEvent.OpenPage -> {
+                                        stack.push(event.page)
+                                    }
+
                                     is InboxEvent.PickFilter -> {
                                         when (event.key) {
                                             SmartCategory.Codes.name -> {
@@ -405,6 +412,23 @@ private fun AppScreens(
                             if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
                         }
 
+                        Route.Fees -> {
+                            FeesRoute(graph, onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) }, onBack = back)
+                        }
+
+                        Route.PaidServices -> {
+                            PaidServicesRoute(
+                                graph,
+                                onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) },
+                                onStop = { stack.push(Route.NewMessage(listOf(it.number), it.text)) },
+                                onBack = back,
+                            )
+                        }
+
+                        Route.MoneyFile -> {
+                            MoneyFileRoute(graph, onBack = back)
+                        }
+
                         Route.Scheduled -> {
                             ScheduledRoute(graph, onBack = back)
                         }
@@ -430,6 +454,7 @@ private fun AppScreens(
                                 onDeleted = { stack.popToRoot() },
                                 onHidden = { stack.popToRoot() },
                                 onMedia = { stack.push(Route.Media(route.threadId)) },
+                                onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) },
                             )
                         }
 

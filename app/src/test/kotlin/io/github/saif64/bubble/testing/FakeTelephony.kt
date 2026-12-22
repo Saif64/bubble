@@ -29,6 +29,10 @@ class FakeTelephony : ContentProvider() {
     /** The tables read so far, for tests that count work. */
     val reads = mutableListOf<String>()
 
+    /** How many deletes were asked for, whatever each took. */
+    var deletes = 0
+        private set
+
     override fun onCreate() = true
 
     override fun getType(uri: Uri): String? = null
@@ -42,13 +46,13 @@ class FakeTelephony : ContentProvider() {
             else -> THREADS
         }
 
-    /** A row's own address: "content://sms/12". */
+    /** A row's own address, "content://sms/12", or a chat's: "content://sms/conversations/3". */
     private fun where(
         uri: Uri,
         selection: String?,
     ): String? {
         val id = uri.lastPathSegment?.toLongOrNull() ?: return selection
-        val column = if (table(uri) == THREADS) "thread_id" else "_id"
+        val column = if (table(uri) == THREADS || "conversations" in uri.pathSegments) "thread_id" else "_id"
         return listOfNotNull("$column = $id", selection?.let { "($it)" }).joinToString(" AND ")
     }
 
@@ -82,12 +86,14 @@ class FakeTelephony : ContentProvider() {
         uri: Uri,
         selection: String?,
         selectionArgs: Array<String>?,
-    ): Int =
-        if (table(uri) == THREADS) {
+    ): Int {
+        deletes++
+        return if (table(uri) == THREADS) {
             listOf("sms", "mms").sumOf { db.delete(it, where(uri, selection), selectionArgs) }
         } else {
             db.delete(table(uri), where(uri, selection), selectionArgs)
         }
+    }
 
     /** Adds an SMS; each address is its own thread, whose id is the address's. */
     fun sms(
