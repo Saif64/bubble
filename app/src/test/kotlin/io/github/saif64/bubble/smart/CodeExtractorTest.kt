@@ -18,6 +18,21 @@ class CodeExtractorTest {
 
     @Test fun colonRightBeforeCode() = assertEquals("88213", extract("OTP:88213"))
 
+    @Test fun theYearOfADate_isntACode() =
+        assertNull(extract("Ticket confirmed. Journey Date: 24-Dec-2026, Seat B2", sender = "Shohoz"))
+
+    @Test fun aNameThatStartsLikeAMonth_keepsItsCode() {
+        assertEquals("482913", extract("Dear Marium, 482913 is your OTP. Do not share it.", sender = "Daraz"))
+        assertEquals("4829", extract("Dear Jannat, 4829 is your verification code."))
+        assertEquals("482913", extract("Valid till 22 Dec 482913 is your OTP"))
+    }
+
+    @Test fun aBookingOrACardNumber_isntACode() {
+        assertNull(extract("Ticket confirmed. PNR: 482913, Journey Date: 24-Dec-2026 10:30 PM", sender = "Shohoz"))
+        assertNull(extract("Card ending 1234: total due BDT 45,230.00. Never share your PIN.", sender = "CITY BANK"))
+        assertEquals("482913", extract("482913 is the OTP for your card ending with 1234", sender = "CITY BANK"))
+    }
+
     @Test fun hyphenatedGroups() = assertEquals("123456", extract("Your code: 123-456"))
 
     @Test fun picksTheTokenNearestTheKeyword() = assertEquals("5678", extract("Order 1234 confirmed. Delivery code 5678"))
