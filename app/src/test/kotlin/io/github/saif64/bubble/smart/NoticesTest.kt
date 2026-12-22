@@ -56,6 +56,12 @@ class NoticesTest {
     }
 
     @Test
+    fun aDateRightAfterAShortWord_isRead() {
+        assertEquals(LocalDate.of(2026, 12, 28), Notices.bill("WASA bill Tk 850, due 28 Dec 2026.", today).due)
+        assertEquals(LocalDate.of(2026, 12, 30), Notices.bill("Total due Tk 5 due date 30 Dec", today).due)
+    }
+
+    @Test
     fun noTexts_noParcel() = assertNull(Notices.parcel(emptyList(), now))
 
     @Test
@@ -83,6 +89,9 @@ class NoticesTest {
         assertEquals(120_000L, bill.amountMinor)
         assertEquals(LocalDate.of(2026, 12, 25), bill.due)
     }
+
+    @Test
+    fun aMonthIsAWholeWord() = assertNull(Notices.bill("Bill due at 22 Market Road, Mirpur", today).due)
 
     @Test
     fun noDueWord_noDate() {
