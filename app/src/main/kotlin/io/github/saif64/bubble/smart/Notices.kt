@@ -5,6 +5,10 @@ import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** Month names as texts write them, whole: "Marium" and "market" aren't March. */
+internal const val MONTH =
+    "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+
 /** One courier text as a line of a parcel's story: when it came and its first sentence. */
 data class ParcelLine(
     val text: String,
@@ -65,23 +69,47 @@ object Notices {
         return if (first.length <= 90) first else first.take(89).trimEnd() + "…"
     }
 
-    private val dueWords =
+    /** Wording that names the last day to pay. */
+    internal val dueDate =
         Regex(
-            """(?<![a-z])(?:due(?: date)?|last date(?: of payment)?|pay(?:able)? by|before|within|deadline|শেষ তারিখ|পরিশোধের তারিখ)""",
+            """(?<![a-z])(?:due date|last date|pay(?:able)? (?:by|before|within)|deadline)(?![a-z])|শেষ তারিখ|পরিশোধের তারিখ""",
             RegexOption.IGNORE_CASE,
         )
+
+    /** Looser: "total due as on 22 Dec" isn't the last day, so [dueDate] is tried first. */
+    internal val due = Regex("""(?<![a-z])due(?! to)(?![a-z])""", RegexOption.IGNORE_CASE)
+    private val before = Regex("""(?<![a-z])(?:before|within)(?![a-z])""", RegexOption.IGNORE_CASE)
 
     private val months = Month.entries.associateBy { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase() }
 
     /** 22/12/2026, 22-12-26, 22.12.2026 */
     private val numeric = Regex("""(?<![0-9])([0-3]?[0-9])[/.-]([01]?[0-9])[/.-]([0-9]{2}|[0-9]{4})(?![0-9])""")
 
-    /** 22 Dec 2026, 22-Dec-26, 22nd December, Dec 22, 2026 */
+    /**
+     * 22 Dec 2026, 22-Dec-26, 22nd December, Dec 22, 2026. Month names only, or "due 22 Dec" would read as "due 22". Two
+     * digits are a year only when they aren't the time: "24 Dec 10:30 PM".
+     */
     private val worded =
         Regex(
-            """(?<![0-9])([0-3]?[0-9])(?:st|nd|rd|th)?[\s-]*([A-Za-z]{3})[a-z]*\.?(?:[\s,-]*([0-9]{4}|[0-9]{2}))?(?![0-9])""" +
-                """|(?<![A-Za-z])([A-Za-z]{3})[a-z]*\.?\s+([0-3]?[0-9])(?:st|nd|rd|th)?(?:,?\s*([0-9]{4}))?(?![0-9])""",
+            """(?<![0-9])([0-3]?[0-9])(?:st|nd|rd|th)?[\s-]*($MONTH)(?![a-z])""" +
+                """(?:\.?[\s,-]*([0-9]{4})|[\s,'-]*([0-9]{2})(?![0-9:.]|\s*(?:[ap]\.?m|hour|hrs|টা)))?(?![0-9])""" +
+                """|(?<![a-z])($MONTH)(?![a-z])\.?\s+([0-3]?[0-9])(?:st|nd|rd|th)?(?:,?\s*([0-9]{4}))?(?![0-9:])""",
+            RegexOption.IGNORE_CASE,
         )
+
+    /** The day a bill was made or a pack began, not the day it is about. */
+    private val otherDay =
+        Regex(
+            """(?:(?<![a-z])(?:as (?:on|of|at)|from|(?:bill|issue|statement) date|dated|issued(?: on)?)|বিলের তারিখ)[\s:.-]*$""",
+            RegexOption.IGNORE_CASE,
+        )
+    private val fromBangla = Regex("""^\s*(?:তারিখ\s*)?(?:থেকে|হতে)""")
+
+    /** A new sentence is about something else; the dot of "Tk. 500" doesn't start one. */
+    private val newSentence = Regex("""(?<!tk|no)[.!?।]\s""", RegexOption.IGNORE_CASE)
+
+    /** How far a date may be from the word it belongs to. */
+    private const val REACH = 60
 
     /** Reads a bill text. [today] places a date that has no year. */
     fun bill(
@@ -90,34 +118,57 @@ object Notices {
     ): Bill {
         val text = normalizeDigits(body)
         val amount = MoneyParser.parse(text).amountMinor
-        // The date nearest after a due word; a text with one date and a due word anywhere counts too.
-        val cue = dueWords.find(text)
-        val due =
-            if (cue == null) {
-                null
-            } else {
-                val after = text.substring(cue.range.first)
-                date(after, today) ?: date(text, today)
-            }
-        return Bill(amount, due)
+        return Bill(amount, dateBy(listOf(dueDate, due, before), text, today, anywhere = true))
     }
 
-    private fun date(
+    /**
+     * The date that belongs to one of [cues], the first of them that has one: the next date in the same sentence, or in
+     * Bangla the one just before. With [anywhere], a text's only date counts wherever it stands. Null without a cue.
+     * [text] must already be digit-normalised.
+     */
+    internal fun dateBy(
+        cues: List<Regex>,
         text: String,
         today: LocalDate,
+        anywhere: Boolean,
     ): LocalDate? {
-        val n = numeric.find(text)
-        val w = worded.findAll(text).firstOrNull { m -> monthOf(m.groupValues[2].ifEmpty { m.groupValues[4] }) != null }
-        val first = listOfNotNull(n, w).minByOrNull { it.range.first } ?: return null
-        return if (first === n) {
-            val (d, m, y) = n.destructured
-            make(d.toInt(), m.toInt(), y, today)
-        } else {
-            val g = first.groupValues
-            val day = g[1].ifEmpty { g[5] }.toIntOrNull() ?: return null
-            val month = monthOf(g[2].ifEmpty { g[4] }) ?: return null
-            make(day, month.value, g[3].ifEmpty { g[6] }, today)
-        }
+        val dates = dates(text, today)
+        val days =
+            dates.filterNot { (at, _) ->
+                otherDay.containsMatchIn(text.substring(maxOf(0, at.first - 24), at.first)) ||
+                    fromBangla.containsMatchIn(text.substring(at.last + 1))
+            }
+
+        fun sameSentence(
+            from: Int,
+            to: Int,
+        ) = to - from in 0..REACH && !newSentence.containsMatchIn(text.substring(from, to))
+
+        val found = cues.flatMap { it.findAll(text) }
+        return found.firstNotNullOfOrNull { cue ->
+            val next = days.firstOrNull { (at, _) -> sameSentence(cue.range.last + 1, at.first) }
+            val last = days.lastOrNull { (at, _) -> cue.value[0] in '\u0980'..'\u09FF' && sameSentence(at.last + 1, cue.range.first) }
+            (next ?: last)?.second
+        } ?: days.singleOrNull()?.second?.takeIf { anywhere && dates.size == 1 && found.isNotEmpty() }
+    }
+
+    /** Every date in [text] and where it stands, in order. */
+    private fun dates(
+        text: String,
+        today: LocalDate,
+    ): List<Pair<IntRange, LocalDate>> {
+        val numbers =
+            numeric.findAll(text).map { n ->
+                val (d, m, y) = n.destructured
+                n.range to make(d.toInt(), m.toInt(), y, today)
+            }
+        val words =
+            worded.findAll(text).map { w ->
+                val g = w.groupValues
+                val month = monthOf(g[2].ifEmpty { g[5] })
+                w.range to month?.let { make(g[1].ifEmpty { g[6] }.toInt(), it.value, g[3].ifEmpty { g[4] }.ifEmpty { g[7] }, today) }
+            }
+        return (numbers + words).mapNotNull { (at, day) -> day?.let { at to it } }.sortedBy { it.first.first }.toList()
     }
 
     private fun monthOf(word: String): Month? = months[word.lowercase().take(3)]
