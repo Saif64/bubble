@@ -287,6 +287,21 @@
     <string name="paid_note">Read from operators\' texts of the last 90 days. Stop writes the message for you; Bubble never sends it by itself.</string>
     <string name="paid_empty_title">No paid services</string>
     <string name="paid_empty_body">Services your operator says it charges for are listed here.</string>
+    <string name="file_title">Save as a file</string>
+    <string name="file_detail">Money texts as a spreadsheet</string>
+    <string name="file_this_month">This month</string>
+    <string name="file_last_month">Last month</string>
+    <string name="file_this_year">This year</string>
+    <string name="file_last_year">Last year</string>
+    <string name="file_from">From</string>
+    <string name="file_to">To</string>
+    <plurals name="file_texts">
+        <item quantity="one">%1$d text</item>
+        <item quantity="other">%1$d texts</item>
+    </plurals>
+    <string name="file_note">Only texts that say an amount and which way it went. You choose where the file goes; anyone who has it can read it.</string>
+    <string name="file_saved">File saved</string>
+    <string name="file_not_saved">Couldn\'t save the file. Try another place.</string>
     <string name="money_note">Amounts are read from your SMS on this phone. Nothing is uploaded.</string>
     <plurals name="window_hours">
         <item quantity="one">%d h</item>

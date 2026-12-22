@@ -1,5 +1,11 @@
 package io.github.saif64.bubble.smartinbox
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 /** The pages Money opens (v2.8), with a long English and a long Bangla name. Names and amounts are made up. */
 @RunWith(RobolectricTestRunner::class)
@@ -103,6 +110,45 @@ class MoneyPagesScreenshotTest {
     @Test
     @Config(qualifiers = PHONE)
     fun paid_412x915_empty() = compose.snap { PaidServicesScreen(emptyList(), {}, {}, {}) }
+
+    private val december = LocalDate.of(2026, 12, 1) to LocalDate.of(2026, 12, 22)
+
+    @Composable
+    private fun File(
+        range: Pair<LocalDate, LocalDate> = december,
+        count: Int? = 184,
+        onSave: () -> Unit = {},
+    ) = MoneyFileScreen(range, count, {}, {}, {}, onSave, {}, today = december.second)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun file_412x915() = compose.snap { File() }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun file_412x915_light() = compose.snap(settings = light) { File() }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun file_360x800_font130() = compose.snap(fontScale = 1.3f) { File() }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun file_412x915_none() = compose.snap { File(LocalDate.of(2026, 9, 28) to LocalDate.of(2026, 9, 30), count = 0) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun save_isOffWithoutTexts() {
+        var count by mutableStateOf<Int?>(null)
+        var saves = 0
+        compose.setContent { BubbleTheme { File(count = count, onSave = { saves++ }) } }
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        count = 0
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        count = 1
+        compose.onNodeWithText("Save").assertIsEnabled().performClick()
+        assertEquals(1, saves)
+    }
 
     @Test
     @Config(qualifiers = PHONE)

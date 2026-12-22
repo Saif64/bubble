@@ -1,7 +1,9 @@
 package io.github.saif64.bubble
 
+import android.net.Uri
 import io.github.saif64.bubble.data.BlockType
 import io.github.saif64.bubble.smart.ChargePeriod
+import io.github.saif64.bubble.smartinbox.MoneyFileViewModel
 import io.github.saif64.bubble.testing.FakeTelephony
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -11,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -95,5 +98,35 @@ class MoneyPagesDataTest {
             graph.blocks.block(BlockType.Number, "1234")
             hide("GP")
             assertEquals(listOf("News Alert"), services())
+        }
+
+    @Test
+    fun theFile_hasTheChosenDaysWhole_andSaysWhenItCantBeWritten() =
+        runBlocking {
+            val zone = ZoneId.systemDefault()
+            val first = LocalDate.of(2026, 3, 1)
+            val start = first.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = first.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+
+            fun cashIn(
+                taka: Int,
+                date: Long,
+            ) = store.sms("bKash", "Cash In Tk $taka.00 from 01712XXX512 successful. Fee Tk 0.00. TrxID BLA0C7XW3P", date)
+            cashIn(1, start - 1)
+            cashIn(2, start)
+            cashIn(3, end - 1)
+            cashIn(4, end)
+            // No amount or no direction: nothing to add up.
+            store.sms("bKash", "Your bKash account PIN was changed. Balance Tk 10.00", start + 1)
+            graph.search.sync()
+
+            val resolver = RuntimeEnvironment.getApplication().contentResolver
+            val vm = MoneyFileViewModel(graph.smart, graph.contacts, resolver, graph.io)
+            val file = File.createTempFile("money", ".csv").apply { writeText("x".repeat(5_000)) }
+            assertEquals(true, vm.write(Uri.fromFile(file), first, first.plusDays(1)))
+            val lines = file.readText().trimEnd().split("\r\n")
+            assertEquals(listOf("2.00", "3.00"), lines.drop(1).map { it.split(",")[4] })
+            assertEquals("2026-03-01,00:00,bKash,Cash In,2.00,,0.00,,01712XXX512,BLA0C7XW3P", lines[1])
+            assertEquals(false, vm.write(Uri.fromFile(File(file, "no/such/place.csv")), first, first))
         }
 }

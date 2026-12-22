@@ -85,6 +85,7 @@ import io.github.saif64.bubble.settings.SettingsRoute
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smartinbox.CodesRoute
 import io.github.saif64.bubble.smartinbox.FeesRoute
+import io.github.saif64.bubble.smartinbox.MoneyFileRoute
 import io.github.saif64.bubble.smartinbox.MoneyRoute
 import io.github.saif64.bubble.smartinbox.PaidServicesRoute
 import io.github.saif64.bubble.sms.SmsRole
@@ -422,6 +423,10 @@ private fun AppScreens(
                                 onStop = { stack.push(Route.NewMessage(listOf(it.number), it.text)) },
                                 onBack = back,
                             )
+                        }
+
+                        Route.MoneyFile -> {
+                            MoneyFileRoute(graph, onBack = back)
                         }
 
                         Route.Scheduled -> {
