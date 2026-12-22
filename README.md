@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.5.1 brings five tabs in bubblePhone's glass look, smoother swipes between them, and your balances at a glance. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.6.0 makes the money and bill reading right: the month's totals count only money that moved, a bill shows its last day to pay, a ticket number or a card's last digits is no longer taken for a code, and search finds an amount however it's written. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
@@ -43,9 +43,9 @@ These are the approved design mockups, drawn with made-up people. To change one,
 - **Five tabs:** For you, People, Money, Deliveries and Other, sorted on the phone. A sender in the wrong tab moves with "Move to…", once.
 - **For you first:** pinned chats, a fresh code (OTP) ready to copy, unread chats as a stack of cards you swipe through, and widgets for this month's money, the newest parcel, scheduled texts and a bill that's due.
 - **Balances at a glance:** each bank account's and wallet's last balance, read from its newest text, at the top of For you and Money and in a home-screen widget that follows light and dark. Only an account's last four digits show, and hidden chats stay out.
-- **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and due date when the text gives them.
+- **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and last day to pay when the text gives them. A prepaid meter's whole token copies in one tap.
 - **Readable bank texts:** bKash, Nagad and bank conversations open as receipts, with the original SMS one tap away.
-- **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too), number blocking, quick replies, photos by MMS, dual-SIM sending.
+- **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
 - **Notifications that look like the app:** chat bubbles for people, a ticket for codes, a receipt for bank texts.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
 - **Yours to tweak:** light, dark or black theme (Auto follows the phone), bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
