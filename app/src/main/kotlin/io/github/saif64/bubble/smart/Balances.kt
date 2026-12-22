@@ -55,16 +55,20 @@ object Balances {
             .mapNotNull { t ->
                 val text = normalizeDigits(t.body)
                 val amount = balance.find(text)?.let { MoneyParser.toMinor(it.groupValues[1]) } ?: return@mapNotNull null
-                val last =
-                    account
-                        .find(text)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.let(::lastDigits)
+                val last = accountOf(text)
                 Balance(nameOf(t.address), last, amount, t.date, t.threadId)
             }.filter { seen.add(Senders.key(it.sender) + "/" + it.account.orEmpty()) }
             .toList()
     }
+
+    /** The last digits of the account a text names, at most four; null when it names none. [text] is digit-normalised. */
+    fun accountOf(text: String): String? =
+        account
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            ?.let(::lastDigits)
+            ?.takeIf(String::isNotEmpty)
 
     /** The account as it may be shown: its last four digits after two dots, "••7890". */
     fun masked(account: String): String = "••$account"

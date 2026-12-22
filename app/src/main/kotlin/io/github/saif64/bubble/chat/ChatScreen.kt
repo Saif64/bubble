@@ -1,5 +1,11 @@
 package io.github.saif64.bubble.chat
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,10 +133,26 @@ data class ChatUiState(
     val attachment: Attachment? = null,
     /** Set for a money sender: the chat opens on these, with the SMS one tab away. */
     val receipts: List<ReceiptItem>? = null,
+    /** What [receipts] add up to: the balance, the month, the places (v2.7). */
+    val money: MoneySummary? = null,
 )
 
 sealed interface ChatEvent {
     data object Back : ChatEvent
+
+    /** "I know this one" on a balance jump: the text with id [id] stops being flagged (v2.7). */
+    data class KnowGap(
+        val id: Long,
+    ) : ChatEvent
+
+    /** The balance under which a money text's notification says it is low. */
+    data class LowBalance(
+        val minor: Long,
+    ) : ChatEvent
+
+    data class LowAlert(
+        val on: Boolean,
+    ) : ChatEvent
 
     data object Call : ChatEvent
 
@@ -250,6 +272,9 @@ fun ChatScreen(
     val focus = remember { FocusRequester() }
     var showReceipts by rememberSaveable { mutableStateOf(true) }
     val receipts = state.receipts.takeIf { showReceipts }
+    var receiptFilter by rememberSaveable { mutableStateOf(ReceiptFilter.ALL) }
+    var receiptPage by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(receipts != null && receiptPage != null) { receiptPage = null }
     // Where each bubble is, so the long-press menu can lift it in place.
     val bounds = remember { mutableStateMapOf<Long, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -298,6 +323,10 @@ fun ChatScreen(
                 ),
                 onCopy = { onEvent(ChatEvent.CopyText(it)) },
                 onOriginal = { showReceipts = false },
+                money = state.money,
+                filter = receiptFilter,
+                onFilter = { receiptFilter = it },
+                onOpen = { receiptPage = it },
                 onOlder = { onEvent(ChatEvent.Older) },
             )
         }
@@ -368,6 +397,27 @@ fun ChatScreen(
                 onConfirm = { onEvent(ChatEvent.ConfirmDelete) },
                 onDismiss = { onEvent(ChatEvent.Dismiss) },
             )
+        }
+        // The receipts' own pages over them (v2.7): the balance trail, where the money went, a receipt to share.
+        val all = state.receipts
+        AnimatedContent(
+            targetState = receiptPage.takeIf { receipts != null },
+            transitionSpec = {
+                (fadeIn(screenMotion()) + slideInHorizontally(screenMotion()) { it / 6 }) togetherWith fadeOut(screenMotion())
+            },
+            label = "receiptPage",
+        ) { page ->
+            if (page != null && all != null) {
+                ReceiptPage(
+                    page,
+                    all,
+                    state.money,
+                    state.title,
+                    onBack = { receiptPage = null },
+                    onEvent = onEvent,
+                    onFilter = { receiptFilter = it },
+                )
+            }
         }
     }
 }

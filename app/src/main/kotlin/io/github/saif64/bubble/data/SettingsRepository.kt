@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +54,15 @@ data class AppSettings(
     val codeCopyButton: Boolean = true,
     val silentPromos: Boolean = true,
     val silentUnknown: Boolean = false,
+    /** A money text that leaves a balance under [lowBalanceMinor] says so in its notification (v2.7). */
+    val lowBalanceAlert: Boolean = true,
+    val lowBalanceMinor: Long = DEFAULT_LOW_BALANCE,
+    /** Balance jumps the user said they know about, by the id of the text after the jump. */
+    val knownGaps: Set<Long> = emptySet(),
 )
+
+/** ৳2,000: under this a balance shows as low until the user picks their own line. */
+const val DEFAULT_LOW_BALANCE = 200_000L
 
 /**
  * A deletion window, 0 meaning never. v1.0.0 stored 24 h and 30 days but deleted only after a one-time yes
@@ -108,6 +117,14 @@ class SettingsRepository(
                 codeCopyButton = p[CODE_COPY] ?: true,
                 silentPromos = p[SILENT_PROMOS] ?: true,
                 silentUnknown = p[SILENT_UNKNOWN] ?: false,
+                lowBalanceAlert = p[LOW_BALANCE_ALERT] ?: true,
+                lowBalanceMinor = p[LOW_BALANCE] ?: DEFAULT_LOW_BALANCE,
+                knownGaps =
+                    p[KNOWN_GAPS]
+                        ?.split(',')
+                        ?.mapNotNull(String::toLongOrNull)
+                        ?.toSet()
+                        .orEmpty(),
             )
         }
 
@@ -141,6 +158,13 @@ class SettingsRepository(
             p[CODE_COPY] = now.codeCopyButton
             p[SILENT_PROMOS] = now.silentPromos
             p[SILENT_UNKNOWN] = now.silentUnknown
+            p[LOW_BALANCE_ALERT] = now.lowBalanceAlert
+            p[LOW_BALANCE] = now.lowBalanceMinor
+            p[KNOWN_GAPS] =
+                now.knownGaps
+                    .toList()
+                    .takeLast(KNOWN_GAPS_KEPT)
+                    .joinToString(",")
         }
 
     suspend fun setSwipe(
@@ -186,6 +210,10 @@ class SettingsRepository(
         val CODE_COPY = booleanPreferencesKey("code_copy_button")
         val SILENT_PROMOS = booleanPreferencesKey("silent_promos")
         val SILENT_UNKNOWN = booleanPreferencesKey("silent_unknown")
+        val LOW_BALANCE_ALERT = booleanPreferencesKey("low_balance_alert")
+        val LOW_BALANCE = longPreferencesKey("low_balance")
+        val KNOWN_GAPS = stringPreferencesKey("known_gaps")
         const val LOG_SIZE = 50
+        const val KNOWN_GAPS_KEPT = 200
     }
 }

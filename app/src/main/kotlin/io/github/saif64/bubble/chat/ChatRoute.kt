@@ -65,6 +65,12 @@ fun ChatRoute(
     val today = stringResource(R.string.time_today)
     val yesterday = stringResource(R.string.time_yesterday)
     val words = rememberScheduleWords(lowercase = true)
+    val receiptWords =
+        ReceiptWords(
+            other = stringResource(R.string.money_other),
+            billDue = stringResource(R.string.money_bill_due),
+            payBy = stringResource(R.string.money_pay_by),
+        )
     var later by remember { mutableStateOf<SendLater?>(null) }
     var selecting by remember { mutableStateOf<String?>(null) }
     var reminding by remember { mutableStateOf<Long?>(null) }
@@ -91,6 +97,7 @@ fun ChatRoute(
                 graph.io,
                 today,
                 yesterday,
+                receiptWords,
             )
         }
     val state by chat.state.collectAsStateWithLifecycle()

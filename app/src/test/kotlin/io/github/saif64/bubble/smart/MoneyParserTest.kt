@@ -7,6 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MoneyParserTest {
+    // A card text that says "spent" is spending (v2.7).
+    @Test fun spent_isOut() =
+        assertEquals(MoneyDirection.Out, MoneyParser.parse("BDT 382.00 spent at FOODPANDA BANGLADESH. Avl Bal BDT 67.20").direction)
+
     @Test fun lakhGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("1,00,000.00"))
 
     @Test fun internationalGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("100,000.00"))

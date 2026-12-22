@@ -126,7 +126,7 @@ class SearchIndex(
 
     companion object {
         /** Raise this when the classifier's rules change: every text is then filed again, once. */
-        const val RULES = 2
+        const val RULES = 3
         private const val SMS = "sms"
         private const val CHUNK = 500
     }

@@ -36,7 +36,7 @@ internal object MoneyParser {
     private const val IN =
         """payment received|received payment|money received|received|credited|cash[ -]?in|deposit(?:ed)?|add(?:ed)? money|refund(?:ed)?"""
     private const val OUT =
-        """send money|sent|cash[ -]?out|payment|paid|debited|purchase|recharge|withdrawn|withdrawal|transferred|bill"""
+        """send money|sent|spent|cash[ -]?out|payment|paid|debited|purchase|recharge|withdrawn|withdrawal|transferred|bill"""
 
     // Without "কার্ড" after it: a bill for a credit card is no credit.
     private const val IN_BN = """পেয়েছেন|ক্যাশ ইন|জমা|ক্রেডিট(?!\s*কার্ড)|রিফান্ড|অ্যাড মানি"""

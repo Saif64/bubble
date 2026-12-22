@@ -46,6 +46,7 @@ import io.github.saif64.bubble.design.initialOf
 import io.github.saif64.bubble.design.paletteOf
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.smart.ReceiptParser
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.smart.mobileIn
@@ -123,7 +124,7 @@ class Notifier(
         val unread = messages.unreadIncoming(threadId).ifEmpty { listOf(sms.asMessage(threadId)) }.takeLast(MAX_MESSAGES)
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.notify_you)).build())
         val texts = unread.map { it.body.ifEmpty { MmsService.PHOTO } }
-        val newest = highlight(texts.last(), smart)
+        val newest = highlight(texts.last(), smart, options)
         unread.forEachIndexed { i, m -> style.addMessage(if (i == unread.lastIndex) newest else texts[i], m.date, person) }
         val shortcut = pushShortcut(threadId, name, person, icon)
         val builder =
@@ -340,12 +341,27 @@ class Notifier(
         .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
         .build()
 
-    /** The code in bold for a Codes alert; "Received ৳2,500" in front of a money alert (screen 13). */
+    /**
+     * The code in bold for a Codes alert; "Received ৳2,500" in front of a money alert (screen 13), and "Balance low
+     * ৳67.20" after it when the text leaves less than the user's line (v2.7).
+     */
     private fun highlight(
         body: String,
         smart: SmartResult,
+        options: AppSettings,
     ): CharSequence {
         val text = SpannableStringBuilder(body)
+        val low =
+            if (smart.category == SmartCategory.Money && options.lowBalanceAlert) {
+                ReceiptParser.parse(body).balanceMinor?.takeIf { it < options.lowBalanceMinor }
+            } else {
+                null
+            }
+        if (low != null) {
+            val warning = context.getString(R.string.notify_low_balance, taka(low))
+            text.insert(0, "$warning · ")
+            text.setSpan(StyleSpan(Typeface.BOLD), 0, warning.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         val code = smart.code
         if (code != null) {
             val at = body.indexOf(code)
