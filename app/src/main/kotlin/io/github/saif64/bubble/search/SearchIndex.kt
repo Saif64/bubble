@@ -8,12 +8,14 @@ import io.github.saif64.bubble.data.MessageFtsDao
 import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaDao
 import io.github.saif64.bubble.data.MessageRepository
+import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.normalizeDigits
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 
 /**
  * Keeps the FTS index and the smart inbox in step with Android's message store (spec §8, ADR-011). Only messages
@@ -110,10 +112,16 @@ class SearchIndex(
         count = count,
     )
 
-    /** Ids of messages matching every word of [query], newest first. Each word matches as a prefix ("টিকেট" finds "টিকেটের"). */
+    /**
+     * Ids of messages matching every word of [query]. Each word matches as a prefix ("টিকেট" finds "টিকেটের"), and an
+     * amount however it is grouped. One search per spelling: how FTS reads OR differs between SQLite builds.
+     */
     suspend fun search(query: String): List<Long> {
-        val match = matchOf(query) ?: return emptyList()
-        return fts.search(match)
+        val words = normalizeDigits(query).split(Regex("""\s+""")).map(::spellings)
+        return (0 until words.maxOf { it.size })
+            .mapNotNull { i -> matchOf(words.joinToString(" ") { it.getOrElse(i) { _ -> it.first() } }) }
+            .flatMap { fts.search(it) }
+            .distinct()
     }
 
     companion object {
@@ -122,6 +130,22 @@ class SearchIndex(
         private const val SMS = "sms"
         private const val CHUNK = 500
     }
+}
+
+private val amount = Regex("""৳?([1-9][0-9,]{3,})(\.[0-9]*)?""")
+
+/**
+ * [word] and, when it is an amount, the other ways a text may write it: "150000" is also "1,50,000" and "150,000".
+ * Digits must already be ASCII. A number starting with 0 is a phone's or an ID, and stays as typed.
+ */
+fun spellings(word: String): List<String> {
+    val (whole, rest) = amount.matchEntire(word)?.destructured ?: return listOf(word)
+    val digits = whole.replace(",", "")
+    // Past ten digits it is a number to call or a reference.
+    if (digits.length !in 4..10) return listOf(word)
+    val lakh = taka(digits.toLong() * 100).removePrefix("৳")
+    // Always these four in this order: with two amounts in a query, both are tried in the same grouping.
+    return listOf(word, digits + rest, lakh + rest, "%,d".format(Locale.ENGLISH, digits.toLong()) + rest)
 }
 
 /** An FTS MATCH expression: each word quoted, as a prefix; FTS syntax in the input is dropped. Null when empty. */

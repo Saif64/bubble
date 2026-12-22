@@ -134,6 +134,24 @@ class IndexSyncTest {
         }
 
     @Test
+    fun anAmountIsFoundHoweverItIsWritten() {
+        store.sms("bKash", "Money of Tk 1,500.00", 1_000)
+        store.sms("Rafi", "People 1500 taka", 2_000)
+        store.sms("DBBL", "Money BDT 1,50,000", 3_000)
+        runBlocking { index.sync() }
+        assertEquals(2, found("1500").size)
+        assertEquals(2, found("1,500").size)
+        assertEquals(1, found("150000").size)
+        assertEquals(1, found("tk 1500").size)
+        store.sms("EBL", "Money BDT 1,500.00 debited. Balance BDT 150,000.00", 4_000)
+        runBlocking { index.sync() }
+        assertEquals(1, found("1500 150000").size)
+        assertEquals(0, found("").size)
+        // A phone number is never regrouped.
+        assertEquals(listOf("01712345678"), spellings("01712345678"))
+    }
+
+    @Test
     fun theUsersOwnMoneyMoving_isNeitherEarnedNorSpent() =
         runBlocking {
             fun money(
