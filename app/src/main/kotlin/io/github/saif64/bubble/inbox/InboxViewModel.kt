@@ -526,7 +526,11 @@ class InboxViewModel(
 
             is InboxEvent.CleanUp -> {
                 selection.update { it.copy(cleaning = false) }
-                val ids = old.value.filterKeys(event.kinds::contains).values.flatten()
+                val ids =
+                    old.value
+                        .filterKeys(event.kinds::contains)
+                        .values
+                        .flatten()
                 if (ids.isNotEmpty()) pendingDelete.start(Waiting(ids, cleanUp = true))
             }
 
@@ -599,8 +603,7 @@ class InboxViewModel(
             smart
                 .expired(AppSettings(codeHours = 24, promoDays = 7), System.currentTimeMillis()) { kind, m ->
                     SmartClassifier.isClutter(kind, m.address, m.body)
-                }
-                .mapValues { (_, ids) -> ids - kept }
+                }.mapValues { (_, ids) -> ids - kept }
                 .filterValues { it.isNotEmpty() }
         } catch (e: SecurityException) {
             // Not the default SMS app: nothing to read.

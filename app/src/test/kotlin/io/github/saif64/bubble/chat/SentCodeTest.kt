@@ -104,7 +104,10 @@ class SentCodeTest {
             )
         // The screen's own part: the state only updates while someone reads it.
         screen.launch { chat.state.collect {} }
-        until { chat.state.value.rows.isNotEmpty() }
+        until {
+            chat.state.value.rows
+                .isNotEmpty()
+        }
         return chat
     }
 
@@ -124,7 +127,11 @@ class SentCodeTest {
         until { System.currentTimeMillis() > end }
     }
 
-    private fun sentTexts() = graph.messages.load(listOf(store.thread(to))).filter { it.outgoing }.map { it.body }
+    private fun sentTexts() =
+        graph.messages
+            .load(listOf(store.thread(to)))
+            .filter { it.outgoing }
+            .map { it.body }
 
     @Test
     fun cancelKeepsTheDraft_andSendAnywaySendsItOnce() {

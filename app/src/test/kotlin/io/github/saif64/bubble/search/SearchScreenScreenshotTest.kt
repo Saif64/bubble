@@ -81,8 +81,7 @@ class SearchScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun search_360x800_font130_banglish() =
-        compose.snap(fontScale = 1.3f) { SearchScreen(banglish, TextFieldState("taka"), {}, {}) }
+    fun search_360x800_font130_banglish() = compose.snap(fontScale = 1.3f) { SearchScreen(banglish, TextFieldState("taka"), {}, {}) }
 
     @Test
     @Config(qualifiers = PHONE)

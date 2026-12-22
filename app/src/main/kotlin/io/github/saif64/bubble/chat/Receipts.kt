@@ -312,8 +312,14 @@ internal fun ReceiptList(
         items(lines, key = { it.key }) { line ->
             Box(Modifier.padding(horizontal = 16.pt)) {
                 when (line) {
-                    is Line.Day -> DayHeading(line)
-                    is Line.Plain -> Box(Modifier.padding(vertical = 6.pt)) { MessageBubble(line.item.text, outgoing = false) }
+                    is Line.Day -> {
+                        DayHeading(line)
+                    }
+
+                    is Line.Plain -> {
+                        Box(Modifier.padding(vertical = 6.pt)) { MessageBubble(line.item.text, outgoing = false) }
+                    }
+
                     is Line.Receipt -> {
                         if (line.open) {
                             FullReceipt(line.item, onCopy, { onOriginal(line.item.id) }, onClose = { opened = null }) {

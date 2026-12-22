@@ -106,7 +106,12 @@ class MoneyPagesDataTest {
             val zone = ZoneId.systemDefault()
             val first = LocalDate.of(2026, 3, 1)
             val start = first.atStartOfDay(zone).toInstant().toEpochMilli()
-            val end = first.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+            val end =
+                first
+                    .plusDays(2)
+                    .atStartOfDay(zone)
+                    .toInstant()
+                    .toEpochMilli()
 
             fun cashIn(
                 taka: Int,
