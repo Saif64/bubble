@@ -118,6 +118,10 @@ class SmartRepository(
             MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
         }
 
+    /** The chats with a bank text today, for Mark read on Money today. */
+    suspend fun moneyThreadsToday(now: Long = System.currentTimeMillis()): List<Long> =
+        withContext(io) { dao.moneyThreadsSince(dayStart(now)) }
+
     /** True when exactly this amount has gone out since: the bill that asked for it is paid. */
     suspend fun paidSince(
         amountMinor: Long,

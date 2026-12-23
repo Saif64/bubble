@@ -192,5 +192,7 @@ class IndexSyncTest {
             assertEquals(listOf(3L), meta.newestCodes().first().map { it.providerId })
             // Money today counts what came before the newest text, which it adds itself (ADR-016).
             assertEquals(mapOf("Out" to 250L), meta.moneyBetween(20, 40).associate { it.direction to it.total })
+            // Mark read on Money today reaches every chat with a bank text since then.
+            assertEquals(setOf(7L, 8L), meta.moneyThreadsSince(20).toSet())
         }
 }

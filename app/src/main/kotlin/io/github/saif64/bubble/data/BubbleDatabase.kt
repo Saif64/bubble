@@ -354,6 +354,10 @@ interface MessageMetaDao {
         until: Long,
     ): List<DirectionTotal>
 
+    /** The chats with a bank text since [since]: what Mark read on Money today marks read (ADR-016). */
+    @Query("SELECT DISTINCT thread_id FROM message_meta WHERE category = 'Money' AND date >= :since AND thread_id > 0")
+    suspend fun moneyThreadsSince(since: Long): List<Long>
+
     @Query(
         "SELECT EXISTS(SELECT 1 FROM message_meta WHERE category = 'Money' AND direction = 'Out' " +
             "AND amount_minor = :amountMinor AND date >= :since)",
