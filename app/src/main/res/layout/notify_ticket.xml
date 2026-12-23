@@ -1,55 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The inbox's lime code ticket, one line high. Collapsed and pop-up. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/notify_ticket"
+<!-- A code, one line high (ADR-016): who sent it and the digits, with the time it has left in a ring. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="48dp">
+    android:layout_height="48dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/notify_ticket_edge" />
-
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@color/notify_ticket" />
-
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:rotation="180"
-            android:scaleType="fitXY"
-            android:src="@drawable/notify_ticket_edge" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingStart="18dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="18dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <TextView
             android:id="@+id/notify_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="@color/notify_on_ticket_soft"
+            android:textColor="@color/notify_soft"
             android:textSize="11sp" />
 
         <ImageView
@@ -59,6 +32,23 @@
             android:layout_marginTop="2dp"
             android:layout_weight="1"
             android:scaleType="fitStart"
-            android:tint="@color/notify_on_ticket" />
+            android:tint="@color/notify_on_bubble" />
     </LinearLayout>
-</FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/notify_ring"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/notify_ring">
+
+        <Chronometer
+            android:id="@+id/notify_left"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:includeFontPadding="false"
+            android:textColor="@color/notify_on_bubble"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</LinearLayout>

@@ -26,6 +26,16 @@ instead of a new skin. Android still draws the shade, the header and the buttons
   Android does after three hours. Live Updates must use Android's own look, so it has no custom content. Before
   Android 16, and for any text that doesn't state the parcel is on its way, the usual notification goes out.
 
+## Amendment (2026-12-23, after 2.8.0 on the owner's phone)
+The owner found 2.8.0 still showed bubble-like cards and lost Mark read, and it didn't look like the board. Causes in
+2.8.0: Money today had no buttons at all; codes and receipts were still drawn inside their own lime ticket or white
+card, which sits inside Android's own card and reads as a chat bubble; a reminder was still drawn as chat bubbles.
+- Bubble's drawn part now sits straight on the shade, with no card, ticket or bubble of its own, as on the board. A
+  code shows its sender, the digits and a ring that counts down (a `Chronometer`); the header shows the usual time.
+- Money today has Mark read, which marks every chat with a bank text today read and takes the card away.
+- A reminder is Android's plain layout. The chat-bubble layouts are gone.
+- No notification sets bubble metadata; tests check that, and that every text has Mark read and chats have Reply.
+
 ## Alternatives Considered
 | Alternative | Why Not |
 |---|---|

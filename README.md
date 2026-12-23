@@ -52,7 +52,7 @@ These are the approved design mockups, drawn with made-up people. To change one,
 - **Needs a reply:** questions from people you read and didn't answer, in For you until you answer or tick them off.
 - **Clean up:** old offers and used-up codes go in one tap, with an Undo.
 - **Power tools:** scheduled and repeating texts, reminders on a message, saved drafts, fast search (Bangla too, `taka` finds `টাকা`, and `1,500` finds `1500`), number blocking, quick replies, photos by MMS, dual-SIM sending.
-- **Notifications that live:** chats are Android conversations, a code ticket counts down and leaves by itself, the day's bank texts fold into one Money today card, and a parcel on its way is a Live Update on Android 16.
+- **Notifications that live:** chats are Android conversations, a code counts down in a ring and leaves by itself, the day's bank texts fold into one Money today card you can mark read, all drawn straight on the shade with no bubble or ticket, and a parcel on its way is a Live Update on Android 16.
 - **Private:** no internet permission at all, hidden previews on the lock screen, and messages or whole chats you can hide behind your fingerprint.
 - **Yours to tweak:** light, dark or black theme (Auto follows the phone), bubble colours, text size, wallpaper, app icon, per-person colour and sound, swipe actions.
 - **Bangla SMS done right:** shows, counts, searches and reads codes and amounts correctly.

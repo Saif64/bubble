@@ -1,6 +1,5 @@
 package io.github.saif64.bubble.notify
 
-import android.graphics.Color
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.compose.foundation.background
@@ -12,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.createBitmap
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
@@ -27,14 +25,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.graphics.Color as ComposeColor
 
-/** Bubble's own part of each notification, inflated as Android does, on the shade's colour (ADR-015). */
+/** Bubble's own part of the code and bank notifications, inflated as Android does, on the shade's colour (ADR-016). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NotificationViewsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
-
-    private val avatar = createBitmap(96, 96).apply { eraseColor(Color.rgb(0xC9, 0x76, 0x2A)) }
 
     private fun all(): List<RemoteViews> {
         val artist = NotificationArtist(RuntimeEnvironment.getApplication())
@@ -43,16 +39,11 @@ class NotificationViewsScreenshotTest {
         val moneyOut = SmartResult(SmartCategory.Money, amountMinor = 125_000, direction = MoneyDirection.Out)
         val drawn =
             listOf(
-                artist.draw(
-                    "Nadia",
-                    avatar,
-                    listOf("Are you on the way?", "পৌঁছে গেছি!", "Train is at 7. Meet you under the big clock?"),
-                    SmartResult(SmartCategory.People),
-                ),
-                artist.draw("My Bank", avatar, listOf("Your OTP is 482913 for Tk 1,250 at SHWAPNO. Never share it."), code),
-                artist.draw("bKash", avatar, listOf("Cash In Tk 2,500.00 from 01712345678 successful. Balance Tk 18,450.40."), moneyIn),
-                artist.draw("My Bank", avatar, listOf("Your card was charged Tk 1,250.00."), moneyOut),
-            )
+                artist.draw("My Bank", "Your OTP is 482913 for Tk 1,250 at SHWAPNO. Never share it.", code, codeLeftMs = 4 * 60_000L),
+                artist.draw("bKash", "Cash In Tk 2,500.00 from 01712345678 successful. Balance Tk 18,450.40.", moneyIn),
+                artist.draw("My Bank", "Your card was charged Tk 1,250.00.", moneyOut),
+                artist.moneyToday(1_250_000, 324_000, "bKash · Received ৳2,500", "Cash In Tk 2,500.00 successful."),
+            ).filterNotNull()
         return drawn.flatMap { listOf(it.small, it.big) }
     }
 
