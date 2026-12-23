@@ -3,6 +3,7 @@ package io.github.saif64.bubble.inbox
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.SmartRepository
 import io.github.saif64.bubble.design.BubbleIcons
+import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** Each section lists this many; "See all" opens the rest. */
@@ -46,6 +47,27 @@ fun sectionOf(
         category == SmartCategory.Deliveries.name -> HomeSection.Courier
         category == SmartCategory.Promos.name -> HomeSection.Promos
         else -> HomeSection.Updates
+    }
+
+/**
+ * The category a chat is listed under, given the one its newest text is [filed] under. People holds the contacts the
+ * user saved, so every other number is an unknown one, answered or not (v2.9). [saved] is read from the contacts as
+ * they are now, so saving a number or deleting its contact moves the chat at once. A sender the user [moved] stays
+ * where they put it, and with Unknown senders switched off ([separate] is false) numbers stay with people.
+ * [address] is null for a group.
+ */
+fun listedUnder(
+    filed: String,
+    address: String?,
+    saved: Boolean,
+    moved: Boolean = false,
+    separate: Boolean = true,
+): String =
+    when {
+        filed == SmartCategory.Unknown.name -> if (saved) SmartCategory.People.name else filed
+        filed != SmartCategory.People.name || saved || moved || !separate || address == null -> filed
+        Senders.isNumber(address) || Senders.isNameless(address) -> SmartCategory.Unknown.name
+        else -> filed
     }
 
 /** One section: its newest unpinned chats, how many there are, and the unread ones its "Mark read" clears. */
@@ -195,12 +217,15 @@ enum class InboxTab(
     People(R.string.tab_people),
     Money(R.string.tab_money),
     Deliveries(R.string.tab_deliveries),
+
+    /** Numbers that aren't saved (v2.9), after the tabs with something to do in them. */
+    Unknown(R.string.tab_unknown),
     Other(R.string.tab_other),
 }
 
 /**
- * The tab a chat lives in. Unknown numbers are people until shown otherwise; codes sit with money, since most come
- * from banks and wallets; a bank stays in Money whatever its newest text is. Blocked chats are spam, under Other.
+ * The tab a chat lives in. Unknown numbers have their own (v2.9); codes sit with money, since most come from banks and
+ * wallets; a bank stays in Money whatever its newest text is. Blocked chats are spam, under Other.
  */
 fun tabOf(
     category: String,
@@ -209,7 +234,8 @@ fun tabOf(
 ): InboxTab =
     when {
         category == SmartRepository.BLOCKED -> InboxTab.Other
-        category == SmartCategory.People.name || category == SmartCategory.Unknown.name -> InboxTab.People
+        category == SmartCategory.People.name -> InboxTab.People
+        category == SmartCategory.Unknown.name -> InboxTab.Unknown
         courier -> InboxTab.Deliveries
         bank || category == SmartCategory.Money.name || category == SmartCategory.Codes.name -> InboxTab.Money
         category == SmartCategory.Deliveries.name -> InboxTab.Deliveries
@@ -235,7 +261,7 @@ data class Widgets(
     val scheduled: Int = 0,
 )
 
-/** The four sender tabs, built from the same chats as the home; For you is built from [Home] itself. */
+/** The sender tabs, built from the same chats as the home; For you is built from [Home] itself. */
 data class Tabs(
     val groups: Map<InboxTab, List<TabGroup>> = emptyMap(),
     /** Unread chats per tab, for the dots over the tab names. */
@@ -264,8 +290,15 @@ fun tabsOf(
         list.filter { it.item.unread }.map { it.item.threadId },
     ).takeIf { list.isNotEmpty() }
 
-    val people = byTab[InboxTab.People].orEmpty()
-    val (strangers, known) = people.partition { it.category == SmartCategory.Unknown.name }
+    /** What's unread, then the rest. */
+    fun readAndUnread(
+        list: List<HomeChat>,
+        seeAll: String,
+    ): List<TabGroup> {
+        val (unread, read) = list.partition { it.item.unread }
+        return listOfNotNull(group(R.string.group_unread, unread, seeAll), group(R.string.group_earlier, read, seeAll))
+    }
+
     val money = byTab[InboxTab.Money].orEmpty()
     val (codes, banks) = money.partition { it.category == SmartCategory.Codes.name && !it.bank }
     val deliveries = byTab[InboxTab.Deliveries].orEmpty()
@@ -277,22 +310,14 @@ fun tabsOf(
     return Tabs(
         groups =
             mapOf(
-                InboxTab.People to
-                    listOfNotNull(
-                        group(R.string.group_unread, known.filter { it.item.unread }, HomeSection.People.filter),
-                        group(R.string.group_new_numbers, strangers, SmartCategory.Unknown.name),
-                        group(R.string.group_earlier, known.filter { !it.item.unread }, HomeSection.People.filter),
-                    ),
+                InboxTab.People to readAndUnread(byTab[InboxTab.People].orEmpty(), HomeSection.People.filter),
                 InboxTab.Money to
                     listOfNotNull(
                         group(R.string.group_banks, banks, HomeSection.Banking.filter),
                         group(R.string.group_codes, codes, SmartCategory.Codes.name),
                     ),
-                InboxTab.Deliveries to
-                    listOfNotNull(
-                        group(R.string.group_unread, deliveries.filter { it.item.unread }, HomeSection.Courier.filter),
-                        group(R.string.group_earlier, deliveries.filter { !it.item.unread }, HomeSection.Courier.filter),
-                    ),
+                InboxTab.Deliveries to readAndUnread(deliveries, HomeSection.Courier.filter),
+                InboxTab.Unknown to readAndUnread(byTab[InboxTab.Unknown].orEmpty(), SmartCategory.Unknown.name),
                 InboxTab.Other to
                     listOfNotNull(
                         group(R.string.group_updates, updates, HomeSection.Updates.filter),

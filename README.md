@@ -9,7 +9,7 @@ An open-source SMS app for Android that can't go online. It sorts codes, bank te
 <table>
   <tr>
     <td><img src="docs/screenshots/home.png" width="400" alt="For you: pinned chats, a fresh code and the unread chats as a stack of cards, in the dark theme"></td>
-    <td><img src="docs/screenshots/tabs.png" width="400" alt="The People tab in the light theme: unread chats, a new number and earlier chats"></td>
+    <td><img src="docs/screenshots/tabs.png" width="400" alt="The People tab in the light theme: unread chats and earlier chats, saved contacts only"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/money.png" width="400" alt="The Money tab: a fresh code, this month's money in and out, and banks and wallets"></td>
@@ -23,16 +23,17 @@ An open-source SMS app for Android that can't go online. It sorts codes, bank te
 
 The names, banks and amounts are made up.
 
-## The five tabs
+## The six tabs
 
 Swipe sideways between them, or tap a name. Bubble sorts each sender into a tab on the phone as its texts arrive. Light and dark follow the phone.
 
 | | Light | Dark |
 |---|---|---|
 | **For you:** pinned chats, the fresh code, everything unread, and widgets for money, parcels, scheduled texts and bills | <img src="docs/mockups/tab-foryou-light.png" width="260" alt="For you, light"> | <img src="docs/mockups/tab-foryou-dark.png" width="260" alt="For you, dark"> |
-| **People:** unread chats, new numbers to save, then everyone else | <img src="docs/mockups/tab-people-light.png" width="260" alt="People, light"> | <img src="docs/mockups/tab-people-dark.png" width="260" alt="People, dark"> |
+| **People:** the contacts you saved, unread chats first | <img src="docs/mockups/tab-people-light.png" width="260" alt="People, light"> | <img src="docs/mockups/tab-people-dark.png" width="260" alt="People, dark"> |
 | **Money:** banks, bKash, Nagad and codes, with this month's in and out | <img src="docs/mockups/tab-money-light.png" width="260" alt="Money, light"> | <img src="docs/mockups/tab-money-dark.png" width="260" alt="Money, dark"> |
 | **Deliveries:** each parcel's latest texts and the rider's code | <img src="docs/mockups/tab-deliveries-light.png" width="260" alt="Deliveries, light"> | <img src="docs/mockups/tab-deliveries-dark.png" width="260" alt="Deliveries, dark"> |
+| **Unknown:** every number that isn't in your contacts, each with Save | <img src="docs/mockups/tab-unknown-light.png" width="260" alt="Unknown, light"> | <img src="docs/mockups/tab-unknown-dark.png" width="260" alt="Unknown, dark"> |
 | **Other:** bills and updates, offers and spam | <img src="docs/mockups/tab-other-light.png" width="260" alt="Other, light"> | <img src="docs/mockups/tab-other-dark.png" width="260" alt="Other, dark"> |
 | **Move a sender:** hold a chat and pick a tab | <img src="docs/mockups/move-sender-light.png" width="260" alt="Moving a sender, light"> | <img src="docs/mockups/move-sender-dark.png" width="260" alt="Moving a sender, dark"> |
 
@@ -40,7 +41,7 @@ These are the approved design mockups, drawn with made-up people. To change one,
 
 ## What it does
 
-- **Five tabs:** For you, People, Money, Deliveries and Other, sorted on the phone. A sender in the wrong tab moves with "Move to…", once.
+- **Six tabs:** For you, People, Money, Deliveries, Unknown and Other, sorted on the phone. People is only the contacts you saved; saving a number moves its chat there. A sender in the wrong tab moves with "Move to…", once.
 - **For you first:** pinned chats, a fresh code (OTP) ready to copy, unread chats as a stack of cards you swipe through, widgets for this month's money, the newest parcel, scheduled texts and a bill that's due, and Coming up: bills to pay, packs that end and journeys in the next 60 days, each with a reminder bell.
 - **Balances at a glance:** each bank account's and wallet's last balance, read from its newest text, at the top of For you and Money and in a home-screen widget that follows light and dark. Only an account's last four digits show, and hidden chats stay out.
 - **Parcels and bills read for you:** a parcel shows its courier's latest texts and the rider's code; a bill shows its amount and last day to pay when the text gives them. A prepaid meter's whole token copies in one tap.

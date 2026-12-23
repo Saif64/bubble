@@ -40,7 +40,19 @@ The first time the inbox opens in a process, the tab names and the first page fl
 - The pages either side are composed ahead (`beyondViewportPageCount = 1`). Each page gets only the state it draws.
 - Only the settled page flies pictures into a chat, so a chat that shows on two tabs never flies from the hidden one.
 - Back on any tab but For you goes to For you first. It doesn't apply while a chat is opening over the inbox.
-- New numbers in People have Save, which opens Android's contact editor with the number filled in. Bubble never writes contacts.
+- New numbers in People (since v2.9, the Unknown tab) have Save, which opens Android's contact editor with the number filled in. Bubble never writes contacts.
 - Contact photos are decoded near their drawn size. A baseline profile ships with profileinstaller.
 - Balances: each bank account's and wallet's last balance, from the newest received text that states one (`Balances`, tests in `BalancesTest`). Only the last four digits of an account are kept; a text with no balance is skipped; hidden chats are left out. Shown at the top of For you (three, then "See all in Money") and of Money (all).
 - The home-screen balances widget (`BalanceWidget`, RemoteViews, no extra library): fake glass, light and dark from the phone. No polling: drawn when placed or resized, and again when a balance text arrives, a text is deleted or a chat is hidden or shown. A tap opens Money.
+
+## v2.9: a tab for unknown numbers
+
+Asked for by the owner on 2026-12-23: "people is full of unknown numbers. keep unknown number tabs separate."
+
+- **Unknown** is a sixth tab, between Deliveries and Other. It replaces the New numbers group in People and lists unread chats, then the rest, 30 rows each before "See all". Save stays on its rows.
+- People holds saved contacts and groups. `listedUnder` decides from the contacts as they are now, so any number that isn't saved is in Unknown, answered or not, and saving a number or deleting its contact moves the chat at once. The filter menu and "See all" count the same way.
+- Unchanged: a number whose newest text is a delivery or a code stays in Deliveries or Money, a sender moved with "Move to…" stays where it was put, and with Unknown senders switched off in Smart inbox numbers go back to People.
+- The index still files an answered number under People (spec §10). Needs a reply and the notification channels go by that, so a number the user talks to keeps both.
+- A new text from an unknown number still shows in For you's stack and still notifies.
+- "ʼUNKNOWN_SENDER!ʼ", which older SMS apps store for a picture message without a sender, is in Unknown too.
+- A scrolled tab fades out under the tab names instead of ending in a hard line. Rows with Save are as tall as the others.

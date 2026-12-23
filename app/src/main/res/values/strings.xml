@@ -523,6 +523,7 @@
     <string name="tab_people">People</string>
     <string name="tab_money">Money</string>
     <string name="tab_deliveries">Deliveries</string>
+    <string name="tab_unknown">Unknown</string>
     <string name="tab_other">Other</string>
     <string name="tab_save_contact">Save</string>
     <string name="balances_title">Balances</string>
@@ -535,7 +536,6 @@
     <string name="widget_balances_open">Open Bubble to show your balances.</string>
     <string name="tab_empty">Nothing here yet.</string>
     <string name="group_unread">Unread</string>
-    <string name="group_new_numbers">New numbers</string>
     <string name="group_earlier">Earlier</string>
     <string name="group_banks">Banks and wallets</string>
     <string name="group_codes">Codes</string>

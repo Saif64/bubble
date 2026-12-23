@@ -11,9 +11,11 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleTheme
@@ -466,6 +468,75 @@ class InboxScreenScreenshotTest {
         compose.onNodeWithContentDescription("1212 old offers").performClick()
         compose.onNodeWithText("Delete 0 texts").assertIsNotEnabled().performClick()
         assertEquals(listOf(InboxEvent.AskCleanUp, InboxEvent.CleanUp(setOf(SmartCategory.Promos))), events)
+    }
+
+    /** v2.9: saved people in People, every other number in Unknown. Names and numbers are made up. */
+    private fun sorted(unknown: Int = 3): InboxUiState {
+        val texts =
+            listOf(
+                "Bhai, ami apnar parcel niye niche achi",
+                "প্রিয় গ্রাহক, আজ আপনার জন্য বিশেষ সেবা",
+                "Eid style starts here! Enjoy 10 percent less this week",
+            )
+        val numbers =
+            List(unknown) { i ->
+                HomeChat(
+                    ConversationItem(100L + i, "+88017000000${10 + i}", texts[i % 3], if (i == 0) "10:20" else "29 Nov", unread = i == 0),
+                    "Unknown",
+                    unreadCount = if (i == 0) 1 else 0,
+                )
+            }
+        val people =
+            listOf("Ammu" to "oi", "Khalamoni" to "Call me when you are free", "Nusrat" to "Picture message", "Tanvir" to "Ok see you at 8")
+                .mapIndexed { i, (name, text) -> HomeChat(ConversationItem(200L + i, name, text, "${15 - i} Dec", unread = false)) }
+        return mockup.copy(home = home.copy(tabs = tabsOf(listOf(HomeChat(rafi, unreadCount = 2)) + numbers + people)))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightPeople() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(), {}, openTab = InboxTab.People) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightUnknown() =
+        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_unknown() = compose.snap { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun inbox_360x800_font130_unknown() = compose.snap(fontScale = 1.3f) { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+
+    /** Scrolled, the rows fade out under the tab names instead of ending in a line. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inbox_412x915_lightUnknownScrolled() {
+        compose.setContent {
+            BubbleTheme(AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(unknown = 40), {}, openTab = InboxTab.Unknown) }
+        }
+        compose.onShownNodeWithText("Earlier").performTouchInput { swipeUp(startY = 0f, endY = -900f, durationMillis = 1_000) }
+        compose.onRoot().captureRoboImage()
+    }
+
+    /** Save's touch target used to stretch its row. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aRowWithSaveIsAsTallAsAnyOther() {
+        val titles = listOf("01700000001", "01700000002", "Nameless one", "Nameless two")
+        val chats = titles.mapIndexed { i, title -> HomeChat(ConversationItem(100L + i, title, "Hi", "29 Nov", unread = false), "Unknown") }
+        val state = mockup.copy(home = home.copy(tabs = tabsOf(chats)))
+        compose.setContent { BubbleTheme { InboxScreen(state, {}, openTab = InboxTab.Unknown) } }
+        val (first, second, third, fourth) =
+            titles.map {
+                compose
+                    .onNodeWithText(it)
+                    .getBoundsInRoot()
+                    .top.value
+            }
+        assertEquals(fourth - third, second - first, 0.5f)
     }
 
     private val withTicket = mockup.copy(ticket = CodeTicketState(11, 11, "16216", "482913", 4 * 60_000L + 1, copied = false))

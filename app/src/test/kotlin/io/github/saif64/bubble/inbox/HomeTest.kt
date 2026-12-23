@@ -111,7 +111,7 @@ class HomeTest {
     private fun Home.tab(tab: InboxTab) = tabs.groups[tab].orEmpty().map { g -> g.title to g.rows.map { it.item.threadId } }
 
     @Test
-    fun everySenderHasItsTab_codesWithMoney_strangersWithPeople_spamAndOffersInOther() {
+    fun everySenderHasItsTab_codesWithMoney_strangersInUnknown_spamAndOffersInOther() {
         val home =
             home(
                 chat(1, "Promos"),
@@ -129,11 +129,11 @@ class HomeTest {
         assertEquals(
             listOf(
                 io.github.saif64.bubble.R.string.group_unread to listOf(9L),
-                io.github.saif64.bubble.R.string.group_new_numbers to listOf(7L),
                 io.github.saif64.bubble.R.string.group_earlier to listOf(10L),
             ),
             home.tab(InboxTab.People),
         )
+        assertEquals(listOf(io.github.saif64.bubble.R.string.group_unread to listOf(7L)), home.tab(InboxTab.Unknown))
         assertEquals(
             listOf(
                 io.github.saif64.bubble.R.string.group_banks to listOf(3L, 11L),
@@ -151,9 +151,30 @@ class HomeTest {
             home.tab(InboxTab.Other),
         )
         // Spam and offers never count as waiting.
-        assertEquals(2, home.tabs.unread[InboxTab.People])
+        assertEquals(1, home.tabs.unread[InboxTab.People])
+        assertEquals(1, home.tabs.unread[InboxTab.Unknown])
         assertEquals(1, home.tabs.unread[InboxTab.Other])
         assertEquals(0, home.tabs.unread[InboxTab.Money])
+    }
+
+    @Test
+    fun peopleAreTheSavedOnes_everyOtherNumberIsUnknown() {
+        val number = "01700000001"
+        assertEquals("People", listedUnder("People", number, saved = true))
+        assertEquals("Unknown", listedUnder("People", number, saved = false))
+        // Saved, or its contact deleted, since its last text.
+        assertEquals("People", listedUnder("Unknown", number, saved = true))
+        assertEquals("Unknown", listedUnder("Unknown", number, saved = false))
+        // Older SMS apps kept a picture message without a sender under this name.
+        assertEquals("Unknown", listedUnder("People", "\u02BCUNKNOWN_SENDER!\u02BC", saved = false))
+        // The user's own choice, the switch in Settings, a group, a short code and every other category stay.
+        assertEquals("People", listedUnder("People", number, saved = false, moved = true))
+        assertEquals("People", listedUnder("People", number, saved = false, separate = false))
+        assertEquals("People", listedUnder("People", null, saved = true))
+        assertEquals("People", listedUnder("People", "16247", saved = false))
+        for (category in listOf("Deliveries", "Codes", SmartRepository.BLOCKED)) {
+            assertEquals(category, listedUnder(category, number, saved = false))
+        }
     }
 
     @Test

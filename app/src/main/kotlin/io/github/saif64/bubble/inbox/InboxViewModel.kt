@@ -150,7 +150,7 @@ class InboxViewModel(
         combine(threads, pinned, settings.settings, selection, smartData) { all, pins, s: AppSettings, sel, data ->
             val (locked, list) = all.partition { it.hidden }
             val hiddenCount = locked.size + data.hiddenMessages
-            val cats = list.associate { it.threadId to it.category(data.categories) }
+            val cats = list.associate { it.threadId to it.category(data.categories, data.chats.moved, s.smartUnknown) }
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
@@ -309,14 +309,17 @@ class InboxViewModel(
         }.combine(questions) { s, waiting -> s.copy(questions = waiting) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
-    /** One person's chat, read and not muted, with something new this week: its newest text may be waiting for an answer. */
+    /**
+     * One person's chat, read and not muted, with something new this week: its newest text may be waiting for an answer.
+     * A number the user has answered counts, saved or not.
+     */
     private fun Conversation.mayWait(
         cats: Map<Long, String>,
         quiet: List<Long>,
     ) = !hidden &&
         !unread &&
-        addresses.singleOrNull()?.let { !Senders.isAlphanumeric(it) && !Senders.isShortCode(it) } == true &&
-        category(cats) == SmartCategory.People.name &&
+        addresses.singleOrNull()?.let(Senders::isNumber) == true &&
+        (filed(cats) == SmartCategory.People.name || (saved && filed(cats) == SmartCategory.Unknown.name)) &&
         !quiet.containsAll(threadIds) &&
         date > System.currentTimeMillis() - TimeUnit.DAYS.toMillis(REPLY_DAYS)
 
@@ -804,12 +807,15 @@ class InboxViewModel(
 
     private fun Conversation.isBank(chats: PerChat) = addresses.singleOrNull()?.let { Senders.isMoney(it) && it !in chats.moved } ?: false
 
-    /**
-     * A merged chat (ADR-008) takes the category of its newest thread that has one; people when nothing filed it.
-     * A number saved as a contact since its last text is a person too: its title is then the contact's name.
-     */
-    private fun Conversation.category(filed: Map<Long, String>): String {
-        val category = threadIds.firstNotNullOfOrNull(filed::get) ?: SmartCategory.People.name
-        return if (category == SmartCategory.Unknown.name && title != addresses.firstOrNull()) SmartCategory.People.name else category
-    }
+    /** A merged chat (ADR-008) takes the category of its newest thread that has one; people when nothing filed it. */
+    private fun Conversation.filed(cats: Map<Long, String>): String = threadIds.firstNotNullOfOrNull(cats::get) ?: SmartCategory.People.name
+
+    /** Saved as a contact, whose name is then the title; a group counts too. */
+    private val Conversation.saved get() = title != addresses.firstOrNull()
+
+    private fun Conversation.category(
+        cats: Map<Long, String>,
+        moved: Set<String>,
+        separate: Boolean,
+    ) = listedUnder(filed(cats), addresses.singleOrNull(), saved, addresses.any(moved::contains), separate)
 }

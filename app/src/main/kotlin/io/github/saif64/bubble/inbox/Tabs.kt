@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
@@ -56,10 +58,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -93,6 +102,7 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.smart.Parcel
+import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
 import kotlinx.coroutines.launch
@@ -162,8 +172,10 @@ internal fun TabbedHome(
             // Pages either side are laid out off screen; only the page in view may fly a picture into a chat, or a
             // chat that shows on two pages could fly from the one you can't see (v2.5.1).
             CompositionLocalProvider(LocalHeroVisibility provides visibility.takeIf { page == pager.settledPage }) {
+                val list = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().fadeUnderTabs(list),
+                    state = list,
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
                     if (tab == InboxTab.ForYou) {
@@ -178,6 +190,36 @@ internal fun TabbedHome(
         }
     }
 }
+
+/** How far below the tab names a scrolled list fades out. */
+private const val FADE = 22
+
+/**
+ * Fades a scrolled page out just under the tab names, where it used to end in a hard line (v2.9). Only this strip is
+ * drawn into a layer of its own, and none is made at the top of the list. The page is drawn from its own layer both
+ * times, so scrolling records nothing twice.
+ */
+private fun Modifier.fadeUnderTabs(list: LazyListState): Modifier =
+    drawWithContent {
+        val strip = FADE.pt.toPx()
+        // Comes in with the first few points of the scroll.
+        val fade = if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / strip).coerceAtMost(1f)
+        if (fade == 0f) {
+            drawContent()
+            return@drawWithContent
+        }
+        clipRect(top = strip) { this@drawWithContent.drawContent() }
+        clipRect(bottom = strip) {
+            drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, strip), Paint())
+            this@drawWithContent.drawContent()
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - fade), Color.Black), endY = strip),
+                size = Size(size.width, strip),
+                blendMode = BlendMode.DstIn,
+            )
+            drawContext.canvas.restore()
+        }
+    }.graphicsLayer()
 
 /**
  * The tab names, Windows Phone style: all one size, the current one bright and the others dimmed, and the row slides
@@ -262,7 +304,7 @@ private fun TabHeader(
     }
 }
 
-/** Five dots; the wide one slides with the swipe, drawn in one pass with no recomposition. */
+/** A dot per tab; the wide one slides with the swipe, drawn in one pass with no recomposition. */
 @Composable
 private fun PageDots(pager: PagerState) {
     val on = BubbleColors.TextPrimary
@@ -270,7 +312,7 @@ private fun PageDots(pager: PagerState) {
     Spacer(
         Modifier
             .padding(start = 20.pt, top = 10.pt, bottom = 4.pt)
-            .size(width = (24 + 4 * 12).pt, height = 4.pt)
+            .size(width = (24 + (InboxTab.entries.size - 1) * 12).pt, height = 4.pt)
             .drawBehind {
                 val at = pager.currentPage + pager.currentPageOffsetFraction
                 val gap = 4.pt.toPx()
@@ -455,7 +497,7 @@ private fun LazyListScope.senderTab(
             )
         }
     }
-    groups.forEach { group(it, onEvent) }
+    groups.forEach { group(it, onEvent, save = tab == InboxTab.Unknown) }
     if (tab == InboxTab.Money) {
         item(key = "money-pages") { Box(Modifier.padding(top = 10.pt)) { MoneyPagesCard(onEvent) } }
     }
@@ -464,6 +506,7 @@ private fun LazyListScope.senderTab(
 private fun LazyListScope.group(
     group: TabGroup,
     onEvent: (InboxEvent) -> Unit,
+    save: Boolean,
 ) {
     val more = group.count > group.rows.size
     val lines = group.rows.size + if (more) 1 else 0
@@ -479,7 +522,7 @@ private fun LazyListScope.group(
         }
     }
     itemsIndexed(group.rows, key = { _, row -> "$key/${row.item.threadId}" }, contentType = { _, _ -> "row" }) { i, row ->
-        TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent, save = group.title == R.string.group_new_numbers)
+        TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent, save && Senders.isNumber(row.item.title))
     }
     if (more) {
         item(key = "more-$key", contentType = "more") {
@@ -605,7 +648,7 @@ private fun TabRow(
     shape: Shape,
     divider: Boolean,
     onEvent: (InboxEvent) -> Unit,
-    /** A new number: offers Android's contact editor with the number filled in. Bubble never writes contacts. */
+    /** An unknown number: offers Android's contact editor with the number filled in. Bubble never writes contacts. */
     save: Boolean = false,
 ) {
     val item = row.item
@@ -619,12 +662,15 @@ private fun TabRow(
                     onLongClickLabel = stringResource(R.string.inbox_more),
                     onLongClick = { onEvent(InboxEvent.Menu(item.threadId)) },
                 ) { onEvent(InboxEvent.Open(item.threadId)) }
-                .padding(horizontal = 14.pt, vertical = 11.pt),
+                // The picture and its 11pt above and below. The texts keep that margin themselves, so Save's 48dp touch
+                // target reaches into it and a row with Save is as tall as any other (v2.9).
+                .heightIn(min = 66.pt)
+                .padding(horizontal = 14.pt),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.pt),
         ) {
             Avatar(item.title, item.photoUri, 44.pt, Modifier.hero(avatarHeroKey(item.threadId)))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(vertical = 11.pt)) {
                 Text(
                     item.title,
                     style =
@@ -665,7 +711,11 @@ private fun TabRow(
                             }.padding(horizontal = 12.pt, vertical = 7.pt),
                 )
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.pt)) {
+            Column(
+                Modifier.padding(vertical = 11.pt),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.pt),
+            ) {
                 if (row.amount.isNotEmpty()) {
                     Text(
                         row.amount,
