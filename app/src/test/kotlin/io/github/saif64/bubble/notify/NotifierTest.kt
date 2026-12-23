@@ -162,7 +162,7 @@ class NotifierTest {
         val n = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!
         assertEquals(Notifier.MONEY, n.channelId)
         assertEquals(
-            listOf("CITYBANK · Sent ৳640", "bKash · Received ৳1,000", "EBL · Your card has been blocked"),
+            listOf("CITYBANK · Sent ৳640", "bKash · Received ৳1,000", "EBL · Your card has been blocked."),
             n.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)!!.map { it.toString() },
         )
         // The newest text leads; the totals leave out a side with nothing on it.
