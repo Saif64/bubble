@@ -41,7 +41,8 @@ import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.ContactLookup
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
-import io.github.saif64.bubble.data.MoneyTotals
+import io.github.saif64.bubble.data.MoneyDay
+import io.github.saif64.bubble.data.MoneyItem
 import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.initialOf
@@ -106,8 +107,8 @@ class Notifier(
         smart: SmartResult,
         /** The Notifications page's switches and the quick replies. */
         options: AppSettings = AppSettings(),
-        /** The day's money in and out, this text included; null when it isn't a payment or wasn't counted. */
-        today: MoneyTotals? = null,
+        /** The day's bank texts, this one included; null when it isn't a bank text or the day couldn't be read. */
+        today: MoneyDay? = null,
     ) {
         if (saved && threadId in visibleThreads) return
         val contact = contacts.find(sms.address)
@@ -126,8 +127,8 @@ class Notifier(
             post(TAG_UNSAVED, sms.receivedAt.toInt(), builder.build())
             return
         }
-        if (smart.category == SmartCategory.Money && today != null && smart.amountMinor != null && smart.direction != null) {
-            moneyToday(sms, name, smart, today, options)
+        if (smart.category == SmartCategory.Money && today != null && today.items.isNotEmpty()) {
+            moneyToday(sms, smart, today, options)
             return
         }
         if (smart.category == SmartCategory.Deliveries && liveDelivery(sms, threadId, name, options)) return
@@ -302,23 +303,35 @@ class Notifier(
     }
 
     /**
-     * Money today: every bank text of the day folds into one card with the day's in and out, so a busy day leaves one
-     * notification instead of one per bank. It alerts for the day's first text and for a low balance; later texts
-     * update it quietly. It leaves at midnight, and a tap opens the Money tab.
+     * Money today (ADR-016): every bank text of the day folds into one card, one line per text, newest first, so a busy
+     * day leaves one notification instead of one per bank and no text is hidden. It alerts for the day's first text and
+     * for a low balance; later texts update it quietly. It leaves at midnight, and a tap opens the Money tab.
      */
     private fun moneyToday(
         sms: IncomingSms,
-        name: String,
         smart: SmartResult,
-        today: MoneyTotals,
+        today: MoneyDay,
         options: AppSettings,
     ) {
-        val amount = smart.amountMinor ?: return
-        val low = lowBalance(sms.body, smart, options)
-        val verb = if (smart.direction == MoneyDirection.Out) R.string.notify_money_out else R.string.notify_money_in
-        val newest = "$name · ${context.getString(verb, taka(amount))}"
-        val totals = context.getString(R.string.money_today_totals, taka(today.moneyIn), taka(today.moneyOut))
-        val text = low?.let { context.getString(R.string.notify_low_balance, taka(it)) } ?: Notices.firstSentence(sms.body)
+        val names =
+            today.items
+                .map { it.address }
+                .distinct()
+                .associateWith { contacts.find(it).name ?: it }
+        val lines = today.items.map { moneyLine(it, names.getValue(it.address)) }
+        val low =
+            lowBalance(sms.body, smart, options)?.let {
+                context.getString(
+                    R.string.notify_low_balance_at,
+                    names[sms.address] ?: sms.address,
+                    taka(it),
+                )
+            }
+        val totals = moneyTotals(today)
+        val summary = listOfNotNull(low, totals).joinToString(" · ")
+        val style = NotificationCompat.InboxStyle().setSummaryText(summary)
+        lines.take(MONEY_LINES).forEach(style::addLine)
+        if (lines.size > MONEY_LINES) style.addLine(context.getString(R.string.notify_money_more, lines.size - MONEY_LINES))
         val builder =
             NotificationCompat
                 .Builder(context, MONEY)
@@ -328,17 +341,42 @@ class Notifier(
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(openMoney())
-                .setContentTitle(context.getString(R.string.money_today))
-                .setContentText(totals)
-                .setStyle(NotificationCompat.BigTextStyle().bigText("$totals\n$newest\n$text"))
+                .setContentTitle(lines.first())
+                .setContentText(low ?: moreToday(today.items.size) ?: totals)
+                .setStyle(style)
+                .setNumber(today.items.size)
                 .setWhen(sms.receivedAt)
                 .setOnlyAlertOnce(low == null)
                 .setTimeoutAfter(untilMidnight(System.currentTimeMillis()))
-                .setPublicVersion(publicVersion(MONEY, 1, options))
+                .setPublicVersion(publicVersion(MONEY, today.items.size, options))
                 .addAction(markMoneyReadAction())
-                .drawn { artist.moneyToday(today.moneyIn, today.moneyOut, newest, text) }
         post(TAG_MONEY_TODAY, 0, builder.build())
     }
+
+    /** "BRAC Bank · Sent ৳67", or the text's first sentence when no amount could be read. */
+    internal fun moneyLine(
+        item: MoneyItem,
+        name: String,
+    ): String {
+        val amount = item.amountMinor
+        val what =
+            when {
+                amount == null -> Notices.firstSentence(item.body).ifEmpty { context.getString(R.string.money_notice) }
+                item.direction == MoneyDirection.In -> context.getString(R.string.notify_money_in, taka(amount))
+                item.direction == MoneyDirection.Out -> context.getString(R.string.notify_money_out, taka(amount))
+                else -> taka(amount)
+            }
+        return "$name · $what"
+    }
+
+    /** "In ৳5,000 · Out ৳1,817", leaving out a side with nothing on it; null when the day has neither. */
+    private fun moneyTotals(day: MoneyDay): String? =
+        listOfNotNull(
+            day.moneyIn.takeIf { it > 0 }?.let { context.getString(R.string.money_today_in_short, taka(it)) },
+            day.moneyOut.takeIf { it > 0 }?.let { context.getString(R.string.money_today_out_short, taka(it)) },
+        ).joinToString(" · ").ifEmpty { null }
+
+    private fun moreToday(count: Int): String? = if (count > 1) context.getString(R.string.notify_money_today_more, count - 1) else null
 
     /**
      * A parcel on its way becomes a Live Update on Android 16 (ADR-016): a chip in the status bar with the rider's code,
@@ -689,6 +727,9 @@ class Notifier(
         private const val TAG_UNSAVED = "unsaved"
         private const val TAG_FAILED = "failed"
         private const val TAG_REMINDER = "reminder"
+
+        /** Lines Money today shows opened before "and N more"; Android shows at most seven in an inbox list. */
+        const val MONEY_LINES = 6
         const val TAG_MONEY_TODAY = "money_today"
         const val TAG_LIVE = "live"
         private const val MONEY_TODAY_REQUEST = -2

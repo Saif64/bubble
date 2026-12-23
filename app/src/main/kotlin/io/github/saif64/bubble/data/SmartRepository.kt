@@ -107,15 +107,31 @@ class SmartRepository(
             }.flowOn(io)
 
     /**
-     * The day's money in and out from texts that came before [until]. Money today adds the newest text itself, since
-     * the index may or may not have it yet (ADR-016).
+     * Money today (ADR-016): every bank text filed today, with its words from Android's store, and [newest] added when
+     * the index doesn't have it yet. A text whose words can't be read still gets its row, with its sender and amount.
      */
-    suspend fun todayBefore(until: Long): MoneyTotals =
+    suspend fun moneyDay(
+        now: Long,
+        newest: MoneyItem? = null,
+    ): MoneyDay =
         withContext(io) {
-            val list = dao.moneyBetween(dayStart(until), until)
-
-            fun total(d: MoneyDirection) = list.find { it.direction == d.name }?.total ?: 0
-            MoneyTotals(total(MoneyDirection.In), total(MoneyDirection.Out))
+            val filed = dao.moneyTextsSince(dayStart(now)).filter { newest == null || it.providerId != newest.providerId }
+            val texts = runCatching { messages.byIds(filed.map { it.providerId }) }.getOrDefault(emptyList()).associateBy { it.id }
+            val items =
+                filed.map { f ->
+                    val m = texts[f.providerId]
+                    MoneyItem(
+                        providerId = f.providerId,
+                        threadId = f.threadId,
+                        address = m?.address ?: f.counterparty.orEmpty(),
+                        body = m?.body.orEmpty(),
+                        date = f.date,
+                        amountMinor = f.amountMinor,
+                        direction = MoneyDirection.entries.find { it.name == f.direction },
+                        counterparty = f.counterparty,
+                    )
+                }
+            MoneyDay.of(items, newest)
         }
 
     /** The chats with a bank text today, for Mark read on Money today. */

@@ -15,7 +15,8 @@ import io.github.saif64.bubble.data.MessageMeta
 import io.github.saif64.bubble.data.MessageMetaRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MmsStore
-import io.github.saif64.bubble.data.MoneyTotals
+import io.github.saif64.bubble.data.MoneyDay
+import io.github.saif64.bubble.data.MoneyItem
 import io.github.saif64.bubble.data.PaidServiceText
 import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
@@ -67,6 +68,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
@@ -383,26 +386,40 @@ class AppGraph(
             return
         }
         val smart = filed?.let(::resultOf) ?: SmartResult(SmartCategory.People)
-        val today = if (saved) moneyToday(smart, sms.receivedAt) else null
-        notifier.onReceived(sms, threadId, saved, smart, options(), today)
+        if (!saved || smart.category != SmartCategory.Money) {
+            notifier.onReceived(sms, threadId, saved, smart, options())
+            return
+        }
+        // Two bank texts often land together (a transfer's two halves). Reading the day and posting it one at a time
+        // means the last card posted has both, whichever receiver finishes first.
+        moneyToday.withLock {
+            val newest =
+                MoneyItem(id ?: -1, threadId, sms.address, sms.body, sms.receivedAt, smart.amountMinor, smart.direction, sms.address)
+            notifier.onReceived(sms, threadId, saved, smart, options(), moneyDay(newest))
+        }
     }
 
+    /** One Money today at a time (ADR-016). */
+    private val moneyToday = Mutex()
+
     /**
-     * The day's money with this text added (ADR-016), for Money today. Null when it isn't a payment with a direction,
-     * or the day's texts can't be read: it is then announced on its own, as before.
+     * The day's bank texts with [newest] in it (ADR-016), leaving out chats that are muted or hidden. Null when the
+     * day can't be read: the text is then announced on its own.
      */
-    private suspend fun moneyToday(
-        result: SmartResult,
-        at: Long,
-    ): MoneyTotals? {
-        if (result.category != SmartCategory.Money) return null
-        val amount = result.amountMinor ?: return null
-        val direction = result.direction ?: return null
-        val before = runCatching { smart.todayBefore(at) }.getOrNull() ?: return null
-        return when (direction) {
-            MoneyDirection.In -> before.copy(moneyIn = before.moneyIn + amount)
-            MoneyDirection.Out -> before.copy(moneyOut = before.moneyOut + amount)
-        }
+    private suspend fun moneyDay(newest: MoneyItem): MoneyDay? {
+        val day = runCatching { smart.moneyDay(newest.date, newest) }.getOrNull() ?: return null
+        val marks = runCatching { hidden.now() }.getOrNull()
+        val muted =
+            day.items
+                .map { it.threadId }
+                .toSet()
+                .filter { runCatching { threadPrefs.isMuted(it) }.getOrDefault(false) }
+                .toSet()
+        val shown =
+            day.items.filter {
+                it.providerId == newest.providerId || (it.threadId !in muted && marks?.hidesChat(it.address, it.threadId) != true)
+            }
+        return if (shown.size == day.items.size) day else MoneyDay.of(shown)
     }
 }
 

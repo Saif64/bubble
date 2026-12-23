@@ -8,7 +8,8 @@ import android.app.NotificationManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import io.github.saif64.bubble.BubbleApp
-import io.github.saif64.bubble.data.MoneyTotals
+import io.github.saif64.bubble.data.MoneyDay
+import io.github.saif64.bubble.data.MoneyItem
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
@@ -135,24 +136,61 @@ class NotifierTest {
         assertEquals(listOf("Copy 482913", "Mark read"), n.actionTitles())
     }
 
-    @Test fun bankTexts_foldIntoMoneyToday() {
-        val smart = SmartResult(SmartCategory.Money, amountMinor = 250_000, direction = MoneyDirection.In)
-        notifier.onReceived(
-            sms("bKash", "Cash In Tk 2,500.00 successful."),
-            7,
-            saved = true,
-            smart,
-            today = MoneyTotals(moneyIn = 1_250_000, moneyOut = 324_000),
-        )
-        assertNull(posted())
+    @Test fun bankTexts_foldIntoMoneyToday_oneLinePerText() {
+        val smart = SmartResult(SmartCategory.Money, amountMinor = 64_000, direction = MoneyDirection.Out)
+        val newest =
+            MoneyItem(12, 8, "CITYBANK", "BDT 640.00 debited from A/C **4821 on 23/12/2026.", 2_000, 64_000, MoneyDirection.Out, "CITYBANK")
+        val day =
+            MoneyDay.of(
+                listOf(
+                    MoneyItem(
+                        11,
+                        7,
+                        "bKash",
+                        "You have received Tk 1,000.00 from 01XXXXXXXXX.",
+                        1_000,
+                        100_000,
+                        MoneyDirection.In,
+                        "bKash",
+                    ),
+                    MoneyItem(10, 9, "EBL", "Your card has been blocked. Call 16230.", 500),
+                ),
+                newest,
+            )
+        notifier.onReceived(sms("CITYBANK", newest.body), 8, saved = true, smart, today = day)
+        assertNull(posted(id = 8))
         val n = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!
         assertEquals(Notifier.MONEY, n.channelId)
-        assertEquals("Money today", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertEquals("In ৳12,500 · Out ৳3,240", n.lastText())
+        assertEquals(
+            listOf("CITYBANK · Sent ৳640", "bKash · Received ৳1,000", "EBL · Your card has been blocked"),
+            n.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)!!.map { it.toString() },
+        )
+        // The newest text leads; the totals leave out a side with nothing on it.
+        assertEquals("CITYBANK · Sent ৳640", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("In ৳1,000 · Out ৳640", n.extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT).toString())
         assertNotNull(n.contentIntent)
         assertTrue(n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertEquals(listOf("Mark read"), n.actionTitles())
         assertNull(n.bubbleMetadata)
+    }
+
+    @Test fun moneyToday_namesTheBank_whoseBalanceIsLow() {
+        val smart = SmartResult(SmartCategory.Money, amountMinor = 64_000, direction = MoneyDirection.Out)
+        val body = "BDT 640.00 debited from A/C **4821. Avl Bal BDT 12.30"
+        val day = MoneyDay.of(listOf(MoneyItem(12, 8, "CITYBANK", body, 2_000, 64_000, MoneyDirection.Out, "CITYBANK")))
+        notifier.onReceived(sms("CITYBANK", body), 8, saved = true, smart, today = day)
+        val n = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!
+        assertEquals("CITYBANK balance low, ৳12.30", n.lastText())
+        assertTrue(n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0)
+    }
+
+    @Test fun aBusyDay_saysHowManyMore() {
+        val items = (1..9).map { MoneyItem(it.toLong(), 7, "bKash", "Payment", it * 1_000L, 10_000, MoneyDirection.Out, "bKash") }
+        val smart = SmartResult(SmartCategory.Money, amountMinor = 10_000, direction = MoneyDirection.Out)
+        notifier.onReceived(sms("bKash", "Payment"), 7, saved = true, smart, today = MoneyDay.of(items))
+        val lines = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)!!
+        assertEquals(Notifier.MONEY_LINES + 1, lines.size)
+        assertEquals("and 3 more", lines.last().toString())
     }
 
     @Test fun untilMidnight_endsAtTheNextDay() {

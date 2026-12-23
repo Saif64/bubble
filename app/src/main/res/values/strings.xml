@@ -429,11 +429,15 @@
     <string name="notify_money_in">Received %1$s</string>
     <string name="notify_money_out">Sent %1$s</string>
     <string name="money_today">Money today</string>
-    <string name="money_today_totals">In %1$s · Out %2$s</string>
     <string name="money_today_in">%1$s in today</string>
     <string name="money_today_out">%1$s out today</string>
     <string name="notify_on_the_way">On the way · %1$s</string>
     <string name="notify_low_balance">Balance low, %1$s</string>
+    <string name="notify_low_balance_at">%1$s balance low, %2$s</string>
+    <string name="notify_money_more">and %1$d more</string>
+    <string name="notify_money_today_more">%1$d more today</string>
+    <string name="money_today_in_short">In %1$s</string>
+    <string name="money_today_out_short">Out %1$s</string>
     <string name="notify_not_saved_title">Message couldn\'t be saved</string>
     <string name="notify_not_saved_text">%1$s: %2$s</string>
     <string name="notify_hidden">New message</string>

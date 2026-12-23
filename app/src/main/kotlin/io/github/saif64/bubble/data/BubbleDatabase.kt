@@ -104,6 +104,16 @@ data class ThreadPayment(
     val date: Long,
 )
 
+/** A text filed under Money, as Money today reads it. */
+data class MoneyText(
+    @ColumnInfo(name = "provider_id") val providerId: Long,
+    @ColumnInfo(name = "thread_id") val threadId: Long,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long?,
+    val direction: String?,
+    val counterparty: String?,
+    val date: Long,
+)
+
 data class DirectionTotal(
     val direction: String?,
     val total: Long,
@@ -341,18 +351,12 @@ interface MessageMetaDao {
     )
     fun moneySince(since: Long): Flow<List<DirectionTotal>>
 
-    /** [moneySince] between [since] and [until], read once: the day's money before the newest text (ADR-016). */
+    /** Every text filed under Money since [since], newest first: the rows of Money today (ADR-016). */
     @Query(
-        "SELECT m.direction AS direction, SUM(m.amount_minor) AS total FROM message_meta m " +
-            "WHERE m.category = 'Money' AND m.date >= :since AND m.date < :until AND m.amount_minor IS NOT NULL AND NOT EXISTS (" +
-            "SELECT 1 FROM message_meta o WHERE o.category = 'Money' AND o.date BETWEEN m.date - 600000 AND m.date + 600000 " +
-            "AND o.amount_minor = m.amount_minor AND o.direction != m.direction AND o.counterparty != m.counterparty) " +
-            "GROUP BY m.direction",
+        "SELECT provider_id, thread_id, amount_minor, direction, counterparty, date FROM message_meta " +
+            "WHERE category = 'Money' AND date >= :since ORDER BY date DESC, provider_id DESC",
     )
-    suspend fun moneyBetween(
-        since: Long,
-        until: Long,
-    ): List<DirectionTotal>
+    suspend fun moneyTextsSince(since: Long): List<MoneyText>
 
     /** The chats with a bank text since [since]: what Mark read on Money today marks read (ADR-016). */
     @Query("SELECT DISTINCT thread_id FROM message_meta WHERE category = 'Money' AND date >= :since AND thread_id > 0")
