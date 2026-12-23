@@ -18,6 +18,7 @@ import android.graphics.Typeface
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -319,6 +320,8 @@ class Notifier(
                 .distinct()
                 .associateWith { contacts.find(it).name ?: it }
         val lines = today.items.map { moneyLine(it, names.getValue(it.address)) }
+        val shown = lines.take(MONEY_LINES)
+        val more = lines.size - shown.size
         val low =
             lowBalance(sms.body, smart, options)?.let {
                 context.getString(
@@ -328,10 +331,8 @@ class Notifier(
                 )
             }
         val totals = moneyTotals(today)
-        val summary = listOfNotNull(low, totals).joinToString(" · ")
-        val style = NotificationCompat.InboxStyle().setSummaryText(summary)
-        lines.take(MONEY_LINES).forEach(style::addLine)
-        if (lines.size > MONEY_LINES) style.addLine(context.getString(R.string.notify_money_more, lines.size - MONEY_LINES))
+        val text = low ?: Notices.firstSentence(sms.body)
+        val rows = shown + listOfNotNull(more.takeIf { it > 0 }?.let { context.getString(R.string.notify_money_more, it) })
         val builder =
             NotificationCompat
                 .Builder(context, MONEY)
@@ -342,14 +343,21 @@ class Notifier(
                 .setAutoCancel(true)
                 .setContentIntent(openMoney())
                 .setContentTitle(lines.first())
-                .setContentText(low ?: moreToday(today.items.size) ?: totals)
-                .setStyle(style)
-                .setNumber(today.items.size)
+                .setContentText(low ?: moreToday(lines.size) ?: totals ?: text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText((rows + listOfNotNull(totals, low)).joinToString("\n")))
+                .setNumber(lines.size)
                 .setWhen(sms.receivedAt)
                 .setOnlyAlertOnce(low == null)
                 .setTimeoutAfter(untilMidnight(System.currentTimeMillis()))
-                .setPublicVersion(publicVersion(MONEY, today.items.size, options))
+                .setPublicVersion(publicVersion(MONEY, lines.size, options))
                 .addAction(markMoneyReadAction())
+                // Watches and cars read these; Bubble's own card draws the same lines.
+                .addExtras(
+                    Bundle().apply {
+                        putCharSequenceArray(Notification.EXTRA_TEXT_LINES, rows.toTypedArray())
+                        totals?.let { putCharSequence(Notification.EXTRA_SUMMARY_TEXT, it) }
+                    },
+                ).drawn { artist.moneyToday(today.moneyIn, today.moneyOut, shown, more, text) }
         post(TAG_MONEY_TODAY, 0, builder.build())
     }
 
@@ -728,8 +736,8 @@ class Notifier(
         private const val TAG_FAILED = "failed"
         private const val TAG_REMINDER = "reminder"
 
-        /** Lines Money today shows opened before "and N more"; Android shows at most seven in an inbox list. */
-        const val MONEY_LINES = 6
+        /** Bank texts Money today shows opened before "and N more": what fits Android's 252dp under both totals. */
+        const val MONEY_LINES = 5
         const val TAG_MONEY_TODAY = "money_today"
         const val TAG_LIVE = "live"
         private const val MONEY_TODAY_REQUEST = -2

@@ -64,36 +64,51 @@ class NotificationArtist(
             (smart.category == SmartCategory.Money && smart.amountMinor != null)
 
     /**
-     * Money today (ADR-016): the day's money in and out as one card, with the newest text under it. [newest] is
-     * "bKash · Received ৳2,500"; [text] is a low balance warning or the newest text's first sentence.
+     * Money today (ADR-016): the day's money in and out as one card, with a line for each bank text under it, newest
+     * first (2.9.1). [lines] are "bKash · Received ৳2,500"; [more] counts the texts left out for room; [text] is a low
+     * balance warning or the newest text's first sentence. A total with nothing on it is left out.
      */
     fun moneyToday(
         inMinor: Long,
         outMinor: Long,
-        newest: String,
+        lines: List<String>,
+        more: Int,
         text: String,
     ): NotificationViews {
         val label = context.getString(R.string.money_today)
-        val moneyIn = signedTaka(inMinor, MoneyDirection.In.name)
-        val moneyOut = signedTaka(outMinor, MoneyDirection.Out.name)
-        val inPicture = number(moneyIn)
-        val outPicture = number(moneyOut)
+        val inPicture = if (inMinor > 0) number(signedTaka(inMinor, MoneyDirection.In.name)) else null
+        val outPicture = if (outMinor > 0) number(signedTaka(outMinor, MoneyDirection.Out.name)) else null
 
         fun fill(layout: Int) =
             views(layout).apply {
-                setImageViewBitmap(R.id.notify_number_in, inPicture)
-                setContentDescription(R.id.notify_number_in, context.getString(R.string.money_today_in, taka(inMinor)))
-                setImageViewBitmap(R.id.notify_number, outPicture)
-                setContentDescription(R.id.notify_number, context.getString(R.string.money_today_out, taka(outMinor)))
+                if (inPicture == null) {
+                    setViewVisibility(R.id.notify_number_in, View.GONE)
+                } else {
+                    setImageViewBitmap(R.id.notify_number_in, inPicture)
+                    setContentDescription(R.id.notify_number_in, context.getString(R.string.money_today_in, taka(inMinor)))
+                }
+                if (outPicture == null) {
+                    setViewVisibility(R.id.notify_number, View.GONE)
+                } else {
+                    setImageViewBitmap(R.id.notify_number, outPicture)
+                    setContentDescription(R.id.notify_number, context.getString(R.string.money_today_out, taka(outMinor)))
+                }
             }
         val small = fill(R.layout.notify_money_today)
+        val rest = lines.size - 1 + more
         small.setTextViewText(R.id.notify_name, label)
-        small.setTextViewText(R.id.notify_detail, newest)
+        small.setTextViewText(
+            R.id.notify_detail,
+            if (rest > 0) "${lines.first()} · ${context.getString(R.string.notify_money_today_more, rest)}" else lines.first(),
+        )
         small.fit(R.id.notify_name, 14f)
         small.fit(R.id.notify_detail, 12f)
         val big = fill(R.layout.notify_money_today_big)
         big.setTextViewText(R.id.notify_detail, label)
-        big.setTextViewText(R.id.notify_fields, newest)
+        val rows = if (more > 0) lines + context.getString(R.string.notify_money_more, more) else lines
+        rows.forEach { line ->
+            big.addView(R.id.notify_rows, views(R.layout.notify_money_row).apply { setTextViewText(R.id.notify_row, line) })
+        }
         big.setTextViewText(R.id.notify_text, text)
         return NotificationViews(small, big)
     }

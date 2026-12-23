@@ -42,7 +42,15 @@ class NotificationViewsScreenshotTest {
                 artist.draw("My Bank", "Your OTP is 482913 for Tk 1,250 at SHWAPNO. Never share it.", code, codeLeftMs = 4 * 60_000L),
                 artist.draw("bKash", "Cash In Tk 2,500.00 from 01712345678 successful. Balance Tk 18,450.40.", moneyIn),
                 artist.draw("My Bank", "Your card was charged Tk 1,250.00.", moneyOut),
-                artist.moneyToday(1_250_000, 324_000, "bKash · Received ৳2,500", "Cash In Tk 2,500.00 successful."),
+                artist.moneyToday(
+                    1_250_000,
+                    324_000,
+                    listOf("bKash · Received ৳2,500", "My Bank · Sent ৳1,250", "EBL · Your card has been blocked"),
+                    more = 2,
+                    text = "Cash In Tk 2,500.00 successful.",
+                ),
+                // Nothing came in: only the out total shows, and the low balance names its bank.
+                artist.moneyToday(0, 64_000, listOf("My Bank · Sent ৳640"), more = 0, text = "My Bank balance low, ৳12.30"),
             ).filterNotNull()
         return drawn.flatMap { listOf(it.small, it.big) }
     }

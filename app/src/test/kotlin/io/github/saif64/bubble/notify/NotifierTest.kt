@@ -190,7 +190,7 @@ class NotifierTest {
         notifier.onReceived(sms("bKash", "Payment"), 7, saved = true, smart, today = MoneyDay.of(items))
         val lines = posted(tag = Notifier.TAG_MONEY_TODAY, id = 0)!!.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)!!
         assertEquals(Notifier.MONEY_LINES + 1, lines.size)
-        assertEquals("and 3 more", lines.last().toString())
+        assertEquals("and 4 more", lines.last().toString())
     }
 
     @Test fun untilMidnight_endsAtTheNextDay() {

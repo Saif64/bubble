@@ -11,6 +11,14 @@ class MoneyParserTest {
     @Test fun spent_isOut() =
         assertEquals(MoneyDirection.Out, MoneyParser.parse("BDT 382.00 spent at FOODPANDA BANGLADESH. Avl Bal BDT 67.20").direction)
 
+    // A wallet's Add Money from a bank is money in, whatever the bank's own text says (2.9.1). Made-up numbers.
+    @Test fun addMoneyFromABank_isIn() {
+        listOf(
+            "Add Money Tk 640.00 from BRAC Bank A/C ***4821 to 01XXXXXXXXX successful. Fee Tk 0.00. Balance Tk 650.20. TrxID BFQ1A2B3C4",
+            "You have received Tk 640.00 from BRAC BANK. Fee Tk 0.00. Balance Tk 650.20. TrxID BFQ1A2B3C4 at 23/12/2026 10:15",
+        ).forEach { assertEquals(it, MoneyDirection.In, MoneyParser.parse(it).direction) }
+    }
+
     @Test fun lakhGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("1,00,000.00"))
 
     @Test fun internationalGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("100,000.00"))
