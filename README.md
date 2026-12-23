@@ -2,7 +2,7 @@
 
 An open-source SMS app for Android that can't go online. It sorts codes, bank texts, parcels and people on your phone, and is tuned for SMS in Bangladesh.
 
-> **Status:** v2.8.0 answers more of the everyday questions from the texts you already have: which services your operator charges for and how to stop them, what went between you and a person this year, what a code is for, who still waits for a reply, and what the bank took in fees. Search finds Bangla words typed in English letters. Group chats, an app lock and backup aren't there yet.
+> **Status:** v2.9.0 keeps People for the contacts you saved, with every other number in a tab of its own, Unknown. It also answers everyday questions from the texts you already have: which services your operator charges for and how to stop them, what went between you and a person this year, what a code is for, who still waits for a reply, and what the bank took in fees. Search finds Bangla words typed in English letters. Group chats, an app lock and backup aren't there yet.
 
 ## Screenshots
 
