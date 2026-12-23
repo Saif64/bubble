@@ -9,13 +9,26 @@ import io.github.saif64.bubble.R
 import io.github.saif64.bubble.chat.simFor
 import kotlinx.coroutines.launch
 
-/** Copy code, Reply and Mark read from a notification. Not exported: only Bubble's own pending intents reach it. */
+/** Copy code, Reply and Mark read from a notification, and Mark read on Money today. Not exported: only Bubble's own pending intents reach it. */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
         val graph = (context.applicationContext as BubbleApp).graph
+        if (intent.action == ACTION_MARK_MONEY_READ) {
+            // Money today stands for every chat with a bank text today (ADR-016).
+            val pending = goAsync()
+            graph.scope.launch {
+                try {
+                    graph.smart.moneyThreadsToday().forEach { graph.messages.markRead(it) }
+                    graph.notifier.cancelMoneyToday()
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         val threadId = intent.getLongExtra(EXTRA_THREAD_ID, -1)
         if (threadId < 0) return
         when (intent.action) {
@@ -66,6 +79,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_COPY = "io.github.saif64.bubble.COPY_CODE"
         const val ACTION_REPLY = "io.github.saif64.bubble.REPLY"
         const val ACTION_MARK_READ = "io.github.saif64.bubble.MARK_READ"
+        const val ACTION_MARK_MONEY_READ = "io.github.saif64.bubble.MARK_MONEY_READ"
         const val EXTRA_THREAD_ID = "thread_id"
         const val EXTRA_CODE = "code"
         const val EXTRA_ADDRESS = "address"

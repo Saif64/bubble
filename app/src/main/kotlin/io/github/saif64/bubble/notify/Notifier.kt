@@ -157,8 +157,9 @@ class Notifier(
                 .setWhen(sms.receivedAt)
                 .setPublicVersion(publicVersion(channel, unread.size, options))
         // Chats stay Android's conversation (ADR-016); codes and receipts get Bubble's card.
-        if (artist.draws(smart)) builder.drawn(isPriority(channel, shortcut)) { artist.draw(name, avatar, texts, smart) }
-        if (smart.category == SmartCategory.Codes && smart.code != null) countDown(builder, sms)
+        val codeLeft = if (smart.category == SmartCategory.Codes && smart.code != null) codeLeft(sms) else 0L
+        if (codeLeft > 0) builder.setTimeoutAfter(codeLeft)
+        if (artist.draws(smart)) builder.drawn(isPriority(channel, shortcut)) { artist.draw(name, texts.last(), smart, codeLeft) }
         if (smart.category == SmartCategory.Unknown && options.silentUnknown) builder.setSilent(true)
         when (smart.category) {
             SmartCategory.Codes -> {
@@ -228,7 +229,6 @@ class Notifier(
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPublicVersion(publicVersion(MESSAGES, 1))
-                .drawn { artist.bubbles(title, avatar(name, contact.photoUri), listOf(body)) }
                 .build(),
         )
     }
@@ -293,22 +293,12 @@ class Notifier(
     }
 
     /**
-     * A code lives as long as its text says it is valid (ten minutes when it doesn't say): the header counts down and
-     * Android removes the card when time is up. Copying the code marks it read, which takes it away sooner.
+     * How long a code has left: as long as its text says it is valid, ten minutes when it doesn't say. Its ring counts
+     * down and Android removes the card when time is up. Copying the code marks it read, which takes it away sooner.
      */
-    private fun countDown(
-        builder: NotificationCompat.Builder,
-        sms: IncomingSms,
-    ) {
-        val now = System.currentTimeMillis()
+    private fun codeLeft(sms: IncomingSms): Long {
         val ends = sms.receivedAt + CodeLife.minutesIn(sms.body) * MINUTE_MS
-        val left = (ends - now).coerceAtLeast(MINUTE_MS)
-        builder
-            .setWhen(now + left)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
-            .setTimeoutAfter(left)
+        return (ends - System.currentTimeMillis()).coerceAtLeast(MINUTE_MS)
     }
 
     /**
@@ -345,6 +335,7 @@ class Notifier(
                 .setOnlyAlertOnce(low == null)
                 .setTimeoutAfter(untilMidnight(System.currentTimeMillis()))
                 .setPublicVersion(publicVersion(MONEY, 1, options))
+                .addAction(markMoneyReadAction())
                 .drawn { artist.moneyToday(today.moneyIn, today.moneyOut, newest, text) }
         post(TAG_MONEY_TODAY, 0, builder.build())
     }
@@ -435,7 +426,7 @@ class Notifier(
      */
     private fun NotificationCompat.Builder.drawn(
         priority: Boolean = false,
-        draw: () -> NotificationViews,
+        draw: () -> NotificationViews?,
     ): NotificationCompat.Builder {
         val views = runCatching(draw).getOrNull() ?: return this
         setCustomContentView(views.small)
@@ -551,6 +542,25 @@ class Notifier(
             ),
         ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_CALL)
         .build()
+
+    /** Money today's Mark read: every chat with a bank text today, since the card stands for all of them. */
+    private fun markMoneyReadAction() =
+        NotificationCompat.Action
+            .Builder(
+                IconCompat.createWithResource(context, BubbleIcons.Check),
+                context.getString(R.string.notify_mark_read),
+                PendingIntent.getBroadcast(
+                    context,
+                    MONEY_TODAY_REQUEST,
+                    Intent(context, NotificationActionReceiver::class.java).setAction(NotificationActionReceiver.ACTION_MARK_MONEY_READ),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            .setShowsUserInterface(false)
+            .build()
+
+    /** Takes Money today away, once its texts are read. */
+    fun cancelMoneyToday() = manager.cancel(TAG_MONEY_TODAY, 0)
 
     private fun markReadAction(threadId: Long) =
         NotificationCompat.Action

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -28,26 +29,29 @@ class NotificationViews(
 )
 
 /**
- * Draws a text the way Bubble shows it (ADR-015): a code as the ticket, a bank text as a receipt, the rest as chat
- * bubbles. Android's own process inflates these, so they use plain views and the oldest `RemoteViews` calls only.
+ * Draws a code and a bank text the way Bubble shows them (ADR-015, ADR-016): straight on the shade, with no card or
+ * bubble around them. Chats are left to Android's conversation style. Android's own process inflates these, so they use
+ * plain views and the oldest `RemoteViews` calls only, plus a counting-down `Chronometer`.
  */
 class NotificationArtist(
     private val context: Context,
 ) {
-    /** [texts] are the unread ones, oldest first; the last is the one being announced. */
+    /**
+     * [newest] is the text being announced. [codeLeftMs] is how long a code has left, for its ring. Null when [draws]
+     * says Bubble has no card for this text.
+     */
     fun draw(
         name: String,
-        avatar: Bitmap,
-        texts: List<String>,
+        newest: String,
         smart: SmartResult,
-    ): NotificationViews {
-        val newest = texts.last()
+        codeLeftMs: Long = 0,
+    ): NotificationViews? {
         val code = smart.code
         val amount = smart.amountMinor
         return when {
-            smart.category == SmartCategory.Codes && code != null -> ticket(name, code, newest)
+            smart.category == SmartCategory.Codes && code != null -> ticket(name, code, newest, codeLeftMs)
             smart.category == SmartCategory.Money && amount != null -> receipt(name, amount, smart.direction, newest)
-            else -> bubbles(name, avatar, texts)
+            else -> null
         }
     }
 
@@ -94,33 +98,11 @@ class NotificationArtist(
         return NotificationViews(small, big)
     }
 
-    fun bubbles(
-        name: String,
-        avatar: Bitmap,
-        texts: List<String>,
-    ): NotificationViews {
-        val small = views(R.layout.notify_bubble)
-        small.setImageViewBitmap(R.id.notify_avatar, avatar)
-        small.setTextViewText(R.id.notify_name, name)
-        small.setTextViewText(R.id.notify_text, oneLine(texts.last()))
-        small.fit(R.id.notify_name, 12f)
-        small.fit(R.id.notify_text, 15f)
-        val big = views(R.layout.notify_bubbles)
-        big.setImageViewBitmap(R.id.notify_avatar, avatar)
-        big.setTextViewText(R.id.notify_name, name)
-        val shown = texts.takeLast(SHOWN)
-        shown.forEachIndexed { i, text ->
-            val bubble = views(if (i == shown.lastIndex) R.layout.notify_bubble_last else R.layout.notify_bubble_line)
-            bubble.setTextViewText(R.id.notify_text, text)
-            big.addView(R.id.notify_list, bubble)
-        }
-        return NotificationViews(small, big)
-    }
-
     private fun ticket(
         name: String,
         code: String,
         text: String,
+        leftMs: Long,
     ): NotificationViews {
         val label = context.getString(R.string.code_from, name)
         val digits = number(spacedCode(code))
@@ -132,6 +114,12 @@ class NotificationArtist(
                 fit(R.id.notify_name, 12f, most = 1f)
                 setImageViewBitmap(R.id.notify_number, digits)
                 setContentDescription(R.id.notify_number, code)
+                if (leftMs > 0) {
+                    setChronometer(R.id.notify_left, SystemClock.elapsedRealtime() + leftMs, null, true)
+                    setChronometerCountDown(R.id.notify_left, true)
+                } else {
+                    setViewVisibility(R.id.notify_ring, View.GONE)
+                }
             }
         return NotificationViews(
             fill(R.layout.notify_ticket),
@@ -203,8 +191,6 @@ class NotificationArtist(
                 .coerceAtMost(most),
     )
 
-    private fun oneLine(text: String) = text.replace('\n', ' ')
-
     /**
      * [text] in the app's number type. Android's process can't load Bubble's fonts, so it gets a picture: white, for the
      * layout to tint.
@@ -224,8 +210,6 @@ class NotificationArtist(
     }
 
     private companion object {
-        /** How many unread texts an opened notification has room for. */
-        const val SHOWN = 3
         const val NUMBER_DP = 40f
     }
 }

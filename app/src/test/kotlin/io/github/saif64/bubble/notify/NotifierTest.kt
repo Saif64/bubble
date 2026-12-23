@@ -102,6 +102,13 @@ class NotifierTest {
                 SmartResult(category, code = "482913", amountMinor = 50_000),
             )
             val n = posted()!!
+            // No text is ever a floating bubble.
+            assertNull("$category", n.bubbleMetadata)
+            // Mark read on every text, Reply on chats from a number.
+            assertTrue("$category", "Mark read" in n.actionTitles())
+            if (category == SmartCategory.People || category == SmartCategory.Unknown) {
+                assertTrue("$category", "Reply" in n.actionTitles())
+            }
             if (category == SmartCategory.Codes || category == SmartCategory.Money) {
                 assertEquals("$category", "DecoratedCustomViewStyle", n.style())
                 assertTrue("$category", n.contentView != null && n.headsUpContentView != null && n.bigContentView != null)
@@ -113,7 +120,9 @@ class NotifierTest {
         }
     }
 
-    @Test fun code_countsDown_andLeavesWhenItsTextSaysItExpires() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun code_countsDown_andLeavesWhenItsTextSaysItExpires() {
         val now = System.currentTimeMillis()
         notifier.onReceived(
             IncomingSms("16216", "Your code is 482913. Valid for 5 minutes.", sentAt = now, receivedAt = now, subId = 1),
@@ -122,9 +131,8 @@ class NotifierTest {
             SmartResult(SmartCategory.Codes, code = "482913"),
         )
         val n = posted()!!
-        assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertTrue(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertTrue(n.timeoutAfter in 4 * 60_000L..5 * 60_000L)
+        assertEquals(listOf("Copy 482913", "Mark read"), n.actionTitles())
     }
 
     @Test fun bankTexts_foldIntoMoneyToday() {
@@ -143,6 +151,8 @@ class NotifierTest {
         assertEquals("In ৳12,500 · Out ৳3,240", n.lastText())
         assertNotNull(n.contentIntent)
         assertTrue(n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(listOf("Mark read"), n.actionTitles())
+        assertNull(n.bubbleMetadata)
     }
 
     @Test fun untilMidnight_endsAtTheNextDay() {
