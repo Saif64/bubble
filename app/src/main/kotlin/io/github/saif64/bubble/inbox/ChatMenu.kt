@@ -64,7 +64,7 @@ internal fun BoxScope.ChatMenuSheet(
 
 /**
  * v2.4: a sender moves to a tab. Each tab files it under one category: Other as an update, so it shows there and not
- * as an offer. Codes are found text by text, and unknown isn't a choice.
+ * as an offer. Codes are found text by text, and Unknown isn't a choice: contacts decide who is in it (v2.9).
  */
 private val MOVES =
     listOf(

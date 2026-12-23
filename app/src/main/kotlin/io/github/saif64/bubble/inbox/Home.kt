@@ -291,7 +291,7 @@ fun tabsOf(
     ).takeIf { list.isNotEmpty() }
 
     /** What's unread, then the rest. */
-    fun readAndUnread(
+    fun unreadFirst(
         list: List<HomeChat>,
         seeAll: String,
     ): List<TabGroup> {
@@ -310,14 +310,14 @@ fun tabsOf(
     return Tabs(
         groups =
             mapOf(
-                InboxTab.People to readAndUnread(byTab[InboxTab.People].orEmpty(), HomeSection.People.filter),
+                InboxTab.People to unreadFirst(byTab[InboxTab.People].orEmpty(), HomeSection.People.filter),
                 InboxTab.Money to
                     listOfNotNull(
                         group(R.string.group_banks, banks, HomeSection.Banking.filter),
                         group(R.string.group_codes, codes, SmartCategory.Codes.name),
                     ),
-                InboxTab.Deliveries to readAndUnread(deliveries, HomeSection.Courier.filter),
-                InboxTab.Unknown to readAndUnread(byTab[InboxTab.Unknown].orEmpty(), SmartCategory.Unknown.name),
+                InboxTab.Deliveries to unreadFirst(deliveries, HomeSection.Courier.filter),
+                InboxTab.Unknown to unreadFirst(byTab[InboxTab.Unknown].orEmpty(), SmartCategory.Unknown.name),
                 InboxTab.Other to
                     listOfNotNull(
                         group(R.string.group_updates, updates, HomeSection.Updates.filter),
