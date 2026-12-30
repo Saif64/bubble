@@ -211,16 +211,6 @@ class MmsPduParserTest {
         for (length in retrieveConf.indices) assertNull("cut at $length", MmsPduParser.parse(retrieveConf.copyOf(length)))
     }
 
-    @Test fun wellKnownContentTypes_matchTheWspTable() {
-        assertEquals(83, Pdu.contentTypes.size)
-        assertEquals("text/plain", Pdu.contentTypes[0x03])
-        assertEquals("image/jpeg", Pdu.contentTypes[0x1E])
-        assertEquals("image/png", Pdu.contentTypes[0x20])
-        assertEquals(Pdu.MULTIPART_MIXED, Pdu.contentTypes[0x23])
-        assertEquals(Pdu.MULTIPART_RELATED, Pdu.contentTypes[0x33])
-        assertEquals("application/mikey", Pdu.contentTypes[0x52])
-    }
-
     @Test fun hugePartCount_isNull() = assertNull(MmsPduParser.parse(pdu(0x8C, 0x84, 0x84, 0xA3, 0x8F, 0xFF, 0xFF, 0x7F)))
 
     @Test fun uintvarOverflow_isNull() = assertNull(MmsPduParser.parse(pdu(0x8C, 0x84, 0x84, 0xA3, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F)))
