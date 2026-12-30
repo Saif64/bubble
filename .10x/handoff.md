@@ -37,7 +37,7 @@ Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".
 - Record Roborazzi goldens with `testing/Snap.kt` (`PHONE` / `PHONE_SMALL`, font 1.3, Bangla variants where text is shown), compare side by side, and fix until they match.
 
 **Toolchain facts:**
-- compileSdk 37.1; tests render on Robolectric SDK 35 (`app/src/test/resources/robolectric.properties`); JDK 17.
+- compileSdk 37.1; tests render on Robolectric SDK 35 (`app/src/test/resources/robolectric.properties`); JDK 17. Rust (ADR-017): `rustup` from rustup.rs, then `rustup toolchain install` in `rust/`; the NDK version is in `app/build.gradle.kts`.
 - `androidx.compose.ui.test.junit4.v2.createComposeRule`.
 - Icons only through `design/BubbleIcons.kt` (Lucide, all mapped).
 - Built-in Kotlin (AGP 9): no `kotlin-android` plugin, no kapt. KSP for Room.

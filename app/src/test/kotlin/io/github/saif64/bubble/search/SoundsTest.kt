@@ -15,7 +15,7 @@ class SoundsTest {
 
     private fun assertFinds(vararg pairs: Pair<String, String>) =
         pairs.forEach { (typed, bangla) ->
-            assertTrue("$typed (${latinSound(typed)}) finds $bangla (${banglaSound(bangla)})", finds(typed, bangla))
+            assertTrue("$typed finds $bangla", finds(typed, bangla))
         }
 
     @Test

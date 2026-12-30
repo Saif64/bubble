@@ -1,5 +1,8 @@
 package io.github.saif64.bubble.smart
 
+import io.github.saif64.bubble.rust.Call
+import io.github.saif64.bubble.rust.ask
+
 /** What a money SMS says, field by field. A field it doesn't say is null. */
 data class Receipt(
     val amountMinor: Long?,
@@ -11,56 +14,10 @@ data class Receipt(
     val party: String?,
 )
 
-/** Reads bKash, Nagad, Rocket and bank texts, in English or Bangla, on this phone only. */
+/** Reads bKash, Nagad, Rocket and bank texts, in English or Bangla, on this phone only (`receipts.rs`). */
 object ReceiptParser {
-    private const val NUMBER = """([0-9](?:[0-9,]*[0-9])?(?:\.[0-9]+)?)"""
-    private const val TAKA = """(?:(?:tk|bdt|taka)\.?|৳)?\s*"""
-
-    // Only an amount of money: "Cash Out charge 1.49%" is a rate, "free of charge. 16247" a hotline, "Card Fee 2026" a
-    // year, and "Ref service charge 3500" the payer's own words.
-    private val fee =
-        Regex(
-            """(?:(?<![a-z])(?:fee|charge)(?![a-z])|ফি|চার্জ)[\s:]*(?:is\s*)?""" +
-                """(?:(?:(?:tk|bdt|taka)\.?|৳)\s*$NUMBER""" +
-                """|$NUMBER(?:(?<=\.[0-9]{2})(?![0-9])|\s*(?:/-|(?:tk|bdt|taka)(?![a-z])(?!\.?[\s:]*[0-9])|টাকা)))(?![0-9.,]*\s*%)""",
-            RegexOption.IGNORE_CASE,
-        )
-    private val balance =
-        Regex(
-            """(?:(?<![a-z])(?:balance|bal)(?![a-z])|ব্যালেন্স|ব্যালান্স)[\s:.]*(?:is\s*)?$TAKA$NUMBER""",
-            RegexOption.IGNORE_CASE,
-        )
-    private val trx =
-        Regex(
-            """(?:(?<![a-z])(?:trx ?id|txn ?id|transaction ?id)|ট্রানজেকশন আইডি)[\s:.#-]*([A-Z0-9]{6,20})""",
-            RegexOption.IGNORE_CASE,
-        )
-    private val number =
-        Regex("""(?<![a-z])(?:to|from)\s+(?:agent\s+|a/c\s+)?(\+?[0-9][0-9Xx*-]{5,}[0-9])""", RegexOption.IGNORE_CASE)
-
-    // A merchant is written capitalised ("at SHWAPNO"), which keeps "at 9:12" and "at the branch" out.
-    private val merchant = Regex("""\bat\s+([A-Z][A-Za-z0-9&'-]*(?:\s+[A-Z][A-Za-z0-9&'-]*){0,3})""")
-
-    fun parse(body: String): Receipt {
-        val text = normalizeDigits(body)
-        val money = MoneyParser.parse(text)
-
-        fun amount(pattern: Regex) = pattern.find(text)?.let { MoneyParser.toMinor(it.groupValues.drop(1).first(String::isNotEmpty)) }
-        return Receipt(
-            amountMinor = money.amountMinor,
-            direction = money.direction,
-            feeMinor = amount(fee),
-            balanceMinor = amount(balance),
-            trxId = trx.find(text)?.groupValues?.get(1),
-            party = number.find(text)?.groupValues?.get(1) ?: merchant.find(text)?.groupValues?.get(1),
-        )
-    }
+    fun parse(body: String): Receipt = ask(Call.Receipt, body) { Receipt(long(), direction(), long(), long(), text(), text()) }
 }
 
 /** A number as the receipt shows it, "017••••512"; a name is left as it is. */
-fun maskParty(party: String): String =
-    if (party.firstOrNull()?.let { it.isDigit() || it == '+' } == true && party.length > 7) {
-        party.take(3) + "••••" + party.takeLast(3)
-    } else {
-        party
-    }
+fun maskParty(party: String): String = ask(Call.MaskParty, party) { text() }.orEmpty()

@@ -44,7 +44,7 @@ Run these yourself, outside the repo. Nothing below is automated and no one else
 
    Paste the same password at both prompts. Check with `gh secret list --repo Saif64/bubble` (it shows names only).
 
-4. **Optional, to test a signed build locally:** create `keystore.properties` in the repo root (gitignored) and run `./gradlew :app:assembleRelease`. Without it, or without the secrets, the release build is unsigned (`app-release-unsigned.apk`) and debug builds are unaffected.
+4. **Optional, to test a signed build locally** (needs [Rust](https://rustup.rs) and the NDK version named in `app/build.gradle.kts`): create `keystore.properties` in the repo root (gitignored) and run `./gradlew :app:assembleRelease`. Without it, or without the secrets, the release build is unsigned (`app-release-unsigned.apk`) and debug builds are unaffected.
 
    ```properties
    storeFile=/Users/you/bubble-keys/bubble-release.jks

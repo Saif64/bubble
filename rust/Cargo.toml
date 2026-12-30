@@ -1,0 +1,20 @@
+[package]
+name = "bubble"
+version = "3.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+fancy-regex = "=0.22.0"
+jni-sys = "=0.4.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"
+# A panic must unwind to the JNI edge, which answers "not readable".
+panic = "unwind"

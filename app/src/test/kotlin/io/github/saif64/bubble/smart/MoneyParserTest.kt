@@ -1,9 +1,7 @@
 package io.github.saif64.bubble.smart
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MoneyParserTest {
@@ -18,22 +16,6 @@ class MoneyParserTest {
             "You have received Tk 640.00 from BRAC BANK. Fee Tk 0.00. Balance Tk 650.20. TrxID BFQ1A2B3C4 at 23/12/2026 10:15",
         ).forEach { assertEquals(it, MoneyDirection.In, MoneyParser.parse(it).direction) }
     }
-
-    @Test fun lakhGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("1,00,000.00"))
-
-    @Test fun internationalGrouping() = assertEquals(10_000_000L, MoneyParser.toMinor("100,000.00"))
-
-    @Test fun wholeTaka() = assertEquals(50_000L, MoneyParser.toMinor("500"))
-
-    @Test fun onePlaceIsTensOfPoisha() = assertEquals(50_050L, MoneyParser.toMinor("500.5"))
-
-    @Test fun poishaOnly() = assertEquals(75L, MoneyParser.toMinor("0.75"))
-
-    @Test fun trailingZerosPastPoishaAreFine() = assertEquals(1_230L, MoneyParser.toMinor("12.300"))
-
-    @Test fun fractionsOfPoisha_areNotGuessed() = assertNull(MoneyParser.toMinor("12.345"))
-
-    @Test fun overflow_isNull() = assertNull(MoneyParser.toMinor("99999999999999999999"))
 
     @Test fun takaSign_noSpace() = assertEquals(25_000L, MoneyParser.parse("Received ৳250 from 01XXXXXXXXX").amountMinor)
 
@@ -117,12 +99,6 @@ class MoneyParserTest {
             2_500_000L,
             MoneyParser.parse("Credit card: Minimum payment due BDT 1,250.00, total due BDT 25,000.00, due date 05/01/2027.").amountMinor,
         )
-
-    @Test fun transactionMarkers() {
-        assertTrue(MoneyParser.isTransaction("TrxID BFK7Q2XW1P"))
-        assertTrue(MoneyParser.isTransaction("ব্যালেন্স ৳1,250.00"))
-        assertFalse(MoneyParser.isTransaction("Get 10% cashback"))
-    }
 
     @Test fun mainAmount_marksTheAmountThatMoved_notTheFee() {
         val text = "Fee Tk 5.00. Can you send ৳1,200 for both"

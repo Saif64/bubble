@@ -1,5 +1,8 @@
 package io.github.saif64.bubble.smart
 
+import io.github.saif64.bubble.rust.Call
+import io.github.saif64.bubble.rust.ask
+
 /** One money text as the ledger reads it. Fields the text doesn't state are null. */
 data class LedgerEntry(
     val amountMinor: Long?,
@@ -33,76 +36,26 @@ data class LedgerReading(
 }
 
 /**
- * Reads a sender's balances in order (v2.7). A bank's card text may say "BDT 382.00 at FOODPANDA … balance BDT
- * 67.20" without a word for which way the money went; the balance before it does: 449.20 − 382 = 67.20 is spending.
+ * Reads a sender's balances in order (v2.7, `ledger.rs`). A bank's card text may say "BDT 382.00 at FOODPANDA … balance
+ * BDT 67.20" without a word for which way the money went; the balance before it does: 449.20 − 382 = 67.20 is spending.
  * Works on poisha, so a match is exact.
  */
 object Ledger {
-    /** Fees and VAT a text doesn't name stay this small: a gap below it isn't worth a warning. */
-    private const val UNNAMED_FEE_PERCENT = 3
-    private const val UNNAMED_FEE_FLOOR = 5_000L
-
     /** Out when [after] is [before] less the amount (and its fee), In when it is more; null when neither adds up. */
     fun direction(
         before: Long,
         amount: Long,
         fee: Long?,
         after: Long,
-    ): MoneyDirection? {
-        if (amount <= 0) return null
-        val f = fee ?: 0
-        return when (after) {
-            before - amount, before - amount - f -> MoneyDirection.Out
-            before + amount, before + amount - f -> MoneyDirection.In
-            else -> null
-        }
-    }
+    ): MoneyDirection? = ask(Call.LedgerDirection, before, amount, fee, after) { direction() }
 
     /** [entries] oldest first. A text for another account starts its own run of balances. */
-    fun read(entries: List<LedgerEntry>): LedgerReading {
-        val directions = entries.map { it.direction }.toMutableList()
-        val gaps = mutableListOf<LedgerGap>()
-        val verified = MutableList(entries.size) { false }
-        var running: Long? = null
-        var account: String? = null
-        entries.forEachIndexed { i, e ->
-            if (e.account != null && account != null && e.account != account) running = null
-            if (e.account != null) account = e.account
-            val before = running
-            val amount = e.amountMinor?.takeIf { it > 0 }
-            val balance = e.balanceMinor
-            if (before != null && amount != null && balance != null && directions[i] == null) {
-                directions[i] = direction(before, amount, e.feeMinor, balance)
-            }
-            val expected =
-                when {
-                    before == null -> null
-                    amount == null -> before
-                    directions[i] == MoneyDirection.Out -> before - amount - (e.feeMinor ?: 0)
-                    directions[i] == MoneyDirection.In -> before + amount - (e.feeMinor ?: 0)
-                    else -> null
-                }
-            running =
-                if (balance == null) {
-                    expected
-                } else {
-                    if (before != null && expected != null && amount != null) {
-                        val missing = expected - balance
-                        if (missing == 0L || unnamedFee(missing, amount, directions[i])) {
-                            verified[i] = true
-                        } else {
-                            gaps += LedgerGap(i, before, balance, missing)
-                        }
-                    }
-                    balance
-                }
+    fun read(entries: List<LedgerEntry>): LedgerReading =
+        ask(Call.Ledger, entries.map { arrayOf<Any?>(it.amountMinor, it.direction?.ordinal, it.feeMinor, it.balanceMinor, it.account) }) {
+            LedgerReading(
+                directions = list { direction() },
+                gaps = list { LedgerGap(int() ?: 0, long() ?: 0, long() ?: 0, long() ?: 0) },
+                verified = list { flag() },
+            )
         }
-        return LedgerReading(directions, gaps, verified)
-    }
-
-    private fun unnamedFee(
-        missing: Long,
-        amount: Long,
-        direction: MoneyDirection?,
-    ) = direction == MoneyDirection.Out && missing > 0 && missing <= maxOf(amount * UNNAMED_FEE_PERCENT / 100, UNNAMED_FEE_FLOOR)
 }
