@@ -98,7 +98,7 @@ fun SettingsScreen(
                 onClick = { onOpen(SettingsPageId.Reactions) },
                 value = stringResource(if (settings.reactionsAsText) R.string.reactions_as_text else R.string.reactions_local_short),
                 chevron = true,
-                leading = { RowIcon(BubbleIcons.React, BubbleColors.Pink) },
+                leading = { RowIcon(BubbleIcons.React, BubbleColors.Purple) },
             )
             GroupRow(
                 stringResource(R.string.settings_send_from),
@@ -226,7 +226,7 @@ fun SmartInboxSettingsScreen(
                     it.copy(smartCodes = on)
                 }
             }
-            SmartToggle(R.string.filter_money, BubbleIcons.Money, BubbleColors.Magenta, settings.smartMoney) { on ->
+            SmartToggle(R.string.filter_money, BubbleIcons.Money, BubbleColors.Green, settings.smartMoney) { on ->
                 onChange {
                     it.copy(smartMoney = on)
                 }

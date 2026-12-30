@@ -71,7 +71,6 @@ private val Accents =
         BubbleColors.Green to R.string.colour_green,
         BubbleColors.Purple to R.string.colour_purple,
         BubbleColors.Orange to R.string.colour_orange,
-        BubbleColors.Pink to R.string.colour_pink,
         BubbleColors.Teal to R.string.colour_teal,
     )
 

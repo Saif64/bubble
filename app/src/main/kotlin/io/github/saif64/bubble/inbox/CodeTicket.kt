@@ -19,12 +19,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,15 +33,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleIcons
@@ -96,12 +105,15 @@ private fun CodeTicket(
     onEvent: (InboxEvent) -> Unit,
 ) {
     val ink = BubbleColors.OnHighlight
+    val corner = 24.pt
+    val notch = 10.pt
+    val shape = remember(corner, notch) { TicketShape(corner, notch) }
     Box(Modifier.padding(horizontal = 16.pt, vertical = 8.pt)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .squashClickable(
-                    Modifier.clip(RoundedCornerShape(24.pt)).background(BubbleColors.Highlight),
+                    Modifier.clip(shape).background(BubbleColors.Highlight),
                     onClickLabel = stringResource(R.string.code_open),
                 ) { onEvent(InboxEvent.Open(ticket.threadId)) }
                 .padding(horizontal = 20.pt, vertical = 18.pt),
@@ -159,22 +171,28 @@ private fun CodeTicket(
             }
             CopyOrDelete(ticket, onEvent)
         }
-        // The ticket's two notches, punched in the screen's colour.
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = (-10).dp)
-                .size(20.pt)
-                .background(BubbleColors.Background, CircleShape),
-        )
-        Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .offset(x = 10.dp)
-                .size(20.pt)
-                .background(BubbleColors.Background, CircleShape),
-        )
     }
+}
+
+/** A ticket's outline: rounded corners, and half a circle cut out of each side where it would tear. */
+private class TicketShape(
+    private val corner: Dp,
+    private val notch: Dp,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline =
+        with(density) {
+            val card = Path().apply { addRoundRect(RoundRect(size.toRect(), CornerRadius(corner.toPx()))) }
+            val cuts =
+                Path().apply {
+                    addOval(Rect(Offset(0f, size.height / 2), notch.toPx()))
+                    addOval(Rect(Offset(size.width, size.height / 2), notch.toPx()))
+                }
+            Outline.Generic(Path.combine(PathOperation.Difference, card, cuts))
+        }
 }
 
 /** "৳25,000 to Daraz", or the amount alone. */

@@ -214,6 +214,7 @@
     <string name="schedule_title">Send later</string>
     <string name="schedule_edit_title">Scheduled text</string>
     <string name="schedule_pick">Pick a date and time</string>
+    <string name="schedule_past">That time has already passed. Pick a later one.</string>
     <string name="schedule_repeat">Repeat</string>
     <string name="schedule_never">Never</string>
     <string name="schedule_daily">Every day</string>
@@ -331,7 +332,7 @@
     <string name="smart_never">Never</string>
     <string name="smart_keep_out">Keep out of All messages</string>
     <string name="smart_delete_promos">Delete promos after</string>
-    <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to People.</string>
+    <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to….</string>
     <string name="smart_log">Deleted automatically</string>
     <string name="search_chats">Chats · %1$d</string>
     <string name="search_messages">Messages · %1$d</string>
@@ -469,7 +470,6 @@
     <string name="colour_blue">Blue</string>
     <string name="colour_purple">Purple</string>
     <string name="colour_orange">Orange</string>
-    <string name="colour_pink">Pink</string>
     <string name="colour_teal">Teal</string>
     <string name="colour_custom">Custom</string>
     <string name="colour_title_mine">My bubble colour</string>

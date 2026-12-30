@@ -30,7 +30,7 @@ val WallpaperGradients =
     listOf(
         Color(0xFF0F2A1C) to Color(0xFF04140C),
         Color(0xFF1A2A3A) to Color(0xFF05080C),
-        Color(0xFF2A1F33) to Color(0xFF0A050D),
+        Color(0xFF1A1F44) to Color(0xFF05070F),
         Color(0xFF33241A) to Color(0xFF0D0805),
     )
 

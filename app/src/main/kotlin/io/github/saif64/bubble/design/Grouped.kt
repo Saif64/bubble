@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +22,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -111,7 +115,7 @@ fun GroupRow(
         ) {
             leading?.invoke()
             // With a value, the title is measured first, so large text shortens the value and never breaks the title.
-            Column((if (value == null) Modifier.weight(1f) else Modifier).padding(vertical = if (detail == null) 0.dp else 8.dp)) {
+            Column((if (value == null) Modifier.weight(1f) else Modifier).padding(vertical = 8.dp)) {
                 Text(title, style = BubbleType.Default, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (detail != null) {
                     Text(detail, style = DetailText, color = BubbleColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -134,18 +138,21 @@ fun GroupRow(
     }
 }
 
-/** A settings icon (`.ic`): white glyph on a 28dp rounded colour square. */
+/** A settings icon (`.ic`): a white glyph on a 28dp rounded colour square, or a dark one where white can't be made out. */
 @Composable
 fun RowIcon(
     icon: Int,
     color: Color,
 ) {
     Box(Modifier.size(28.dp).background(color, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(painterResource(icon), null, tint = glyphOn(color), modifier = Modifier.size(16.dp))
     }
 }
 
-/** A segmented control (`.seg`): the chosen segment is a lighter pill. */
+/** White while it stands out from [fill] by 3:1, what an icon needs; otherwise near black. */
+fun glyphOn(fill: Color): Color = if (1.05f / (fill.luminance() + 0.05f) >= 3f) Color.White else Color(0xFF111113)
+
+/** A segmented control (`.seg`): the chosen segment is a solid pill, in the colour of the New button. */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -171,14 +178,18 @@ fun Segmented(
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
                     ),
-                color = if (on) BubbleColors.TextPrimary else BubbleColors.TextSoft,
+                color = if (on) BubbleColors.OnInk else BubbleColors.TextSoft,
+                maxLines = 1,
+                softWrap = false,
+                // Three choices in large text still fit side by side.
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
                 modifier =
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (on) BubbleColors.TextTertiary else Color.Transparent)
+                        .background(if (on) BubbleColors.Ink else Color.Transparent)
                         .clickable(role = Role.Tab) { onSelect(i) }
-                        .padding(vertical = 6.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
             )
         }
     }
@@ -224,19 +235,7 @@ fun SettingsPage(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .verticalScroll(rememberScrollState()),
     ) {
-        // The mockup's bar: 10dp down, 39dp tall; the back button's 48dp touch target overflows it.
-        Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 14.dp, top = 10.dp).height(39.dp)) {
-            FloatingCircleButton(
-                BubbleIcons.Back,
-                stringResource(R.string.chat_back),
-                onBack,
-                modifier = Modifier.align(Alignment.CenterStart),
-                iconSize = 20.dp,
-            )
-            if (!large) {
-                Text(title, style = PageTitle, color = BubbleColors.TextPrimary, modifier = Modifier.align(Alignment.Center), maxLines = 1)
-            }
-        }
+        PageBar(title.takeUnless { large }, onBack)
         if (large) {
             Text(
                 title,
@@ -246,7 +245,55 @@ fun SettingsPage(
             )
         }
         content()
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars).height(24.dp))
+        Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).height(24.dp))
+    }
+}
+
+/** The same page for a list that can be long: only what is on screen is made. */
+@Composable
+fun LazySettingsPage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: LazyListScope.() -> Unit,
+) {
+    LazyColumn(
+        modifier
+            .fillMaxSize()
+            .background(BubbleColors.Background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+    ) {
+        item(key = "bar") { PageBar(title, onBack) }
+        content()
+    }
+}
+
+/** The mockup's bar: 10dp down, 39dp tall; the back button's 48dp touch target overflows it. */
+@Composable
+private fun PageBar(
+    title: String?,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 14.dp, top = 10.dp).height(39.dp)) {
+        FloatingCircleButton(
+            BubbleIcons.Back,
+            stringResource(R.string.chat_back),
+            onBack,
+            modifier = Modifier.align(Alignment.CenterStart),
+            iconSize = 20.dp,
+        )
+        if (title != null) {
+            Text(
+                title,
+                style = PageTitle,
+                color = BubbleColors.TextPrimary,
+                // Clear of the back button, so a long name is cut short instead of running under it.
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

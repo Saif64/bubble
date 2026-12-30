@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.design
 
 import android.graphics.ImageDecoder
+import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,16 +31,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** The last photos shown at list size, up to 12 MB, so one scrolled back to is there at once and isn't decoded again. */
+private object Shown : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
+    override fun sizeOf(
+        key: String,
+        value: ImageBitmap,
+    ) = value.width * value.height * 4
+}
+
+private const val LIST_PX = 600
+
 /** A photo from a content URI, decoded off the main thread at about [width] pixels. A grey tile until then. */
 @Composable
 fun UriImage(
     uri: String,
     modifier: Modifier = Modifier,
-    width: Int = 600,
+    width: Int = LIST_PX,
     scale: ContentScale = ContentScale.Crop,
 ) {
     val resolver = LocalContext.current.contentResolver
-    val image by produceState<ImageBitmap?>(null, uri, width) {
+    val key = "$width $uri"
+    val image by produceState(Shown[key], key) {
+        if (value != null) return@produceState
         value =
             withContext(Dispatchers.IO) {
                 try {
@@ -52,7 +65,7 @@ fun UriImage(
                 } catch (e: SecurityException) {
                     null
                 }
-            }
+            }?.also { if (width <= LIST_PX) Shown.put(key, it) }
     }
     val loaded = image
     val description = stringResource(R.string.photo)

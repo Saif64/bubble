@@ -39,6 +39,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -873,16 +874,12 @@ private fun Figure(
         Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(16.pt))
         Text(
             text,
-            style =
-                BubbleType.Default.copy(
-                    fontFamily = Display,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.ptSp,
-                    fontFeatureSettings = "tnum",
-                ),
+            style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
             color = color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            // A long amount gets smaller: one that loses its end reads as another amount.
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.ptSp, maxFontSize = 20.ptSp),
         )
     }
 }

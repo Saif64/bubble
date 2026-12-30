@@ -71,7 +71,7 @@ private val BubbleText = BubbleType.Default.copy(lineHeight = 18.2.sp)
 
 /**
  * One message bubble (spec §6). [tail] goes on the last bubble of a sender's run. [reaction] adds the badge on the
- * top outer corner and the 14dp of room above it, so it never covers the bubble before.
+ * top outer corner and the 14dp of room above it, so it covers neither the bubble before nor this one's words.
  * The caller decides alignment; the bubble sizes itself like the mockup: up to 76% of the width it's given.
  */
 @Composable
@@ -120,7 +120,7 @@ fun MessageBubble(
                 modifier = if (links.isEmpty()) Modifier else Modifier.tappableLinks(links, { layout[0] }, onLink),
             )
         }
-        if (reaction != null) ReactionBadge(reaction, Modifier.align(if (outgoing) Alignment.TopStart else Alignment.TopEnd))
+        if (reaction != null) ReactionBadge(reaction, outgoing, Modifier.align(if (outgoing) Alignment.TopStart else Alignment.TopEnd))
     }
 }
 
@@ -160,10 +160,11 @@ private fun Modifier.tappableLinks(
     }
 }
 
-/** 28dp grey circle with a 2dp black ring, hanging 16dp past the corner and 14dp above it, as in the mockup. */
+/** 28dp grey circle with a 2dp black ring, hanging 20dp past the corner and 14dp above it: over the bubble's edge only. */
 @Composable
 private fun ReactionBadge(
     emoji: String,
+    outgoing: Boolean,
     modifier: Modifier,
 ) {
     Box(
@@ -171,7 +172,7 @@ private fun ReactionBadge(
             .layout { measurable, _ ->
                 val badge = measurable.measure(Constraints())
                 // Takes no space, so the bubble keeps its own size.
-                layout(0, 0) { badge.placeRelative(-16.dp.roundToPx(), -14.dp.roundToPx()) }
+                layout(0, 0) { badge.placeRelative(if (outgoing) -20.dp.roundToPx() else -12.dp.roundToPx(), -14.dp.roundToPx()) }
             }.size(32.dp)
             .background(BubbleColors.Surface3, CircleShape)
             .border(2.dp, BubbleColors.Background, CircleShape),

@@ -219,7 +219,7 @@ fun MoneyScreen(
                         .clip(RoundedCornerShape(3.dp))
                         .background(BubbleColors.Surface3),
                 ) {
-                    Box(Modifier.fillMaxWidth(month.inShare).height(6.dp).background(BubbleColors.Accent))
+                    Box(Modifier.fillMaxWidth(month.inShare).height(6.dp).background(BubbleColors.MoneyIn))
                 }
             }
         }
@@ -253,7 +253,7 @@ internal fun MoneyTextRow(
                 Text(
                     row.amount,
                     style = BubbleType.Default.copy(fontWeight = FontWeight.Bold),
-                    color = if (row.incoming) BubbleColors.Accent else BubbleColors.TextPrimary,
+                    color = if (row.incoming) BubbleColors.MoneyIn else BubbleColors.TextPrimary,
                 )
             }
             Text(

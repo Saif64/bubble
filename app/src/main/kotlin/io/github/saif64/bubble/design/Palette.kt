@@ -124,8 +124,8 @@ fun themeAccent(light: Boolean): Color = if (light) LightPalette.accent else Bla
 /** The "Their bubbles" swatches, and their light-theme versions. The first is the theme's own. */
 fun theirBubbles(light: Boolean) = if (light) TheirBubblesLight else TheirBubbles
 
-private val TheirBubbles = listOf(Color(0xFF1F1F22), Color(0xFF3A3A3C), Color(0xFF1C2A3A), Color(0xFF2A1F33))
-private val TheirBubblesLight = listOf(Color(0xFFE9E9EB), Color(0xFFD6D6DB), Color(0xFFDBEAF9), Color(0xFFEEE0F6))
+private val TheirBubbles = listOf(Color(0xFF1F1F22), Color(0xFF3A3A3C), Color(0xFF1C2A3A), Color(0xFF17302E))
+private val TheirBubblesLight = listOf(Color(0xFFE9E9EB), Color(0xFFD6D6DB), Color(0xFFDBEAF9), Color(0xFFD8F0EC))
 
 fun paletteOf(
     settings: AppSettings,
