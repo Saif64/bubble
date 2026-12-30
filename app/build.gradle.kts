@@ -86,7 +86,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "trace.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
