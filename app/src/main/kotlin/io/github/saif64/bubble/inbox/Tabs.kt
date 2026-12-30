@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -48,9 +51,12 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +70,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -125,7 +132,6 @@ internal fun TabbedHome(
     state: InboxUiState,
     pager: PagerState,
     onEvent: (InboxEvent) -> Unit,
-    top: Dp,
     bottom: Dp,
     /** False for the first time the inbox opens, when it flies in; [onEntered] as that begins. */
     entered: Boolean,
@@ -135,6 +141,7 @@ internal fun TabbedHome(
     val entrance = remember { Animatable(if (entered) 1f else 0f) }
     val filled = home != null
     val arrival = remember { Animatable(if (entered && filled) 1f else 0f) }
+    var landed by remember { mutableStateOf(entered && filled) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
         onEntered()
@@ -142,11 +149,11 @@ internal fun TabbedHome(
         entrance.animateTo(1f, spec)
     }
     LaunchedEffect(filled) {
-        if (filled) {
-            io.github.saif64.bubble.PerfLog.mark("cards fly in")
-            arrival.animateTo(1f, spec)
-            io.github.saif64.bubble.PerfLog.mark("cards landed")
-        }
+        if (!filled) return@LaunchedEffect
+        io.github.saif64.bubble.PerfLog.mark("cards fly in")
+        arrival.animateTo(1f, spec)
+        io.github.saif64.bubble.PerfLog.mark("cards landed")
+        landed = true
     }
     val scope = rememberCoroutineScope()
     val visibility = LocalHeroVisibility.current
@@ -154,7 +161,8 @@ internal fun TabbedHome(
     // inbox: that back belongs to the chat.
     val shown = visibility == null || visibility.transition.targetState == EnterExitState.Visible
     BackHandler(enabled = shown && pager.settledPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
-    Column(Modifier.fillMaxSize().padding(top = top)) {
+    // The status bar's height is read while measuring: it isn't known yet when the very first frame is composed.
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         header()
         TabHeader(pager, home?.tabs?.unread.orEmpty(), entrance) { scope.launch { pager.animateScrollToPage(it) } }
         HorizontalPager(
@@ -167,8 +175,9 @@ internal fun TabbedHome(
                     alpha = (p * READABLE).coerceIn(0f, 1f)
                 },
             key = { InboxTab.entries[it].name },
-            // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag.
-            beyondViewportPageCount = 1,
+            // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag. Not while the
+            // first one flies in: its frames have enough to do.
+            beyondViewportPageCount = if (landed) 1 else 0,
         ) { page ->
             val tab = InboxTab.entries[page]
             // Only what the pages show: a ticking code redraws its ticket, not every row (v2.5.1).
@@ -281,6 +290,7 @@ private fun TabHeader(
                             // The names fly in one after another the first time.
                             translationX = (1f - p) * (160 + 60 * i).dp.toPx()
                             alpha = (p * READABLE).coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
                         }.semantics { selected = i == settled }
                         .squashClickable(Modifier.clip(RoundedCornerShape(12.pt)), onClickLabel = label) { onPick(i) },
                     horizontalArrangement = Arrangement.spacedBy(3.pt),
@@ -301,6 +311,8 @@ private fun TabHeader(
                                 // The swipe dims the names it leaves, and never the counts: those are why one looks over.
                                 val away = abs(i - (pager.currentPage + pager.currentPageOffsetFraction)).coerceAtMost(1f)
                                 alpha = 1f - 0.55f * away
+                                // One line of text: dimmed as it is drawn, without a layer of its own for each name.
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                     )
                     if (count > 0) {
