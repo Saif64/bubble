@@ -460,15 +460,16 @@ class InboxViewModel(
     fun onEvent(event: InboxEvent) {
         when (event) {
             InboxEvent.Edit -> {
-                selection.value = Selection(on = true)
+                // Within a filter only its chats are listed, so "All" there means those (every step here keeps the filter).
+                selection.update { Selection(on = true, filter = it.filter) }
             }
 
             InboxEvent.Done -> {
-                selection.value = Selection()
+                selection.update { Selection(filter = it.filter) }
             }
 
             is InboxEvent.LongPress -> {
-                selection.value = Selection(on = true, ids = setOf(event.threadId))
+                selection.update { Selection(on = true, ids = setOf(event.threadId), filter = it.filter) }
             }
 
             is InboxEvent.ToggleSelect -> {
@@ -732,13 +733,13 @@ class InboxViewModel(
     /** Runs a select-mode action on the chosen chats, then leaves select mode. */
     private fun finish(action: suspend (Set<Long>) -> Unit) {
         val ids = selection.value.ids
-        selection.value = Selection()
+        selection.update { Selection(filter = it.filter) }
         if (ids.isNotEmpty()) viewModelScope.launch { action(ids) }
     }
 
     private fun confirmDelete() {
         val ids = selection.value.deleting
-        selection.value = Selection()
+        selection.update { Selection(filter = it.filter) }
         viewModelScope.launch { conversations.delete(everyThread(ids)) }
     }
 

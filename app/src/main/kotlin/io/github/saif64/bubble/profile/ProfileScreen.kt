@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -170,12 +172,15 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FloatingCircleButton(BubbleIcons.Back, stringResource(R.string.chat_back), { onEvent(ProfileEvent.Back) }, iconSize = 20.dp)
-                FloatingPill(onClick = { onEvent(ProfileEvent.Edit) }) {
-                    Text(
-                        stringResource(R.string.profile_edit),
-                        style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
-                        color = BubbleColors.Accent,
-                    )
+                // A group has no one contact to edit.
+                if (state.address != null) {
+                    FloatingPill(onClick = { onEvent(ProfileEvent.Edit) }) {
+                        Text(
+                            stringResource(R.string.profile_edit),
+                            style = BubbleType.RowName.copy(fontWeight = FontWeight.SemiBold),
+                            color = BubbleColors.Accent,
+                        )
+                    }
                 }
             }
             Header(state, avatarModifier, nameModifier)
@@ -202,15 +207,19 @@ fun ProfileScreen(
                     stringResource(R.string.profile_bubble_colour),
                     onClick = { onEvent(ProfileEvent.BubbleColour) },
                     chevron = true,
+                    last = state.address == null,
                     trailing = { Box(Modifier.size(16.dp).background(state.bubbleColor ?: BubbleColors.Accent, CircleShape)) },
                 )
-                GroupRow(
-                    stringResource(R.string.profile_sound),
-                    onClick = { onEvent(ProfileEvent.Sound) },
-                    value = state.sound ?: stringResource(R.string.profile_sound_default),
-                    chevron = true,
-                    last = true,
-                )
+                // Android keeps a sound for one sender, not for a group.
+                if (state.address != null) {
+                    GroupRow(
+                        stringResource(R.string.profile_sound),
+                        onClick = { onEvent(ProfileEvent.Sound) },
+                        value = state.sound ?: stringResource(R.string.profile_sound_default),
+                        chevron = true,
+                        last = true,
+                    )
+                }
             }
             Group {
                 GroupRow(
@@ -245,6 +254,8 @@ fun ProfileScreen(
                     last = true,
                 )
             }
+            // The last row scrolls clear of the navigation bar.
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         when (state.sheet) {
             ProfileSheet.Block -> {

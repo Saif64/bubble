@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -122,7 +123,7 @@ fun BoxScope.SendLaterSheet(
 @Composable
 private fun Check() = Icon(painterResource(BubbleIcons.Check), null, tint = BubbleColors.Accent, modifier = Modifier.size(18.dp))
 
-/** Android's own date then time pickers, starting from [from]; reports the chosen moment. */
+/** Android's own date then time pickers, starting from [from]; reports the chosen moment, which is always ahead. */
 fun pickDateTime(
     context: Context,
     from: Long,
@@ -130,9 +131,15 @@ fun pickDateTime(
 ) {
     val zone = ZoneId.systemDefault()
     val start = Instant.ofEpochMilli(from).atZone(zone)
-    pickDate(context, start.toLocalDate()) { day ->
+    pickDate(context, start.toLocalDate(), first = LocalDate.now(zone)) { day ->
         TimePickerDialog(context, { _, h, min ->
-            onPicked(ZonedDateTime.of(day, LocalTime.of(h, min), zone).toInstant().toEpochMilli())
+            val at = ZonedDateTime.of(day, LocalTime.of(h, min), zone).toInstant().toEpochMilli()
+            if (at > System.currentTimeMillis()) {
+                onPicked(at)
+            } else {
+                // Earlier today: it would go out at once, so say why nothing was set.
+                Toast.makeText(context, R.string.schedule_past, Toast.LENGTH_LONG).show()
+            }
         }, start.hour, start.minute, DateFormat.is24HourFormat(context)).show()
     }
 }

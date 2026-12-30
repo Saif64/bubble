@@ -39,8 +39,7 @@ fun BoxScope.SendLaterOverlay(
         onChange = onChange,
         onPickCustom = {
             val from = later.sendAt ?: (System.currentTimeMillis() + HOUR_MS)
-            // A time already past would send at once, so it isn't accepted.
-            pickDateTime(context, from) { if (it > System.currentTimeMillis()) onChange(later.copy(sendAt = it)) }
+            pickDateTime(context, from) { onChange(later.copy(sendAt = it)) }
         },
         onSave = { finish { onSave(later) } },
         onSendNow = { finish { later.editing?.let(onSendNow) } },

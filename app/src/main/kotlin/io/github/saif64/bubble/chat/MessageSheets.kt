@@ -60,8 +60,7 @@ internal fun BoxScope.RemindSheet(
         Group(Modifier.padding(horizontal = 12.dp)) {
             quickTimes().forEach { at -> TimeRow(scheduleLabel(at, Repeat.None, words), BubbleIcons.Clock) { onPick(at) } }
             TimeRow(stringResource(R.string.remind_pick), BubbleIcons.Scheduled, last = true) {
-                // A time already past would remind at once, so it isn't accepted.
-                pickDateTime(context, System.currentTimeMillis() + HOUR_MS) { if (it > System.currentTimeMillis()) onPick(it) }
+                pickDateTime(context, System.currentTimeMillis() + HOUR_MS, onPick)
             }
         }
     }

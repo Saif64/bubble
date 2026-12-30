@@ -189,7 +189,15 @@ fun Composer(
                 )
             }
             Field(draft, placeholder, parts, Modifier.weight(1f), focus)
-            SendOrMic(draft, canSend, attachment != null, onVoice, onSend, onSendLater)
+            SendOrMic(
+                draft,
+                canSend,
+                attachment != null,
+                onVoice,
+                onSend,
+                // Scheduled texts are plain SMS: a photo can't wait with one, and leaving it behind would surprise.
+                onSendLater.takeIf { attachment == null },
+            )
         }
     }
 }
@@ -272,7 +280,7 @@ private fun SendOrMic(
     attached: Boolean,
     onVoice: () -> Unit,
     onSend: () -> Unit,
-    onSendLater: () -> Unit,
+    onSendLater: (() -> Unit)?,
 ) {
     val motion = MaterialTheme.motionScheme
     // A photo on its own can be sent too.
@@ -300,7 +308,7 @@ private fun SendOrMic(
                         enabled = canSend,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.chat_send),
-                        onLongClickLabel = stringResource(R.string.schedule_title),
+                        onLongClickLabel = onSendLater?.let { stringResource(R.string.schedule_title) },
                         onLongClick = onSendLater,
                     ) { onSend() },
                 contentAlignment = Alignment.Center,

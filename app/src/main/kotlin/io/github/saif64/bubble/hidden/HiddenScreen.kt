@@ -139,7 +139,13 @@ private fun Rows(
 /** What is hidden now, newest first, with what each row stands for. */
 private class Loaded(
     val chats: List<Conversation>,
-    val messages: List<Pair<Message, Conversation?>>,
+    val messages: List<HiddenMessage>,
+)
+
+private class HiddenMessage(
+    val message: Message,
+    val chat: Conversation?,
+    val name: String,
 )
 
 @Composable
@@ -158,19 +164,25 @@ fun HiddenRoute(
                     .byIds(marks.messages.keys)
                     .filter(marks::hidesAlone)
                     .sortedByDescending { it.date }
-            Loaded(chats.filter { it.hidden }, messages.map { it to threads[it.threadId] })
+
+            // Contacts are asked here, off the main thread.
+            fun named(m: Message): HiddenMessage {
+                val chat = threads[m.threadId]
+                return HiddenMessage(m, chat, chat?.title ?: graph.contacts.find(m.address).name ?: m.address)
+            }
+            Loaded(chats.filter { it.hidden }, messages.map(::named))
         }.flowOn(graph.io).collect { value = it }
     }
     HiddenScreen(
         loaded?.let { all ->
             HiddenUiState(
                 all.chats.map { HiddenRow("c${it.threadId}", it.title, it.photoUri, it.snippet, listTime(it.date, yesterday = yesterday)) },
-                all.messages.map { (m, chat) ->
-                    val title = chat?.title ?: graph.contacts.find(m.address).name ?: m.address
+                all.messages.map {
+                    val m = it.message
                     HiddenRow(
                         "m${m.id}",
-                        title,
-                        chat?.photoUri,
+                        it.name,
+                        it.chat?.photoUri,
                         m.body.ifEmpty { MmsService.PHOTO },
                         listTime(m.date, yesterday = yesterday),
                     )
@@ -181,7 +193,7 @@ fun HiddenRoute(
         // On the app's scope, so leaving the page can't stop it half done.
         onUnhide = { row ->
             loaded?.chats?.find { "c${it.threadId}" == row.key }?.let { graph.scope.launch { graph.hidden.unhide(it) } }
-            loaded?.messages?.find { (m, _) -> "m${m.id}" == row.key }?.let { (m, _) -> graph.scope.launch { graph.hidden.unhide(m) } }
+            loaded?.messages?.find { "m${it.message.id}" == row.key }?.let { graph.scope.launch { graph.hidden.unhide(it.message) } }
         },
         onBack = onBack,
     )
