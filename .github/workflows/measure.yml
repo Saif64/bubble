@@ -90,7 +90,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           mkdir -p results
-          timeout 3600 python3 kit/perf/measure.py out results 2>&1 | tee results/log.txt
+          timeout 3600 python3 kit/perf/$(cat kit/perf/mode).py out results 2>&1 | tee results/log.txt
       - name: Keep the results
         if: always()
         run: |

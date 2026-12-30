@@ -400,4 +400,5 @@ def main():
     summary(names)
 
 
-main()
+if __name__ == "__main__":
+    main()
