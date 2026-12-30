@@ -94,4 +94,5 @@ def main():
     print(m.sh("nproc; cat /proc/loadavg; top -b -n 1 -m 15"))
 
 
-main()
+if __name__ == "__main__":
+    main()
