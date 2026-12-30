@@ -182,3 +182,20 @@ fn pdu(out: Answer, pdu: Pdu) -> Answer {
             }),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 255 parts is the longest SMS there is, and anyone can send one to the receiver.
+    #[test]
+    fn the_longest_sms_does_not_hold_the_receiver() {
+        let codes = "code 1234 ".repeat(3_900);
+        let dates = "due ".repeat(4_900) + "x " + &"1/1/27 ".repeat(2_700);
+        let started = std::time::Instant::now();
+        classifier::classify("BRAC BANK", &codes, false, false);
+        notices::bill(&dates, 20_817);
+        // It took 15 seconds on a fast computer when every distance was counted out.
+        assert!(started.elapsed().as_secs() < 6);
+    }
+}
