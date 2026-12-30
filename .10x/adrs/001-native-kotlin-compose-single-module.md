@@ -1,6 +1,6 @@
 # ADR-001: Native Kotlin + Jetpack Compose, one module, manual wiring
 
-**Status:** Accepted
+**Status:** Accepted; "no Rust/JNI" superseded by ADR-017
 **Date:** 2026-12-06
 **Feature:** bubble-sms-app
 **Author:** 10x-Team (Architect + Staff Engineer)

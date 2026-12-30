@@ -1,6 +1,6 @@
 # ADR-006: A minimal Kotlin MMS PDU codec, with AOSP's parser as the reference
 
-**Status:** Accepted
+**Status:** Accepted; the codec is in Rust since ADR-017
 **Date:** 2026-12-06
 **Feature:** bubble-sms-app
 **Author:** 10x-Team (SDE, Logic track; slice 12a spike)
