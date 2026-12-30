@@ -47,6 +47,15 @@ jobs:
             echo "BUBBLE_KEY_ALIAS=measure"
             echo "BUBBLE_KEY_PASSWORD=measure"
           } >> "$GITHUB_ENV"
+      - name: Rust and the NDK
+        run: |
+          for x in a b; do
+            if [ -d $x/rust ]; then
+              (cd $x/rust && rustup toolchain install)
+              version=$(sed -n 's/^ *ndkVersion = "\(.*\)"$/\1/p' $x/app/build.gradle.kts)
+              yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
+            fi
+          done
       - name: Build
         run: |
           set -e
