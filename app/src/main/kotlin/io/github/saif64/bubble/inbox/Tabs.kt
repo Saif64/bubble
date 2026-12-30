@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,6 +112,7 @@ import io.github.saif64.bubble.smart.Parcel
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
@@ -141,7 +143,8 @@ internal fun TabbedHome(
     val entrance = remember { Animatable(if (entered) 1f else 0f) }
     val filled = home != null
     val arrival = remember { Animatable(if (entered && filled) 1f else 0f) }
-    var landed by remember { mutableStateOf(entered && filled) }
+    var landed by remember { mutableStateOf(false) }
+    val visibility = LocalHeroVisibility.current
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
         onEntered()
@@ -150,10 +153,11 @@ internal fun TabbedHome(
     LaunchedEffect(filled) {
         if (!filled) return@LaunchedEffect
         arrival.animateTo(1f, spec)
+        // On the way back from a chat, its picture is still flying home.
+        snapshotFlow { visibility == null || visibility.transition.run { currentState == targetState } }.first { it }
         landed = true
     }
     val scope = rememberCoroutineScope()
-    val visibility = LocalHeroVisibility.current
     // Back from another tab goes to For you first, as on bubblePhone (v2.5.1). Not while a chat is opening over the
     // inbox: that back belongs to the chat.
     val shown = visibility == null || visibility.transition.targetState == EnterExitState.Visible
@@ -172,8 +176,8 @@ internal fun TabbedHome(
                     alpha = (p * READABLE).coerceIn(0f, 1f)
                 },
             key = { InboxTab.entries[it].name },
-            // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag. Not while the
-            // first one flies in: its frames have enough to do.
+            // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag. Not while this
+            // one flies in or a chat closes: those frames have enough to do.
             beyondViewportPageCount = if (landed) 1 else 0,
         ) { page ->
             val tab = InboxTab.entries[page]
