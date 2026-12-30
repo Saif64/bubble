@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.Telephony.Sms
 import androidx.core.net.toUri
+import io.github.saif64.bubble.PerfLog
 import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.FlowPreview
@@ -129,7 +130,7 @@ class ConversationRepository(
 
     fun loadConversations(): List<Conversation> {
         val started = android.os.SystemClock.uptimeMillis()
-        io.github.saif64.bubble.PerfLog.mark("chats: load begins")
+        PerfLog.mark("chats: load begins")
         var naming = 0L
         val result = mutableListOf<Conversation>()
         threads()?.use { c ->
@@ -157,14 +158,14 @@ class ConversationRepository(
                     )
             }
         }
-        io.github.saif64.bubble.PerfLog.mark("chats: ${result.size} threads read, of it names ${naming / 1_000_000} ms")
+        PerfLog.mark("chats: ${result.size} threads read, of it names ${naming / 1_000_000} ms")
         // Android keeps no preview for a conversation whose newest message is an MMS.
         val bare = result.filter { it.snippet.isEmpty() }
         val stale = bare.filter { mmsTexts[it.threadId]?.first != it.date }
         val texts = mms.latestTexts(stale.mapTo(HashSet()) { it.threadId })
         // A photo, or an MMS still to be downloaded, has no text yet: looked up again next time.
         stale.forEach { c -> texts[c.threadId]?.takeIf { it.isNotEmpty() }?.let { mmsTexts[c.threadId] = c.date to it } }
-        io.github.saif64.bubble.PerfLog.mark("chats: previews read")
+        PerfLog.mark("chats: previews read")
         val unread = if (result.any { it.unread }) countUnread() else emptyMap()
         // Android flags a conversation with any failed text, however old; only the newest one matters here.
         val failed = if (result.any { it.failed }) lastFailures() else emptyMap()
@@ -182,7 +183,7 @@ class ConversationRepository(
         val shown = if (marks.messages.isEmpty()) complete else complete.mapNotNull { it.without(marks) }.sortedByDescending { it.date }
         return mergeSenderSpellings(shown).map { if (marks.hidesChat(it)) it.copy(hidden = true) else it }.also {
             latest = it
-            io.github.saif64.bubble.PerfLog.mark("chats: load ends, ${android.os.SystemClock.uptimeMillis() - started} ms")
+            PerfLog.mark("chats: load ends, ${android.os.SystemClock.uptimeMillis() - started} ms")
         }
     }
 
