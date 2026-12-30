@@ -1,15 +1,20 @@
 package io.github.saif64.bubble
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -34,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,19 +48,20 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.saif64.bubble.chat.ChatRoute
 import io.github.saif64.bubble.chat.dial
-import io.github.saif64.bubble.data.AppSettings
+import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.design.LocalBackSwipe
@@ -92,6 +99,7 @@ import io.github.saif64.bubble.sms.SmsRole
 import io.github.saif64.bubble.welcome.NotDefaultScreen
 import io.github.saif64.bubble.welcome.WelcomeScreen
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -112,13 +120,56 @@ class MainActivity : ComponentActivity() {
             tabOf(intent)?.let { graph.openTab.value = it }
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
+        // The chats are read while the first frame is being made, rather than once it is on screen.
+        if (SmsRole.isHeld(this)) lifecycleScope.launch { inboxModel(graph).state.first { !it.loading } }
+        var themed = false
+        // Nothing is drawn with the default theme and then in the user's: Android's opening screen stays until then.
+        holdFirstFrame { themed }
         setContent {
-            val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+            val read by graph.settings.latest.collectAsStateWithLifecycle()
+            val settings = read ?: return@setContent
+            SideEffect { themed = true }
+            LaunchedEffect(settings.theme) { tellAndroid(settings.theme) }
             BubbleTheme(settings) {
                 SystemBarsFor(LocalPalette.current.light)
                 BubbleRoot(graph, pending, onOpened = { pending = null })
             }
         }
+    }
+
+    /** Keeps Android's opening screen up until [ready], and never for longer than [HOLD_MS]. */
+    private fun holdFirstFrame(ready: () -> Boolean) {
+        val content = findViewById<View>(android.R.id.content)
+        val end = SystemClock.uptimeMillis() + HOLD_MS
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (!ready() && SystemClock.uptimeMillis() < end) return false
+                    content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            },
+        )
+    }
+
+    /**
+     * Android draws the screen an app opens with before any of the app runs, and draws date and time pickers itself. It
+     * remembers the theme it is told here, so both match a theme chosen in Bubble rather than the phone's.
+     */
+    private fun tellAndroid(theme: ThemeMode) {
+        val mode =
+            when (theme) {
+                ThemeMode.Light -> UiModeManager.MODE_NIGHT_NO
+
+                ThemeMode.Dark, ThemeMode.Black -> UiModeManager.MODE_NIGHT_YES
+
+                // For one app this means "as the phone".
+                ThemeMode.Auto -> UiModeManager.MODE_NIGHT_AUTO
+            }
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (prefs.getInt(KEY_NIGHT, UiModeManager.MODE_NIGHT_AUTO) == mode) return
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
+        prefs.edit { putInt(KEY_NIGHT, mode) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -136,6 +187,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_THREAD_ID = "thread_id"
         private const val EXTRA_TAB = "tab"
+        private const val HOLD_MS = 500L
+        private const val KEY_NIGHT = "night_mode"
 
         /** The inbox tab [intent] asks for: the home-screen widget opens Money. */
         private fun tabOf(intent: Intent?): InboxTab? =
@@ -202,7 +255,7 @@ private fun BubbleRoot(
     onOpened: () -> Unit,
 ) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("bubble", 0) }
+    val prefs = remember { context.getSharedPreferences(PREFS, 0) }
     var isDefault by remember { mutableStateOf(SmsRole.isHeld(context)) }
     LifecycleResumeEffect(Unit) {
         isDefault = SmsRole.isHeld(context)
@@ -243,21 +296,19 @@ private fun AppScreens(
     pending: Route?,
     onOpened: () -> Unit,
 ) {
-    val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOf(Route.Inbox)) }
+    // A notification names one Android thread; it opens the chat that thread is shown in (ADR-008).
+    fun shownAs(route: Route) = (route as? Route.Chat)?.let { Route.Chat(graph.conversations.primary(it.threadId)) } ?: route
+
+    // What Bubble was opened for is its first screen: a notification's chat doesn't show the inbox on the way.
+    val first = remember { pending }
+    val stack = rememberSaveable(saver = BackStack.Saver) { BackStack(listOfNotNull(Route.Inbox, first?.let(::shownAs)).distinct()) }
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
-        // A notification names one Android thread; it opens the chat that thread is shown in (ADR-008).
-        val route = (pending as? Route.Chat)?.let { Route.Chat(graph.conversations.primary(it.threadId)) } ?: pending
-        // The inbox is the root: asking for it goes back to it rather than stacking a second one.
-        if (route == Route.Inbox) {
-            stack.popToRoot()
-        } else if (stack.top != route) {
-            stack.push(route)
-        }
+        if (pending !== first) stack.show(shownAs(pending))
         onOpened()
     }
     val saved = rememberSaveableStateHolder()
-    val back = {
+    val pop = {
         saved.removeState(stack.top.key)
         stack.pop()
     }
@@ -269,7 +320,7 @@ private fun AppScreens(
         try {
             events.collect { swipe = it.progress }
             swipe = null
-            back()
+            pop()
         } catch (e: CancellationException) {
             swipe = null
             throw e
@@ -308,9 +359,16 @@ private fun AppScreens(
                         LockedRoute(graph, access, onLeave = { stack.popToRoot() })
                         return@SaveableStateProvider
                     }
+
+                    // A screen that is already leaving takes no more taps: a second one on a chat opened it twice, and
+                    // a second one on Back left two screens.
+                    fun open(next: Route) {
+                        if (stack.top == route) stack.push(next)
+                    }
+                    val back = { if (stack.top == route) pop() }
                     when (route) {
                         Route.Inbox -> {
-                            val inbox = inboxViewModel(graph)
+                            val inbox = rememberInbox(graph)
                             val state by inbox.state.collectAsStateWithLifecycle()
                             val context = LocalContext.current
                             val appName = stringResource(R.string.app_name)
@@ -333,43 +391,37 @@ private fun AppScreens(
                                     }
 
                                     is InboxEvent.Open -> {
-                                        stack.push(Route.Chat(event.threadId))
+                                        open(Route.Chat(event.threadId))
                                     }
 
                                     InboxEvent.NewMessage -> {
-                                        stack.push(Route.NewMessage())
+                                        open(Route.NewMessage())
                                     }
 
                                     InboxEvent.Settings -> {
-                                        stack.push(Route.Settings())
+                                        open(Route.Settings())
                                     }
 
                                     is InboxEvent.OpenPage -> {
-                                        stack.push(event.page)
+                                        open(event.page)
                                     }
 
                                     is InboxEvent.PickFilter -> {
                                         when (event.key) {
                                             SmartCategory.Codes.name -> {
-                                                stack
-                                                    .push(
-                                                        Route.Codes,
-                                                    ).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                                open(Route.Codes).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                             }
 
                                             SmartCategory.Money.name -> {
-                                                stack
-                                                    .push(
-                                                        Route.Money,
-                                                    ).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                                open(Route.Money).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                             }
 
                                             Filters.SCHEDULED -> {
-                                                stack.push(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                                open(Route.Scheduled).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                             }
 
                                             Filters.HIDDEN -> {
-                                                stack.push(Route.Hidden).also { inbox.onEvent(InboxEvent.CloseFilter) }
+                                                open(Route.Hidden).also { inbox.onEvent(InboxEvent.CloseFilter) }
                                             }
 
                                             else -> {
@@ -379,7 +431,7 @@ private fun AppScreens(
                                     }
 
                                     InboxEvent.Search -> {
-                                        stack.push(Route.Search())
+                                        open(Route.Search())
                                     }
 
                                     else -> {
@@ -395,32 +447,32 @@ private fun AppScreens(
                                 graph,
                                 route.threadId,
                                 onBack = back,
-                                onProfile = { stack.push(Route.Profile(route.threadId)) },
-                                onForward = { stack.push(Route.NewMessage(body = it)) },
-                                onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
+                                onProfile = { open(Route.Profile(route.threadId)) },
+                                onForward = { open(Route.NewMessage(body = it)) },
+                                onEditReplies = { open(Route.Settings(SettingsPageId.QuickReplies.key)) },
                             )
                         }
 
                         Route.Codes, Route.Money -> {
-                            val inbox = inboxViewModel(graph)
+                            val inbox = rememberInbox(graph)
                             // The filter button goes back to the inbox with its menu open.
                             val filter = {
                                 back()
                                 inbox.onEvent(InboxEvent.Filter)
                             }
-                            val open = { id: Long -> stack.push(Route.Chat(graph.conversations.primary(id))) }
-                            if (route == Route.Codes) CodesRoute(graph, open, back, filter) else MoneyRoute(graph, open, back, filter)
+                            val chat = { id: Long -> open(Route.Chat(graph.conversations.primary(id))) }
+                            if (route == Route.Codes) CodesRoute(graph, chat, back, filter) else MoneyRoute(graph, chat, back, filter)
                         }
 
                         Route.Fees -> {
-                            FeesRoute(graph, onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) }, onBack = back)
+                            FeesRoute(graph, onOpen = { open(Route.Chat(graph.conversations.primary(it))) }, onBack = back)
                         }
 
                         Route.PaidServices -> {
                             PaidServicesRoute(
                                 graph,
-                                onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) },
-                                onStop = { stack.push(Route.NewMessage(listOf(it.number), it.text)) },
+                                onOpen = { open(Route.Chat(graph.conversations.primary(it))) },
+                                onStop = { open(Route.NewMessage(listOf(it.number), it.text)) },
                                 onBack = back,
                             )
                         }
@@ -434,15 +486,15 @@ private fun AppScreens(
                         }
 
                         Route.Hidden -> {
-                            HiddenRoute(graph, onOpen = { stack.push(Route.Chat(it)) }, onBack = back)
+                            HiddenRoute(graph, onOpen = { open(Route.Chat(it)) }, onBack = back)
                         }
 
                         is Route.Search -> {
-                            SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { stack.push(Route.Chat(it)) }, onCancel = back)
+                            SearchRoute(graph, route.threadId.takeIf { it >= 0 }, onOpen = { open(Route.Chat(it)) }, onCancel = back)
                         }
 
                         is Route.Settings -> {
-                            SettingsRoute(graph, route.page, onOpen = { stack.push(Route.Settings(it)) }, onBack = back)
+                            SettingsRoute(graph, route.page, onOpen = { open(Route.Settings(it)) }, onBack = back)
                         }
 
                         is Route.Profile -> {
@@ -450,11 +502,11 @@ private fun AppScreens(
                                 graph,
                                 route.threadId,
                                 onBack = back,
-                                onSearch = { stack.push(Route.Search(route.threadId)) },
+                                onSearch = { open(Route.Search(route.threadId)) },
                                 onDeleted = { stack.popToRoot() },
                                 onHidden = { stack.popToRoot() },
-                                onMedia = { stack.push(Route.Media(route.threadId)) },
-                                onOpen = { stack.push(Route.Chat(graph.conversations.primary(it))) },
+                                onMedia = { open(Route.Media(route.threadId)) },
+                                onOpen = { open(Route.Chat(graph.conversations.primary(it))) },
                             )
                         }
 
@@ -473,7 +525,7 @@ private fun AppScreens(
                                     saved.removeState(route.key)
                                     stack.replaceTop(Route.Chat(threadId))
                                 },
-                                onEditReplies = { stack.push(Route.Settings(SettingsPageId.QuickReplies.key)) },
+                                onEditReplies = { open(Route.Settings(SettingsPageId.QuickReplies.key)) },
                             )
                         }
                     }
@@ -526,6 +578,7 @@ private fun ComponentActivity.SystemBarsFor(light: Boolean) {
     }
 }
 
+private const val PREFS = "bubble"
 private const val KEY_WAS_DEFAULT = "was_default"
 
 /** Bubble's App info page, where the ⋮ menu has "Allow restricted settings". */
@@ -539,43 +592,40 @@ private fun openAppInfo(context: Context) {
 
 /** The inbox's ViewModel, shared by the inbox and the Codes and Money screens (their filter button reopens its menu). */
 @Composable
-private fun inboxViewModel(graph: AppGraph): InboxViewModel {
-    val yesterday = stringResource(R.string.time_yesterday)
-    val res = LocalResources.current
-    val monthSoFar = stringResource(R.string.money_month, "%s")
+private fun rememberInbox(graph: AppGraph): InboxViewModel {
+    val activity = LocalActivity.current as ComponentActivity
+    return remember(activity) { activity.inboxModel(graph) }
+}
+
+/** The same one for as long as the activity lives, made by whoever asks first. */
+private fun ComponentActivity.inboxModel(graph: AppGraph): InboxViewModel {
+    val res = applicationContext.resources
     val today = { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(LocalDate.now()) }
-    return viewModel {
-        InboxViewModel(
-            graph.conversations,
-            graph.threadPrefs,
-            graph.messages,
-            graph.settings,
-            graph.smart,
-            graph.search,
-            graph.blocks,
-            graph.hidden,
-            graph.drafts.all(),
-            graph.scheduled().map { it.size },
-            { graph.contacts.find(it).name ?: it },
-            yesterday,
-            { month -> monthSoFar.format(month) },
-            balances = graph::balances,
-            comingUp = graph::comingUp,
-            reminders = graph.reminders,
-            logLine = { kind, n ->
-                res.getQuantityString(
-                    if (kind ==
-                        SmartCategory.Codes
-                    ) {
-                        R.plurals.log_codes
-                    } else {
-                        R.plurals.log_promos
+    val factory =
+        viewModelFactory {
+            initializer {
+                InboxViewModel(
+                    graph.conversations,
+                    graph.threadPrefs,
+                    graph.messages,
+                    graph.settings,
+                    graph.smart,
+                    graph.search,
+                    graph.blocks,
+                    graph.hidden,
+                    graph.drafts.all(),
+                    graph.scheduled().map { it.size },
+                    { graph.contacts.find(it).name ?: it },
+                    res.getString(R.string.time_yesterday),
+                    { month -> res.getString(R.string.money_month, month) },
+                    balances = graph::balances,
+                    comingUp = graph::comingUp,
+                    reminders = graph.reminders,
+                    logLine = { kind, n ->
+                        res.getQuantityString(if (kind == SmartCategory.Codes) R.plurals.log_codes else R.plurals.log_promos, n, today(), n)
                     },
-                    n,
-                    today(),
-                    n,
                 )
-            },
-        )
-    }
+            }
+        }
+    return ViewModelProvider(this, factory)[InboxViewModel::class.java]
 }

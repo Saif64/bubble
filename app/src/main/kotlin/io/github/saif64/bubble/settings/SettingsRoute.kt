@@ -21,6 +21,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** The user's settings, there from a screen's first frame: Bubble has read them by the time it shows anything. */
+@Composable
+fun rememberSettings(graph: AppGraph): AppSettings {
+    val read by graph.settings.latest.collectAsStateWithLifecycle()
+    return read ?: AppSettings()
+}
+
 /** Shows one Settings page. Changes are written on the app's scope, so leaving the page never drops one. */
 @Composable
 fun SettingsRoute(
@@ -29,7 +36,7 @@ fun SettingsRoute(
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    val settings = rememberSettings(graph)
     val store = graph.settings
 
     fun save(change: suspend () -> Unit) {

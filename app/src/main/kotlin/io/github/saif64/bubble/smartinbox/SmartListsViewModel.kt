@@ -46,7 +46,8 @@ class SmartListsViewModel(
     private val words: SmartWords,
     io: CoroutineDispatcher,
 ) : ViewModel() {
-    val settings: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val settings: StateFlow<AppSettings> =
+        settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, settings.latest.value ?: AppSettings())
 
     val codes: StateFlow<List<CodeCard>> =
         combine(smart.codes(), settings.settings) { list, s ->

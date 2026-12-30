@@ -26,7 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.R
-import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ThreadPrefs
 import io.github.saif64.bubble.design.BubbleColors
@@ -43,6 +42,7 @@ import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
 import io.github.saif64.bubble.schedule.rememberScheduleWords
+import io.github.saif64.bubble.settings.rememberSettings
 import io.github.saif64.bubble.settings.rememberWallpaper
 import io.github.saif64.bubble.smart.TextLink
 import kotlinx.coroutines.launch
@@ -118,7 +118,7 @@ fun ChatRoute(
 
     val label = stringResource(R.string.app_name)
     val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
-    val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    val settings = rememberSettings(graph)
     val wallpaper = rememberWallpaper(graph, settings)
     CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {
         Box(Modifier.fillMaxSize()) {

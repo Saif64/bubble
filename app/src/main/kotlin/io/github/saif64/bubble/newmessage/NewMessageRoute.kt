@@ -23,11 +23,11 @@ import io.github.saif64.bubble.chat.AttachOverlay
 import io.github.saif64.bubble.chat.SentCodeSheet
 import io.github.saif64.bubble.chat.rememberAttachState
 import io.github.saif64.bubble.chat.rememberVoiceInput
-import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.design.heroContainer
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.SendLaterOverlay
 import io.github.saif64.bubble.schedule.quickTimes
+import io.github.saif64.bubble.settings.rememberSettings
 import java.util.UUID
 
 /** Connects [NewMessageScreen] to its ViewModel, the system contact picker and speech input. */
@@ -43,7 +43,7 @@ fun NewMessageRoute(
 ) {
     val resolver = LocalContext.current.applicationContext.contentResolver
     val attach = rememberAttachState()
-    val settings by graph.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    val settings = rememberSettings(graph)
     // A filled-in message starts afresh each time it is opened; an empty one keeps what was typed.
     val opening = rememberSaveable { UUID.randomUUID().toString() }
     val vm =

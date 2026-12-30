@@ -19,6 +19,17 @@ class BackStackTest {
         assertEquals(Route.Inbox, stack.top)
     }
 
+    @Test fun show_goesBackToAScreenThatIsUnderneath() {
+        val stack = BackStack(listOf(Route.Inbox, Route.Chat(42), Route.Profile(42)))
+        stack.show(Route.Chat(42))
+        assertEquals(Route.Chat(42), stack.top)
+        assertEquals(Route.Inbox, stack.previous)
+        stack.show(Route.Chat(7))
+        assertEquals(Route.Chat(42), stack.previous)
+        stack.show(Route.Inbox)
+        assertFalse(stack.canPop)
+    }
+
     @Test fun previous_isWhereBackGoes() {
         val stack = BackStack(listOf(Route.Inbox))
         assertEquals(null, stack.previous)

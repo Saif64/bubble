@@ -98,7 +98,7 @@ class ChatViewModel(
     private val infoFor = MutableStateFlow<Long?>(null)
     private val menu = MutableStateFlow<MessageMenu?>(null)
     private val deleting = MutableStateFlow<Long?>(null)
-    private val prefs = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    private val prefs = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, settings.latest.value ?: AppSettings())
 
     /** The draft as stored, so leaving a chat writes only what changed. */
     private var savedDraft = ""

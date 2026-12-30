@@ -177,6 +177,15 @@ class BackStack(
         routes += route
     }
 
+    /** Opens [route] for something outside Bubble: goes back to it when it is already underneath, rather than stacking a second one. */
+    fun show(route: Route) {
+        if (route in routes) {
+            while (top != route) pop()
+        } else {
+            push(route)
+        }
+    }
+
     fun pop() {
         if (canPop) routes.removeAt(routes.lastIndex)
     }
