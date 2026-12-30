@@ -137,7 +137,14 @@ fun MediaRoute(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val media by produceState(Media(), threadId) {
+    val chatName =
+        remember(threadId) {
+            graph.conversations
+                .known(threadId)
+                ?.title
+                .orEmpty()
+        }
+    val media by produceState(Media(title = chatName), threadId) {
         value =
             withContext(graph.io) {
                 val chat = graph.conversations.conversation(threadId)
