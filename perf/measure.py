@@ -190,7 +190,7 @@ def drawn():
     return (int(m.group(1) or 0) * 1000 + int(m.group(2))) if m else None
 
 
-def start_once(kind):
+def start_once(kind, apk=""):
     """cold: the app was stopped. killed: Android cleared it from memory behind another app. warm: it is still there."""
     if kind == "cold":
         sh(f"am force-stop {PKG}")
@@ -213,6 +213,9 @@ def start_once(kind):
     main, app = cpu(pid())
     pb, cb = cpu(phone), cpu(acore)
     ui = frames()
+    marks = sh("logcat -d -v brief -s bubbleperf | grep bubbleperf | cut -d: -f2-")
+    with open(f"{OUT}/marks.txt", "a") as f:
+        f.write(f"== {apk} {kind}\n{marks}\n")
     return dict(first_frame=int(m.group(1)) if m else None, chats_shown=drawn(), main6s=round(main - before[0], 1), app6s=round(app - before[1], 1),
                 messages_provider=round(pb[1] - pa[1], 1), contacts_provider=round(cb[1] - ca[1], 1),
                 frames=len(ui), longest=round(max(ui), 1) if ui else None, over50=sum(1 for x in ui if x > 50))
@@ -261,7 +264,7 @@ def run(apk, round_no, w, h):
             break
         last = now
     for kind, n in (("cold", 6), ("killed", 3), ("warm", 4)):
-        starts = [start_once(kind) for _ in range(n)]
+        starts = [start_once(kind, apk) for _ in range(n)]
         results.setdefault(f"open: {kind}", {}).setdefault(apk, []).extend(starts)
         for x in starts:
             print("  open", kind, x, flush=True)
@@ -269,7 +272,7 @@ def run(apk, round_no, w, h):
     if round_no == 0:
         # As after an update from a file: nothing compiled ahead yet.
         print("  not compiled:", sh(f"cmd package compile --reset {PKG}"), sh(f"cmd package compile -m verify -f {PKG}"))
-        starts = [start_once("cold") for _ in range(4)]
+        starts = [start_once("cold", apk + ", just installed,") for _ in range(4)]
         results.setdefault("open: cold, just installed", {}).setdefault(apk, []).extend(starts)
         for x in starts:
             print("  open just installed", x, flush=True)
