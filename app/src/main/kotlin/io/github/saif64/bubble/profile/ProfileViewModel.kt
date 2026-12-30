@@ -70,7 +70,7 @@ class ProfileViewModel(
     fun refresh() {
         viewModelScope.launch {
             withContext(io) {
-                address?.let(contacts::forget)
+                address?.let(contacts::refresh)
                 conversation.value = conversations.conversation(threadId)
                 address?.let { contact.value = contacts.find(it) }
                 sound.value = notifier.soundName(threadId)
