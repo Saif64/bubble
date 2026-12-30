@@ -37,6 +37,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # The version and Android's targets are pinned in rust/rust-toolchain.toml.
+      - name: Install Rust
+        working-directory: rust
+        run: rustup toolchain install
+
       # Also validates the Gradle wrapper jar. The cache is off so a release never reuses cached outputs.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
