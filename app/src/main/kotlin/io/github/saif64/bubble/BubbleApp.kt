@@ -207,7 +207,7 @@ class AppGraph(
                 val changes = app.contentResolver.changes(ConversationRepository.MMS_SMS).withIndex()
                 changes.debounce { (i, _) -> if (i == 0) FIRST_INDEX_DELAY_MS else INDEX_DELAY_MS }.collect {
                     // Leaving the app lets a sync finish: stopping a long first one would only start it over next time.
-                    withContext(NonCancellable) { syncIndex() }
+                    withContext(NonCancellable) { PerfLog.time("index sync") { syncIndex() } }
                 }
             } finally {
                 indexing = false
@@ -234,7 +234,9 @@ class AppGraph(
     suspend fun balances(): List<Balance> =
         withContext(io) {
             val marks = hidden.now()
+            PerfLog.mark("balances begins")
             val texts = messages.balanceTexts().filterNot { marks.hides(it) }
+            PerfLog.mark("balances read, ${texts.size} texts")
             Balances.read(texts.map { BalanceText(it.address, it.body, it.date, conversations.primary(it.threadId)) })
         }
 
@@ -244,6 +246,7 @@ class AppGraph(
      */
     suspend fun comingUp(): List<UpcomingText> =
         withContext(io) {
+            PerfLog.mark("coming up begins")
             val marks = hidden.now()
             val rules = blocks.all()
             val today = LocalDate.now()
@@ -262,6 +265,7 @@ class AppGraph(
                 // shortcut: a payment reversed later still settles its bill, until a reversal is stored as one.
                 .filterNot { line -> line.what.amountMinor?.let { smart.paidSince(it, line.since) } ?: false }
                 .sortedBy { it.what.day }
+                .also { PerfLog.mark("coming up ends") }
         }
 
     /** The services operators' texts of the last 90 days say are charging, newest first; hidden and blocked texts are left out. */

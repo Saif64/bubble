@@ -138,9 +138,16 @@ internal fun TabbedHome(
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
         onEntered()
+        io.github.saif64.bubble.PerfLog.mark("names fly in")
         entrance.animateTo(1f, spec)
     }
-    LaunchedEffect(filled) { if (filled) arrival.animateTo(1f, spec) }
+    LaunchedEffect(filled) {
+        if (filled) {
+            io.github.saif64.bubble.PerfLog.mark("cards fly in")
+            arrival.animateTo(1f, spec)
+            io.github.saif64.bubble.PerfLog.mark("cards landed")
+        }
+    }
     val scope = rememberCoroutineScope()
     val visibility = LocalHeroVisibility.current
     // Back from another tab goes to For you first, as on bubblePhone (v2.5.1). Not while a chat is opening over the

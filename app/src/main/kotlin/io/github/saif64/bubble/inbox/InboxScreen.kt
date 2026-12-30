@@ -317,6 +317,7 @@ fun InboxScreen(
 ) {
     // Tells Android when Bubble is really there, not only its first frame.
     ReportDrawnWhen { !state.loading }
+    androidx.compose.runtime.LaunchedEffect(state.loading) { io.github.saif64.bubble.PerfLog.mark("screen: loading = ${state.loading}") }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
     val scroll = remember { ScrollDirection() }

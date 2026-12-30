@@ -8,6 +8,7 @@ import android.database.SQLException
 import android.net.Uri
 import android.provider.Telephony.Sms
 import androidx.core.net.toUri
+import io.github.saif64.bubble.PerfLog
 import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -181,7 +182,9 @@ class ConversationRepository(
     }
 
     fun loadConversations(): List<Conversation> {
+        PerfLog.mark("chats: load begins")
         contacts.readAll()
+        PerfLog.mark("chats: contacts read")
         val result = mutableListOf<Conversation>()
         threads()?.use { c ->
             while (c.moveToNext()) {
@@ -206,6 +209,7 @@ class ConversationRepository(
                     )
             }
         }
+        PerfLog.mark("chats: ${result.size} threads named")
         // Android keeps no preview for a conversation whose newest message is an MMS.
         val bare = result.filter { it.snippet.isEmpty() }
         val stale = bare.filter { mmsTexts[it.threadId]?.first != it.date }
@@ -227,7 +231,10 @@ class ConversationRepository(
             }
         val marks = hidden?.read() ?: HiddenItems()
         val shown = if (marks.messages.isEmpty()) complete else complete.mapNotNull { it.without(marks) }.sortedByDescending { it.date }
-        return mergeSenderSpellings(shown).map { if (marks.hidesChat(it)) it.copy(hidden = true) else it }.also { latest = it }
+        return mergeSenderSpellings(shown).map { if (marks.hidesChat(it)) it.copy(hidden = true) else it }.also {
+            latest = it
+            PerfLog.mark("chats: load ends")
+        }
     }
 
     /** This chat as if its hidden messages weren't there. Null when nothing else is left to show. */

@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
     private var pending by mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        PerfLog.mark("activity create")
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as BubbleApp).graph
@@ -128,7 +129,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val read by graph.settings.latest.collectAsStateWithLifecycle()
             val settings = read ?: return@setContent
-            SideEffect { themed = true }
+            SideEffect {
+                if (!themed) PerfLog.mark("theme known, first composition")
+                themed = true
+            }
             LaunchedEffect(settings.theme) { tellAndroid(settings.theme) }
             BubbleTheme(settings) {
                 SystemBarsFor(LocalPalette.current.light)
@@ -170,6 +174,12 @@ class MainActivity : ComponentActivity() {
         if (prefs.getInt(KEY_NIGHT, UiModeManager.MODE_NIGHT_AUTO) == mode) return
         getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
         prefs.edit { putInt(KEY_NIGHT, mode) }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        PerfLog.base = SystemClock.uptimeMillis()
+        PerfLog.mark("back on screen")
     }
 
     override fun onNewIntent(intent: Intent) {

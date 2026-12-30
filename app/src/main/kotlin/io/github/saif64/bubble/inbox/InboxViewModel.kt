@@ -152,6 +152,7 @@ class InboxViewModel(
     /** Every chat sorted and formatted. Made again when a text or a setting changes, and not for a tap on the screen. */
     private val sorted: Flow<Sorted> =
         combine(threads, pinned, settings.settings, smartData) { all, pins, s, data ->
+            val began = android.os.SystemClock.uptimeMillis()
             val (locked, list) = all.partition { it.hidden }
             val hiddenCount = locked.size + data.hiddenMessages
             val cats = list.associate { it.threadId to it.category(data.categories, data.chats.moved, s.smartUnknown) }
@@ -171,7 +172,7 @@ class InboxViewModel(
                         listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
                 swipeRight = s.swipeRight,
                 swipeLeft = s.swipeLeft,
-            )
+            ).also { io.github.saif64.bubble.PerfLog.mark("inbox: ${list.size} chats sorted in ${android.os.SystemClock.uptimeMillis() - began} ms") }
         }.distinctUntilChanged()
 
     private val inbox: Flow<InboxUiState> =
@@ -282,7 +283,7 @@ class InboxViewModel(
             reminders.ids(),
             pendingDelete.waiting.map { it?.cleanUp == true }.distinctUntilChanged(),
         ) { _, upToDate, _, waiting -> upToDate && !waiting }
-            .mapLatest { if (it) readOld() else emptyMap() }
+            .mapLatest { if (it) io.github.saif64.bubble.PerfLog.time("old codes and offers") { readOld() } else emptyMap() }
             .flowOn(Dispatchers.IO)
             .stateIn(background, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -299,7 +300,7 @@ class InboxViewModel(
             .distinctUntilChanged()
             .mapLatest { (chats, rules, done) ->
                 try {
-                    questionsIn(chats, rules, done)
+                    io.github.saif64.bubble.PerfLog.time("questions of ${chats.size} chats") { questionsIn(chats, rules, done) }
                 } catch (e: SecurityException) {
                     // Not the default SMS app: nothing to read.
                     emptyList()
