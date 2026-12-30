@@ -1,97 +1,43 @@
 package io.github.saif64.bubble.smart
 
-/**
- * Known sender IDs (spec §10). Senders are compared as lowercase letters and digits only, so
- * "BRAC BANK", "BracBank" and "brac-bank" are the same sender.
- */
+import io.github.saif64.bubble.rust.Call
+import io.github.saif64.bubble.rust.ask
+
+/** What is known of a sender ID (spec §10); the lists are in `senders.rs`. */
 internal object Senders {
-    /** Mobile financial services and their short codes. */
-    private val mfs =
-        setOf(
-            "bkash",
-            "nagad",
-            "rocket",
-            "upay",
-            "mcash",
-            "okwallet",
-            "surecash",
-            "tap",
-            "cellfin",
-            "nexuspay",
-            "16247",
-            "16167",
-            "16216",
-        )
+    private class Sender(
+        val key: String,
+        val money: Boolean,
+        val otpService: Boolean,
+        val courier: Boolean,
+        val alphanumeric: Boolean,
+        val shortCode: Boolean,
+        val nameless: Boolean,
+    )
 
-    /** Bank IDs that don't contain the word "bank" (those are matched by name). */
-    private val banks =
-        setOf(
-            "dbbl",
-            "ebl",
-            "mtb",
-            "ucb",
-            "ucbl",
-            "scb",
-            "hsbc",
-            "nrbc",
-            "sibl",
-            "tbl",
-            "citytouch",
-            "standardchartered",
-        )
+    private fun read(sender: String) = ask(Call.Sender, sender) { Sender(text().orEmpty(), flag(), flag(), flag(), flag(), flag(), flag()) }
 
-    /** Services that send one-time codes but no money alerts. */
-    private val otpServices =
-        setOf(
-            "google",
-            "facebook",
-            "fb",
-            "whatsapp",
-            "telegram",
-            "microsoft",
-            "apple",
-            "amazon",
-            "instagram",
-            "x",
-            "uber",
-            "pathao",
-            "daraz",
-            "foodpanda",
-            "shohoz",
-            "chaldal",
-            "rokomari",
-            "obhai",
-            "imo",
-            "viber",
-            "paypal",
-        )
+    fun isCourier(sender: String): Boolean = read(sender).courier
 
-    private val couriers =
-        setOf("steadfast", "redx", "paperfly", "ecourier", "sundarban", "saparibahan", "pathaocourier", "carrybee", "deliverytiger")
+    /** Lowercase letters and digits only, so "BRAC BANK", "BracBank" and "brac-bank" are the same sender. */
+    fun key(sender: String): String = read(sender).key
 
-    /** What stands in for the sender of a picture message that came without one. */
-    private val nameless = setOf("unknown", "unknownsender")
+    fun isMoney(sender: String): Boolean = read(sender).money
 
-    fun isCourier(sender: String): Boolean = key(sender) in couriers
-
-    fun key(sender: String): String = sender.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
-
-    fun isMoney(sender: String): Boolean = key(sender).let { it in mfs || it in banks || "bank" in it }
-
-    fun isOtpService(sender: String): Boolean = key(sender) in otpServices
+    fun isOtpService(sender: String): Boolean = read(sender).otpService
 
     /** Any sender in the lists above. */
-    fun isKnown(sender: String): Boolean = isMoney(sender) || isOtpService(sender)
+    fun isKnown(sender: String): Boolean = read(sender).run { money || otpService }
 
     /** A sender ID with letters in it; nobody can reply to one. */
-    fun isAlphanumeric(sender: String): Boolean = sender.any { it.isLetter() }
+    fun isAlphanumeric(sender: String): Boolean = read(sender).alphanumeric
 
     /** A phone number: neither a sender ID nor a short code. */
-    fun isNumber(sender: String): Boolean = !isAlphanumeric(sender) && !isShortCode(sender)
+    fun isNumber(sender: String): Boolean = read(sender).run { !alphanumeric && !shortCode }
 
     /** What SMS apps store when a picture message came with no sender: Bubble's "Unknown", others' "ʼUNKNOWN_SENDER!ʼ". */
-    fun isNameless(sender: String): Boolean = key(sender) in nameless
+    fun isNameless(sender: String): Boolean = read(sender).nameless
 
     /** A numeric short code (up to 6 digits), which usually can't be replied to either. */
-    fun isShortCode(sender: String): Boolean = sender.removePrefix("+").let { it.length in 1..6 && it.all(Char::isDigit) }
+    fun isShortCode(sender: String): Boolean = read(sender).shortCode
 }
