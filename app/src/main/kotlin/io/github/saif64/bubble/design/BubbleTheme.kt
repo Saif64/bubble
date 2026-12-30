@@ -35,7 +35,7 @@ object BubbleColors {
     val Indigo = Color(0xFF5E5CE6)
     val Orange = Color(0xFFFF9F0A)
     val Teal = Color(0xFF64D2FF)
-    val Purple = Color(0xFFBF5AF2)
+    val Purple = Color(0xFF8B5CF6)
 
     val Background: Color
         @Composable @ReadOnlyComposable

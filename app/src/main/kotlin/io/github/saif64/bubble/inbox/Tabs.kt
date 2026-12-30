@@ -715,7 +715,8 @@ private fun TabRow(
                         ),
                     color = BubbleColors.TextPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    // A number keeps its last digits, which tell it apart.
+                    overflow = if (item.title.any(Char::isLetter)) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
                     modifier = Modifier.heroText(nameHeroKey(item.threadId)),
                 )
                 Text(

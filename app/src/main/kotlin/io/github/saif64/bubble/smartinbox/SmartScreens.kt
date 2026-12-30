@@ -198,7 +198,7 @@ fun MoneyScreen(
                         Text(
                             month.moneyIn,
                             style = BubbleType.Default.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                            color = BubbleColors.Accent,
+                            color = BubbleColors.MoneyIn,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {

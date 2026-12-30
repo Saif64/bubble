@@ -332,7 +332,7 @@
     <string name="smart_never">Never</string>
     <string name="smart_keep_out">Keep out of All messages</string>
     <string name="smart_delete_promos">Delete promos after</string>
-    <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and choose Move to….</string>
+    <string name="smart_note">Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong place, long-press the chat and put it right with Move to…</string>
     <string name="smart_log">Deleted automatically</string>
     <string name="search_chats">Chats · %1$d</string>
     <string name="search_messages">Messages · %1$d</string>

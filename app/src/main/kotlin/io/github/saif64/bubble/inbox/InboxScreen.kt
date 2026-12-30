@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -809,10 +810,11 @@ private fun BottomBar(
             Icon(painterResource(BubbleIcons.Search), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))
             Text(
                 stringResource(R.string.inbox_search_messages),
-                style = BubbleType.Default.copy(fontSize = 16.ptSp),
+                style = BubbleType.Default,
                 color = BubbleColors.TextSecondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.ptSp, maxFontSize = 16.ptSp),
                 modifier = Modifier.weight(1f),
             )
             Icon(painterResource(BubbleIcons.Mic), null, tint = BubbleColors.TextSecondary, modifier = Modifier.size(19.pt))

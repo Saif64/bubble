@@ -101,6 +101,8 @@ fun GroupRow(
     onClick: (() -> Unit)? = null,
     color: Color = BubbleColors.TextPrimary,
     value: String? = null,
+    /** Which part of a [value] too long for the row is left out. */
+    valueOverflow: TextOverflow = TextOverflow.Ellipsis,
     chevron: Boolean = false,
     last: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
@@ -128,7 +130,7 @@ fun GroupRow(
                     color = BubbleColors.TextSecondary,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = valueOverflow,
                 )
             }
             trailing?.invoke(this)
@@ -177,6 +179,8 @@ fun Segmented(
                         fontSize = 12.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
+                        // One height for every segment, also for one whose words had to shrink.
+                        lineHeight = 15.sp,
                     ),
                 color = if (on) BubbleColors.OnInk else BubbleColors.TextSoft,
                 maxLines = 1,

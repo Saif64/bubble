@@ -34,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubble.R
@@ -192,6 +193,8 @@ fun ProfileScreen(
                         stringResource(R.string.profile_number),
                         onClick = { onEvent(ProfileEvent.CopyNumber) },
                         value = state.maskedNumber,
+                        // Its last digits are the ones that tell it apart.
+                        valueOverflow = TextOverflow.MiddleEllipsis,
                         last = true,
                         trailing = {
                             Spacer(Modifier.width(8.dp))
