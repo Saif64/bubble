@@ -1,5 +1,8 @@
 package io.github.saif64.bubble.chat
 
+import io.github.saif64.bubble.rust.Call
+import io.github.saif64.bubble.rust.ask
+
 /** A reaction to a message, as iPhones send it over SMS: "Loved “See you at 8”". */
 data class Reaction(
     val emoji: String,
@@ -20,17 +23,13 @@ val Tapbacks =
 /** More reactions behind the bar's last button, sent the way iOS sends any other emoji. */
 val MoreReactions = listOf("😮", "😢", "🙏", "🎉", "🔥", "👏")
 
-private val tapback = Regex("""^(Loved|Liked|Disliked|Laughed at|Emphasized|Questioned) [“"](.+)[”"]$""", RegexOption.DOT_MATCHES_ALL)
-private val other = Regex("""^Reacted (\S+) to [“"](.+)[”"]$""", RegexOption.DOT_MATCHES_ALL)
-
-/** Reads a reaction text, or null when [body] is an ordinary message. */
-fun reactionOf(body: String): Reaction? {
-    tapback.matchEntire(body.trim())?.let { m ->
-        val verb = m.groupValues[1]
-        return Reaction(Tapbacks.entries.first { it.value == verb }.key, m.groupValues[2])
+/** Reads a reaction text (`questions.rs`), or null when [body] is an ordinary message. */
+fun reactionOf(body: String): Reaction? =
+    ask(Call.Reaction, body) {
+        val said = text() ?: return@ask null
+        // iOS's six come with their verb, any other with its emoji.
+        Reaction(Tapbacks.entries.find { it.value == said }?.key ?: said, text().orEmpty())
     }
-    return other.matchEntire(body.trim())?.let { Reaction(it.groupValues[1], it.groupValues[2]) }
-}
 
 /** The text to send for a reaction, in iOS's wording, so iPhones show it as a tapback. */
 fun reactionText(
