@@ -30,6 +30,20 @@ class ChatOpensAtNewestTest {
         }
 
     @Test
+    fun theFirstFrameIsTheNewestMessages_neverTheOldest() {
+        var state by mutableStateOf(ChatUiState())
+        compose.setContent { BubbleTheme { ChatScreen(state, TextFieldState(), {}) } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        state = ChatUiState(rows = rows(200))
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText("message 0").assertDoesNotExist()
+        }
+        compose.onNodeWithText("message 199").assertIsDisplayed()
+    }
+
+    @Test
     fun aThreadThatLoadsLateOpensOnItsNewestMessage_andFollowsNewOnes() {
         var state by mutableStateOf(ChatUiState())
         compose.setContent { BubbleTheme { ChatScreen(state, TextFieldState(), {}) } }

@@ -103,6 +103,17 @@ class ProfileScreenScreenshotTest {
         assertEquals(listOf(ProfileEvent.OpenChat(2)), events)
     }
 
+    /** Both used to be there and do nothing: they work on one sender's contact and sound. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aGroupHasNoEditAndNoSound() {
+        val group = ProfileFixtures.mockup.copy(title = "Rafi, Nadia", address = null, callNumber = null, maskedNumber = null)
+        compose.setContent { BubbleTheme { ProfileScreen(group, TextFieldState(), {}) } }
+        compose.onNodeWithText("Bubble colour").assertExists()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithText("Notification sound").assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = PHONE)
     fun profile_412x915_blockSheet() =

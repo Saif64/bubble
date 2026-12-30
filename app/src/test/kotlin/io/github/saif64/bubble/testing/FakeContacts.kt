@@ -7,15 +7,19 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.ContactsContract
-import android.provider.ContactsContract.PhoneLookup
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowContentResolver
 
-/** Enough of Android's contacts to look a number up by itself. */
+/** Enough of Android's contacts to look a number up by itself, or to read them all. */
 class FakeContacts : ContentProvider() {
     /** Names by number, spelled as the texts spell it. */
     val names = mutableMapOf<String, String>()
+
+    /** How many times anything was asked. */
+    var asked = 0
+        private set
 
     override fun onCreate() = true
 
@@ -28,19 +32,24 @@ class FakeContacts : ContentProvider() {
         selectionArgs: Array<String>?,
         sortOrder: String?,
     ): Cursor {
+        asked++
         val columns = projection.orEmpty()
         val cursor = MatrixCursor(columns)
-        val name = names[uri.lastPathSegment] ?: return cursor
-        cursor.addRow(
-            columns.map {
-                when (it) {
-                    PhoneLookup.DISPLAY_NAME -> name
-                    PhoneLookup._ID -> 1L
-                    PhoneLookup.LOOKUP_KEY -> "key"
-                    else -> null
-                }
-            },
-        )
+        val everyone = uri == Phone.CONTENT_URI
+        val found = if (everyone) names else names.filterKeys { it == uri.lastPathSegment }
+        found.forEach { (number, name) ->
+            cursor.addRow(
+                columns.map {
+                    when (it) {
+                        Phone.DISPLAY_NAME -> name
+                        Phone.NUMBER -> number
+                        Phone._ID, Phone.CONTACT_ID -> 1L
+                        Phone.LOOKUP_KEY -> "key"
+                        else -> null
+                    }
+                },
+            )
+        }
         return cursor
     }
 
