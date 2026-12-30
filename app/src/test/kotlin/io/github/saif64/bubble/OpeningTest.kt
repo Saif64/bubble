@@ -12,8 +12,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.inbox.ConversationItem
+import io.github.saif64.bubble.inbox.Home
+import io.github.saif64.bubble.inbox.HomeChat
 import io.github.saif64.bubble.inbox.InboxScreen
 import io.github.saif64.bubble.inbox.InboxUiState
+import io.github.saif64.bubble.inbox.tabsOf
 import io.github.saif64.bubble.testing.FakeContacts
 import io.github.saif64.bubble.testing.FakeTelephony
 import io.github.saif64.bubble.testing.PHONE
@@ -106,5 +110,19 @@ class FirstFrameTest {
         compose.onNodeWithText("Search messages").assertIsDisplayed()
         // Not "Nothing here yet" either: nobody knows that yet.
         compose.onNodeWithText("Nothing here yet.").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePageBesideIsMadeOnceTheFirstOneHasLanded() {
+        val chat = ConversationItem(4, "Tanvir", "I will be at the station by 7", "Mon", unread = true)
+        val home = Home(date = "Sunday 13 December", tabs = tabsOf(listOf(HomeChat(chat, unreadCount = 1, pinnedAt = 0))))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BubbleTheme { InboxScreen(InboxUiState(home = home, loading = false), {}) } }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        // Only the People page has it.
+        compose.onNodeWithText("Mark read").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Mark read").assertExists()
     }
 }
