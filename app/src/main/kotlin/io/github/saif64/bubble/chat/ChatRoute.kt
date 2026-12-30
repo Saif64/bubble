@@ -117,7 +117,9 @@ fun ChatRoute(
     }
 
     val label = stringResource(R.string.app_name)
-    val prefs by graph.threadPrefs.observe(threadId).collectAsStateWithLifecycle(ThreadPrefs(threadId))
+    // A merged chat keeps its colour under its first thread (ADR-008), whichever of them this one was opened by.
+    val prefs by remember(threadIds) { graph.threadPrefs.observe(threadIds.min()) }
+        .collectAsStateWithLifecycle(ThreadPrefs(threadId))
     val settings = rememberSettings(graph)
     val wallpaper = rememberWallpaper(graph, settings)
     CompositionLocalProvider(LocalOwnBubble provides (prefs.bubbleColor?.let(::Color) ?: BubbleColors.Accent)) {

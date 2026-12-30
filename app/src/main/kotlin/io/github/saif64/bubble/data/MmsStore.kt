@@ -36,12 +36,12 @@ class MmsStore(
     ): List<Message> {
         val rows = mutableListOf<LongArray>()
         resolver
-            .query(Mms.CONTENT_URI, PROJECTION, "($selection) AND $REAL_MESSAGES", args, "date DESC, _id DESC")
+            .first(limit, Mms.CONTENT_URI, PROJECTION, "($selection) AND $REAL_MESSAGES", args, "date DESC, _id DESC")
             ?.use { c -> while (rows.size < limit && c.moveToNext()) rows += LongArray(PROJECTION.size) { c.getLong(it) } }
         rows.reverse()
         if (rows.isEmpty()) return emptyList()
         val parts = partsOf(rows.map { it[0] })
-        val addresses = threadAddresses(resolver)
+        val addresses = addressesOf(rows.map { it[1] })
         return rows.map { (id, thread, date, box, subId, type) ->
             val content = parts[id].orEmpty()
             Message(
@@ -60,6 +60,14 @@ class MmsStore(
                 downloadable = type.toInt() == NOTIFICATION,
             )
         }
+    }
+
+    /** Who each conversation is with, as last read. An id never changes hands, so only a new one is looked up. */
+    @Volatile private var known: Map<Long, String> = emptyMap()
+
+    private fun addressesOf(threads: List<Long>): Map<Long, String> {
+        if (!known.keys.containsAll(threads)) known = threadAddresses(resolver)
+        return known
     }
 
     fun count(): Int = resolver.countRows(Mms.CONTENT_URI, REAL_MESSAGES)

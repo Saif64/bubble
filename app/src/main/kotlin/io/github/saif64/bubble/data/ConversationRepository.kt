@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.ContentObserver
 import android.database.Cursor
+import android.database.SQLException
 import android.net.Uri
 import android.provider.Telephony.Sms
 import androidx.core.net.toUri
@@ -53,6 +54,30 @@ private const val BURST_MS = 100L
 
 /** Syncing an account changes contacts one after another for a while. */
 private const val CONTACTS_BURST_MS = 500L
+
+/**
+ * The first [limit] rows of a query, cut short by the store itself: without that it steps through every match to count
+ * them, a whole chat of thousands for its last line. Callers still stop at [limit], for a store that refuses.
+ */
+internal fun ContentResolver.first(
+    limit: Int,
+    uri: Uri,
+    projection: Array<String>,
+    selection: String,
+    args: Array<String>,
+    order: String,
+): Cursor? {
+    if (limit < Int.MAX_VALUE) {
+        try {
+            return query(uri, projection, selection, args, "$order LIMIT $limit")
+        } catch (e: IllegalArgumentException) {
+            // A store that takes no limit: read it in full.
+        } catch (e: SQLException) {
+            // The same.
+        }
+    }
+    return query(uri, projection, selection, args, order)
+}
 
 /** How many rows [uri] holds. Counts them one by one where the provider refuses an aggregate. */
 fun ContentResolver.countRows(

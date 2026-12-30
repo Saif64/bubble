@@ -43,11 +43,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -275,10 +276,21 @@ fun ChatScreen(
     var receiptFilter by rememberSaveable { mutableStateOf(ReceiptFilter.ALL) }
     var receiptPage by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(receipts != null && receiptPage != null) { receiptPage = null }
-    // Where each bubble is, so the long-press menu can lift it in place.
-    val bounds = remember { mutableStateMapOf<Long, Rect>() }
+    // Where each bubble is, so the long-press menu can lift it in place. Only the lifted one is watched: the others
+    // move on every frame of a scroll.
+    val bounds = remember { HashMap<Long, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val menu = state.menu
+    val lifted by rememberUpdatedState(menu?.id)
+    var moved by remember { mutableStateOf<Pair<Long, Rect>?>(null) }
+    val onBounds =
+        remember {
+            { id: Long, rect: Rect ->
+                val place = rect.translate(-origin)
+                bounds[id] = place
+                if (id == lifted) moved = id to place
+            }
+        }
     // A chat opens on its newest message and stays there as texts arrive, the bars are measured and the keyboard
     // opens, until the user scrolls up.
     var following by rememberSaveable { mutableStateOf(true) }
@@ -297,6 +309,11 @@ fun ChatScreen(
     }
     // A new text rises from behind the composer; opening the chat and measuring the bars jump straight there.
     var shownRows by remember { mutableIntStateOf(0) }
+    SideEffect {
+        if (shownRows == 0 && following && sought < 0 && state.rows.isNotEmpty()) {
+            list.requestScrollToItem(state.rows.lastIndex, Int.MAX_VALUE / 2)
+        }
+    }
     LaunchedEffect(state.rows.size, headerHeight, composerHeight, receipts == null) {
         if (sought >= 0 && receipts == null) {
             list.scrollToItem(sought)
@@ -344,7 +361,8 @@ fun ChatScreen(
                 onOlder = { onEvent(ChatEvent.Older) },
             )
         }
-        if (receipts == null) {
+        // Laid out first with its messages in it, and at the newest: never at the oldest and then moved down.
+        if (receipts == null && state.rows.isNotEmpty()) {
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize().then(behind),
@@ -352,7 +370,7 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(state.rows, key = { it.key }) {
-                    Box(Modifier.animateItem()) { ThreadRow(it, onEvent) { id, rect -> bounds[id] = rect.translate(-origin) } }
+                    Box(Modifier.animateItem()) { ThreadRow(it, onEvent, onBounds) }
                 }
             }
         }
@@ -399,7 +417,7 @@ fun ChatScreen(
             )
         }
         if (menu != null) {
-            MessageMenuOverlay(menu, bounds[menu.id], onEvent, onReply = {
+            MessageMenuOverlay(menu, moved?.takeIf { it.first == menu.id }?.second ?: bounds[menu.id], onEvent, onReply = {
                 onEvent(ChatEvent.Dismiss)
                 focus.requestFocus()
             })

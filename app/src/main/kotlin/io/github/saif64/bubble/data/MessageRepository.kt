@@ -263,12 +263,13 @@ class MessageRepository(
 
     private fun sentSms(threadId: Long): Boolean =
         resolver
-            .query(
+            .first(
+                1,
                 Sms.CONTENT_URI,
                 arrayOf(Sms._ID),
                 "${Sms.THREAD_ID} = ? AND ${Sms.TYPE} != ${Sms.MESSAGE_TYPE_INBOX}",
                 arrayOf(threadId.toString()),
-                null,
+                Sms._ID,
             )?.use { it.count > 0 } ?: false
 
     private fun query(
@@ -278,7 +279,7 @@ class MessageRepository(
     ): List<Message> {
         val result = mutableListOf<Message>()
         resolver
-            .query(Sms.CONTENT_URI, PROJECTION, selection, args, "${Sms.DATE} DESC, ${Sms._ID} DESC")
+            .first(limit, Sms.CONTENT_URI, PROJECTION, selection, args, "${Sms.DATE} DESC, ${Sms._ID} DESC")
             ?.use { c ->
                 while (result.size < limit && c.moveToNext()) {
                     val type = c.getInt(5)

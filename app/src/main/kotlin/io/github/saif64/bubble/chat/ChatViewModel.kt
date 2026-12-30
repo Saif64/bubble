@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -92,8 +93,9 @@ class ChatViewModel(
             .stateIn(viewModelScope, SharingStarted.Eagerly, known?.threadIds ?: listOf(threadId))
 
     private val attachment = MutableStateFlow<Attachment?>(null)
-    private val activeSims = MutableStateFlow<List<Sim>>(emptyList())
-    private val defaultSubId = MutableStateFlow(-1)
+
+    /** The phone's SIMs and the one it sends from by default; null until they are read. */
+    private val phone = MutableStateFlow<Phone?>(null)
     private val chosenSubId = MutableStateFlow<Int?>(null)
     private val infoFor = MutableStateFlow<Long?>(null)
     private val menu = MutableStateFlow<MessageMenu?>(null)
@@ -109,13 +111,8 @@ class ChatViewModel(
             savedDraft = saved
             if (draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(saved)
         }
-        viewModelScope.launch {
-            withContext(io) {
-                conversation.value = conversations.conversation(threadId)
-                activeSims.value = sims.active()
-                defaultSubId.value = sims.defaultSubId()
-            }
-        }
+        viewModelScope.launch(io) { conversation.value = conversations.conversation(threadId) }
+        viewModelScope.launch(io) { phone.value = Phone(sims.active(), sims.defaultSubId()) }
     }
 
     /** Keeps what is typed when the chat leaves the screen: one write then, none while typing. */
@@ -131,7 +128,12 @@ class ChatViewModel(
         }
     }
 
-    private val simSettings = combine(activeSims, defaultSubId, chosenSubId, infoFor, ::Settings)
+    private fun defaultSubId() = phone.value?.default ?: sims.defaultSubId()
+
+    private val simSettings = combine(phone.filterNotNull(), chosenSubId, infoFor, ::Settings)
+
+    /** Each text is read for its amount and links once, however often the rows are made again. */
+    private val reader = TextReader()
 
     /** How many of the newest messages are loaded; scrolling to the oldest of them asks for more. */
     private val window = MutableStateFlow(PAGE)
@@ -139,7 +141,8 @@ class ChatViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val threadMessages = combine(threadIds, window, ::Pair).flatMapLatest { (ids, n) -> messages.messages(ids, n) }
 
-    // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them.
+    // Rows are rebuilt only when the thread or a setting changes, off the main thread; typing doesn't touch them. They
+    // wait for the SIMs, so opening a chat makes them once.
     private val thread =
         combine(
             threadMessages,
@@ -157,8 +160,9 @@ class ChatViewModel(
             val now = System.currentTimeMillis()
             val receipts = if (isMoneySender(shown)) receipts(shown, now) else null
             ThreadRows(
-                chatRows(shown, s.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded) + waiting,
-                simFor(s.sims, list, s.chosen ?: prefs.value.sendFrom.takeIf { it >= 0 }, s.default),
+                chatRows(shown, s.phone.sims, s.infoFor, now, today, yesterday, local = local, reminded = reminded, read = reader) +
+                    waiting,
+                simFor(s.phone.sims, list, s.chosen ?: options.sendFrom.takeIf { it >= 0 }, s.phone.default),
                 receipts,
                 list.size,
                 receipts?.let {
@@ -316,7 +320,7 @@ class ChatViewModel(
         attached: Attachment,
         onNotStored: () -> Unit,
     ) {
-        val subId = state.value.sim?.subId ?: defaultSubId.value
+        val subId = state.value.sim?.subId ?: defaultSubId()
         viewModelScope.launch {
             val sent =
                 withContext(io) {
@@ -334,7 +338,7 @@ class ChatViewModel(
         onNotStored: () -> Unit = {},
     ) {
         val address = conversation.value?.addresses?.singleOrNull() ?: return
-        val subId = state.value.sim?.subId ?: defaultSubId.value
+        val subId = state.value.sim?.subId ?: defaultSubId()
         viewModelScope.launch {
             if (withContext(io) { sender.send(address, body, subId, prefs.value.deliveryReports) } == null) onNotStored()
         }
@@ -357,7 +361,7 @@ class ChatViewModel(
                 ScheduledMessage(
                     recipients = address,
                     body = body,
-                    subId = state.value.sim?.subId ?: defaultSubId.value,
+                    subId = state.value.sim?.subId ?: defaultSubId(),
                     sendAt = sendAt,
                     repeat = later.repeat,
                     threadId = threadId,
@@ -430,7 +434,7 @@ class ChatViewModel(
     }
 
     private fun switchSim() {
-        val list = activeSims.value
+        val list = phone.value?.sims.orEmpty()
         val current = state.value.sim ?: return
         chosenSubId.value = list[(list.indexOf(current) + 1) % list.size].subId
     }
@@ -481,9 +485,13 @@ class ChatViewModel(
         val money: MoneySummary?,
     )
 
-    private data class Settings(
+    private data class Phone(
         val sims: List<Sim>,
         val default: Int,
+    )
+
+    private data class Settings(
+        val phone: Phone,
         val chosen: Int?,
         val infoFor: Long?,
     )

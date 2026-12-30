@@ -29,6 +29,12 @@ class FakeTelephony : ContentProvider() {
     /** The tables read so far, for tests that count work. */
     val reads = mutableListOf<String>()
 
+    /** The order each read asked for, with its limit. */
+    val orders = mutableListOf<String>()
+
+    /** Set for a phone whose store takes no LIMIT. */
+    var refusesLimit = false
+
     /** How many deletes were asked for, whatever each took. */
     var deletes = 0
         private set
@@ -67,6 +73,8 @@ class FakeTelephony : ContentProvider() {
         uri.getQueryParameter("recipient")?.let { return MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf(thread(it))) } }
         val table = table(uri)
         reads += if (table == THREADS) "threads" else table
+        orders += sortOrder.orEmpty()
+        require(!refusesLimit || "LIMIT" !in sortOrder.orEmpty()) { "Invalid token LIMIT" }
         return db.query(table, projection, where(uri, selection), selectionArgs, null, null, sortOrder)
     }
 
