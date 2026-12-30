@@ -134,7 +134,9 @@ internal fun TabbedHome(
     val entrance = remember { Animatable(if (entered == 1) 1f else 0f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
+        io.github.saif64.bubble.PerfLog.mark("fly-in begins")
         entrance.animateTo(1f, spec)
+        io.github.saif64.bubble.PerfLog.mark("fly-in ends")
         entered = 1
     }
     val scope = rememberCoroutineScope()

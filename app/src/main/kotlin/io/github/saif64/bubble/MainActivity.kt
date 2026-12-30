@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
     private var pending by mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        PerfLog.mark("activity create")
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as BubbleApp).graph
@@ -119,6 +120,12 @@ class MainActivity : ComponentActivity() {
                 BubbleRoot(graph, pending, onOpened = { pending = null })
             }
         }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        PerfLog.base = android.os.SystemClock.uptimeMillis()
+        PerfLog.mark("back on screen")
     }
 
     override fun onNewIntent(intent: Intent) {

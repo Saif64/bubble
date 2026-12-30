@@ -148,6 +148,7 @@ class InboxViewModel(
 
     private val inbox: Flow<InboxUiState> =
         combine(threads, pinned, settings.settings, selection, smartData) { all, pins, s: AppSettings, sel, data ->
+            val began = android.os.SystemClock.uptimeMillis()
             val (locked, list) = all.partition { it.hidden }
             val hiddenCount = locked.size + data.hiddenMessages
             val cats = list.associate { it.threadId to it.category(data.categories, data.chats.moved, s.smartUnknown) }
@@ -197,7 +198,7 @@ class InboxViewModel(
                 filters =
                     filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled) +
                         listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
-            )
+            ).also { io.github.saif64.bubble.PerfLog.mark("inbox: ${list.size} rows made in ${android.os.SystemClock.uptimeMillis() - began} ms") }
         }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /**
@@ -268,7 +269,7 @@ class InboxViewModel(
             reminders.ids(),
             pendingDelete.waiting.map { it?.cleanUp == true }.distinctUntilChanged(),
         ) { _, upToDate, _, waiting -> upToDate && !waiting }
-            .mapLatest { if (it) readOld() else emptyMap() }
+            .mapLatest { if (it) io.github.saif64.bubble.PerfLog.time("old codes and offers") { readOld() } else emptyMap() }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -285,7 +286,7 @@ class InboxViewModel(
             .distinctUntilChanged()
             .mapLatest { (chats, rules, done) ->
                 try {
-                    questionsIn(chats, rules, done)
+                    io.github.saif64.bubble.PerfLog.time("questions of ${chats.size} chats") { questionsIn(chats, rules, done) }
                 } catch (e: SecurityException) {
                     // Not the default SMS app: nothing to read.
                     emptyList()

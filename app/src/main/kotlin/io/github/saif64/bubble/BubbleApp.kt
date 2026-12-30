@@ -80,7 +80,9 @@ class BubbleApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        PerfLog.mark("application starts")
         graph.notifier.createChannels()
+        PerfLog.mark("application ready")
     }
 }
 
@@ -230,9 +232,11 @@ class AppGraph(
      */
     suspend fun balances(): List<Balance> =
         withContext(io) {
+            PerfLog.mark("balances begins")
             val marks = hidden.now()
             val texts = messages.balanceTexts().filterNot { marks.hides(it) }
             Balances.read(texts.map { BalanceText(it.address, it.body, it.date, conversations.primary(it.threadId)) })
+                .also { PerfLog.mark("balances ends, ${texts.size} texts") }
         }
 
     /**
@@ -241,6 +245,7 @@ class AppGraph(
      */
     suspend fun comingUp(): List<UpcomingText> =
         withContext(io) {
+            PerfLog.mark("coming up begins")
             val marks = hidden.now()
             val rules = blocks.all()
             val today = LocalDate.now()
@@ -259,6 +264,7 @@ class AppGraph(
                 // shortcut: a payment reversed later still settles its bill, until a reversal is stored as one.
                 .filterNot { line -> line.what.amountMinor?.let { smart.paidSince(it, line.since) } ?: false }
                 .sortedBy { it.what.day }
+                .also { PerfLog.mark("coming up ends") }
         }
 
     /** The services operators' texts of the last 90 days say are charging, newest first; hidden and blocked texts are left out. */
@@ -357,7 +363,9 @@ class AppGraph(
 
     private suspend fun syncIndex() {
         try {
+            PerfLog.mark("index sync begins")
             search.sync()
+            PerfLog.mark("index sync ends")
         } catch (e: SecurityException) {
             // Not the default SMS app yet: nothing to read. The next change, or the next start, tries again.
         }
