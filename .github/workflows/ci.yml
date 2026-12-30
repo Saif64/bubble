@@ -30,6 +30,12 @@ jobs:
         working-directory: rust
         run: rustup toolchain install
 
+      # The runner has other versions of the NDK; this is the one the build names.
+      - name: Install the NDK
+        run: |
+          version=$(sed -n 's/^ *ndkVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${version:?no ndkVersion}"
+
       - name: Rust tests, clippy, rustfmt
         working-directory: rust
         run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
