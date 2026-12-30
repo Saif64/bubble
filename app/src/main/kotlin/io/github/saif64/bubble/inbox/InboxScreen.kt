@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.inbox
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
@@ -310,6 +311,7 @@ fun InboxScreen(
     openTab: InboxTab? = null,
     onTabOpened: () -> Unit = {},
 ) {
+    ReportDrawnWhen { !state.loading }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
     val folded = rememberScrollingDown(list)
