@@ -1,6 +1,7 @@
 package io.github.saif64.bubble.inbox
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -51,15 +51,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -310,13 +314,17 @@ fun InboxScreen(
     openTab: InboxTab? = null,
     onTabOpened: () -> Unit = {},
 ) {
+    // Tells Android when Bubble is really there, not only its first frame.
+    ReportDrawnWhen { !state.loading }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val list = rememberLazyListState()
-    val folded = rememberScrollingDown(list)
+    val scroll = remember { ScrollDirection() }
     // "All 6" and the folded rows open a filtered list; back returns to the sorted home.
     BackHandler(enabled = state.filter != Filters.ALL && !state.filterOpen && !state.selecting) {
         onEvent(InboxEvent.PickFilter(Filters.ALL))
     }
+    // Once per process: neither a return from a chat nor the end of a filter plays the entrance again.
+    var entered by rememberSaveable { mutableStateOf(false) }
     // Kept here so the tab survives a trip to a chat and back.
     val pager = rememberPagerState { InboxTab.entries.size }
     LaunchedEffect(openTab) {
@@ -325,21 +333,25 @@ fun InboxScreen(
         pager.scrollToPage(openTab.ordinal)
         onTabOpened()
     }
-    val tabbed = state.home?.takeIf { !state.selecting && state.filter == Filters.ALL }
-    Box(modifier.fillMaxSize().background(BubbleColors.Background)) {
-        if (tabbed != null) {
+    // While the chats are read, the tabs are already here: they only have to fill, not take another screen's place.
+    val tabbed = !state.selecting && state.filter == Filters.ALL && (state.loading || state.home != null)
+    LaunchedEffect(tabbed, pager.settledPage) { scroll.down = false }
+    Box(modifier.fillMaxSize().background(BubbleColors.Background).nestedScroll(scroll)) {
+        if (tabbed) {
             GlassBackdrop()
             TabbedHome(
-                home = tabbed,
+                home = state.home,
                 state = state,
                 pager = pager,
                 onEvent = onEvent,
                 top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                 bottom = bottomInset,
+                entered = entered,
+                onEntered = { entered = true },
             ) { TopBar(onEvent) }
         }
         val placement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-        if (tabbed == null) {
+        if (!tabbed) {
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize(),
@@ -373,7 +385,7 @@ fun InboxScreen(
         if (state.selecting) {
             SelectActions(onEvent, Modifier.align(Alignment.BottomCenter))
         } else {
-            BottomBar(folded, onEvent, Modifier.align(Alignment.BottomCenter))
+            BottomBar({ scroll.down }, onEvent, Modifier.align(Alignment.BottomCenter))
         }
         UndoBar(
             visible = state.undo,
@@ -498,20 +510,18 @@ private fun SectionTitle(
     }
 }
 
-/** True while the last scroll of [list] went down. */
-@Composable
-private fun rememberScrollingDown(list: LazyListState): Boolean {
-    var down by remember { mutableStateOf(false) }
-    LaunchedEffect(list) {
-        var index = 0
-        var offset = 0
-        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (i, o) ->
-            down = i > index || (i == index && o > offset)
-            index = i
-            offset = o
-        }
+/** Which way the last scroll went, in whichever tab or list was under the finger. */
+private class ScrollDirection : NestedScrollConnection {
+    var down by mutableStateOf(false)
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        if (consumed.y != 0f) down = consumed.y < 0f
+        return Offset.Zero
     }
-    return down
 }
 
 @Composable
@@ -768,11 +778,11 @@ private fun EmptyInbox(onEvent: (InboxEvent) -> Unit) {
 
 /**
  * The floating search pill and New button (v2): both solid, their shadows drawn outside them, the list passing
- * underneath. [folded] shrinks New to a circle while the list scrolls down.
+ * underneath. [folded] shrinks New to a circle while a list scrolls down.
  */
 @Composable
 private fun BottomBar(
-    folded: Boolean,
+    folded: () -> Boolean,
     onEvent: (InboxEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -813,7 +823,7 @@ private fun BottomBar(
 
 @Composable
 private fun NewButton(
-    folded: Boolean,
+    folded: () -> Boolean,
     onClick: () -> Unit,
 ) {
     val shape = CircleShape
@@ -836,7 +846,7 @@ private fun NewButton(
     ) {
         Icon(painterResource(BubbleIcons.Compose), compose, tint = BubbleColors.OnInk, modifier = Modifier.size(20.pt))
         AnimatedVisibility(
-            visible = !folded,
+            visible = !folded(),
             enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
             exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
         ) {

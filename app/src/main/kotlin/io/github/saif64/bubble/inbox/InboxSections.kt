@@ -164,7 +164,11 @@ internal fun SectionTitle(
     onAction: () -> Unit = {},
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.pt, end = 16.pt, top = 8.pt, bottom = 4.pt),
+        // In line with the tab names above it, and as far from its card with a button as without.
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.pt, end = 12.pt, top = 4.pt, bottom = 2.pt)
+            .heightIn(min = 34.pt),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

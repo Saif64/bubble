@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,13 +47,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +78,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,26 +115,31 @@ private const val FOR_YOU_BALANCES = 3
 
 /**
  * v2.4's tabbed home: the tab names as one big word and its neighbours, then the tabs themselves, swiped sideways.
- * The first time the inbox opens, the words and the first page fly in from the right, a little apart.
+ * The first time the inbox opens, the words and the first page fly in from the right, a little apart. [home] is null
+ * while the chats are read: the names fly in meanwhile, and the page follows as soon as there is one.
  */
 @Composable
 internal fun TabbedHome(
-    home: Home,
+    home: Home?,
     state: InboxUiState,
     pager: PagerState,
     onEvent: (InboxEvent) -> Unit,
     top: Dp,
     bottom: Dp,
+    /** False for the first time the inbox opens, when it flies in; [onEntered] as that begins. */
+    entered: Boolean,
+    onEntered: () -> Unit,
     header: @Composable () -> Unit,
 ) {
-    // Once per process: a return from a chat shouldn't replay it.
-    var entered by rememberSaveable { mutableIntStateOf(0) }
-    val entrance = remember { Animatable(if (entered == 1) 1f else 0f) }
+    val entrance = remember { Animatable(if (entered) 1f else 0f) }
+    val filled = home != null
+    val arrival = remember { Animatable(if (entered && filled) 1f else 0f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
+        onEntered()
         entrance.animateTo(1f, spec)
-        entered = 1
     }
+    LaunchedEffect(filled) { if (filled) arrival.animateTo(1f, spec) }
     val scope = rememberCoroutineScope()
     val visibility = LocalHeroVisibility.current
     // Back from another tab goes to For you first, as on bubblePhone (v2.5.1). Not while a chat is opening over the
@@ -145,15 +148,15 @@ internal fun TabbedHome(
     BackHandler(enabled = shown && pager.settledPage != 0) { scope.launch { pager.animateScrollToPage(0) } }
     Column(Modifier.fillMaxSize().padding(top = top)) {
         header()
-        TabHeader(pager, home.tabs.unread, entrance) { scope.launch { pager.animateScrollToPage(it) } }
+        TabHeader(pager, home?.tabs?.unread.orEmpty(), entrance) { scope.launch { pager.animateScrollToPage(it) } }
         HorizontalPager(
             state = pager,
             modifier =
                 Modifier.fillMaxSize().graphicsLayer {
                     // Read while drawing only: the entrance recomposes nothing.
-                    val p = entrance.value
+                    val p = arrival.value
                     translationX = (1f - p) * 220.dp.toPx()
-                    alpha = p
+                    alpha = (p * READABLE).coerceIn(0f, 1f)
                 },
             key = { InboxTab.entries[it].name },
             // The pages either side are composed and laid out ahead, so a swipe never builds one mid-drag.
@@ -178,6 +181,7 @@ internal fun TabbedHome(
                     state = list,
                     contentPadding = PaddingValues(top = 6.pt, bottom = bottom + 96.dp),
                 ) {
+                    if (home == null) return@LazyColumn
                     if (tab == InboxTab.ForYou) {
                         forYou(home, ticket, parcel, bill, balances, questions, comingUp, onEvent) {
                             scope.launch { pager.animateScrollToPage(it.ordinal) }
@@ -190,6 +194,9 @@ internal fun TabbedHome(
         }
     }
 }
+
+/** What flies in is fully there this many times sooner than it lands, so it can be read on the way. */
+private const val READABLE = 2f
 
 /** How far below the tab names a scrolled list fades out. */
 private const val FADE = 22
@@ -258,17 +265,17 @@ private fun TabHeader(
             InboxTab.entries.forEachIndexed { i, tab ->
                 val count = unread[tab] ?: 0
                 val label = stringResource(tab.label)
-                Box(
+                Row(
                     Modifier
                         .onPlaced { it.positionInParent().x.let { x -> if (starts[i] != x) starts[i] = x } }
                         .graphicsLayer {
                             val p = entrance.value
-                            // The names fly in one after another the first time; after that, the swipe dims them.
+                            // The names fly in one after another the first time.
                             translationX = (1f - p) * (160 + 60 * i).dp.toPx()
-                            val away = abs(i - (pager.currentPage + pager.currentPageOffsetFraction)).coerceAtMost(1f)
-                            alpha = p * (1f - 0.55f * away)
+                            alpha = (p * READABLE).coerceIn(0f, 1f)
                         }.semantics { selected = i == settled }
                         .squashClickable(Modifier.clip(RoundedCornerShape(12.pt)), onClickLabel = label) { onPick(i) },
+                    horizontalArrangement = Arrangement.spacedBy(3.pt),
                 ) {
                     Text(
                         label,
@@ -281,16 +288,23 @@ private fun TabHeader(
                             ),
                         color = BubbleColors.TextPrimary,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = if (count > 0) 12.pt else 0.pt),
+                        modifier =
+                            Modifier.graphicsLayer {
+                                // The swipe dims the names it leaves, and never the counts: those are why one looks over.
+                                val away = abs(i - (pager.currentPage + pager.currentPageOffsetFraction)).coerceAtMost(1f)
+                                alpha = 1f - 0.55f * away
+                            },
                     )
                     if (count > 0) {
                         Text(
                             count.toString(),
                             style = BubbleType.Default.copy(fontSize = 11.ptSp, fontWeight = FontWeight.Bold),
                             color = BubbleColors.OnAccent,
+                            textAlign = TextAlign.Center,
+                            // Beside the top of the name, where it covers no letter.
                             modifier =
                                 Modifier
-                                    .align(Alignment.TopEnd)
+                                    .padding(top = 5.pt)
                                     .widthIn(min = 18.pt)
                                     .clip(CircleShape)
                                     .background(BubbleColors.Accent)
@@ -334,6 +348,24 @@ private fun PageDots(pager: PagerState) {
     )
 }
 
+/**
+ * A card that fades in where it belongs while the ones under it make room. The cards are read one after another, each
+ * from other texts, and used to push the page down in one jump.
+ */
+private fun LazyListScope.card(
+    key: String,
+    contentType: Any? = null,
+    content: @Composable () -> Unit,
+) = item(key, contentType) { Box(Modifier.settling(this)) { content() } }
+
+/** Moves an item of a list to its new place, and fades it in or out. */
+@Composable
+private fun Modifier.settling(item: LazyItemScope): Modifier =
+    with(item) {
+        val motion = MaterialTheme.motionScheme
+        this@settling.animateItem(motion.defaultEffectsSpec(), motion.defaultSpatialSpec(), motion.defaultEffectsSpec())
+    }
+
 /** For you: the pinned faces, the fresh code, the unread chats as a stack of cards, then the widgets. */
 private fun LazyListScope.forYou(
     home: Home,
@@ -362,24 +394,24 @@ private fun LazyListScope.forYou(
     }
     // At one glance: each account's last balance, above everything else (v2.5.1).
     if (balances.isNotEmpty()) {
-        item(key = "balances", contentType = "balances") {
+        card(key = "balances", contentType = "balances") {
             BalancesCard(balances.take(FOR_YOU_BALANCES), balances.size, onEvent) { openTab(InboxTab.Money) }
         }
     }
-    if (tabs.pinned.isNotEmpty()) item(key = "pinned") { PinnedFaces(tabs.pinned, onEvent) }
+    if (tabs.pinned.isNotEmpty()) card(key = "pinned") { PinnedFaces(tabs.pinned, onEvent) }
     item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 6.pt)) }
     if (home.stack.isNotEmpty()) {
-        item(key = "stack") { Box(Modifier.padding(top = 6.pt)) { UnreadStack(home.stack, onEvent) } }
+        card(key = "stack") { Box(Modifier.padding(top = 6.pt)) { UnreadStack(home.stack, onEvent) } }
     } else if (ticket == null && questions.isEmpty()) {
-        item(key = "caught-up") { CaughtUp() }
+        card(key = "caught-up") { CaughtUp() }
     }
-    if (questions.isNotEmpty()) item(key = "needs-reply", contentType = "needs-reply") { NeedsReplyCard(questions, onEvent) }
+    if (questions.isNotEmpty()) card(key = "needs-reply", contentType = "needs-reply") { NeedsReplyCard(questions, onEvent) }
     val ahead = comingUp.take(COMING_UP_SHOWN)
-    if (ahead.isNotEmpty()) item(key = "coming-up", contentType = "coming-up") { ComingUpCard(ahead, onEvent) }
+    if (ahead.isNotEmpty()) card(key = "coming-up", contentType = "coming-up") { ComingUpCard(ahead, onEvent) }
     val month = home.month
     val delivery = tabs.widgets.delivery
     if (month != null || delivery != null) {
-        item(key = "widgets") {
+        card(key = "widgets") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 6.pt).height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.pt),
@@ -390,7 +422,7 @@ private fun LazyListScope.forYou(
         }
     }
     if (tabs.widgets.scheduled > 0) {
-        item(key = "scheduled") {
+        card(key = "scheduled") {
             WideWidget(
                 BubbleIcons.Scheduled,
                 stringResource(R.string.filter_scheduled),
@@ -410,7 +442,7 @@ private fun LazyListScope.forYou(
                 (bill?.amount == null || bill.amount == it.amount)
         }
     tabs.widgets.bill?.takeUnless { listed }?.let { chat ->
-        item(key = "bill") {
+        card(key = "bill") {
             val read = bill
             val line =
                 when {
@@ -436,14 +468,14 @@ private fun LazyListScope.senderTab(
     onEvent: (InboxEvent) -> Unit,
 ) {
     if (tab == InboxTab.Money && balances.isNotEmpty()) {
-        item(key = "balances", contentType = "balances") {
+        card(key = "balances", contentType = "balances") {
             Box(Modifier.padding(top = 10.pt)) { BalancesCard(balances, balances.size, onEvent, more = null) }
         }
     }
     if (tab == InboxTab.Money) {
         item(key = "ticket") { CodeTicketSlot(ticket, onEvent, Modifier.padding(top = 10.pt)) }
         home.month?.let { month ->
-            item(key = "month") {
+            card(key = "month") {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 8.pt),
                     horizontalArrangement = Arrangement.spacedBy(10.pt),
@@ -458,7 +490,7 @@ private fun LazyListScope.senderTab(
         val groups = home.tabs.groups[InboxTab.Other].orEmpty()
         val offers = groups.find { it.title == R.string.group_offers }?.count ?: 0
         val spam = groups.find { it.title == R.string.filter_blocked }?.count ?: 0
-        item(key = "tiles") {
+        card(key = "tiles") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.pt, vertical = 10.pt),
                 horizontalArrangement = Arrangement.spacedBy(10.pt),
@@ -475,7 +507,7 @@ private fun LazyListScope.senderTab(
             }
         }
         if (cleanUp.isNotEmpty()) {
-            item(key = "clean-up") {
+            card(key = "clean-up") {
                 WideWidget(BubbleIcons.Trash, stringResource(R.string.clean_up_title), cleanUpLine(cleanUp)) {
                     onEvent(InboxEvent.AskCleanUp)
                 }
@@ -484,7 +516,7 @@ private fun LazyListScope.senderTab(
     }
     if (tab == InboxTab.Deliveries) {
         val delivery = home.tabs.widgets.delivery
-        if (delivery != null && parcel != null) item(key = "parcel") { ParcelCard(delivery, parcel, onEvent) }
+        if (delivery != null && parcel != null) card(key = "parcel") { ParcelCard(delivery, parcel, onEvent) }
     }
     val groups = home.tabs.groups[tab].orEmpty()
     if (groups.isEmpty()) {
@@ -499,7 +531,7 @@ private fun LazyListScope.senderTab(
     }
     groups.forEach { group(it, onEvent, save = tab == InboxTab.Unknown) }
     if (tab == InboxTab.Money) {
-        item(key = "money-pages") { Box(Modifier.padding(top = 10.pt)) { MoneyPagesCard(onEvent) } }
+        card(key = "money-pages") { Box(Modifier.padding(top = 10.pt)) { MoneyPagesCard(onEvent) } }
     }
 }
 
@@ -522,7 +554,9 @@ private fun LazyListScope.group(
         }
     }
     itemsIndexed(group.rows, key = { _, row -> "$key/${row.item.threadId}" }, contentType = { _, _ -> "row" }) { i, row ->
-        TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent, save && Senders.isNumber(row.item.title))
+        Box(Modifier.settling(this)) {
+            TabRow(row, cardShape(i == 0, i == lines - 1, TILE.pt), i > 0, onEvent, save && Senders.isNumber(row.item.title))
+        }
     }
     if (more) {
         item(key = "more-$key", contentType = "more") {

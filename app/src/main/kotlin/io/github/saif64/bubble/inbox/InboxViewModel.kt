@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -104,9 +105,12 @@ class InboxViewModel(
     /** What the texts say is coming up, soonest first (v2.6). */
     private val comingUp: suspend () -> List<UpcomingText> = { emptyList() },
 ) : ViewModel() {
+    /** Everything the inbox shows is put together off the main thread: 600 rows are too many to make between two frames. */
+    private val background = viewModelScope + Dispatchers.Default
+
     private val selection = MutableStateFlow(Selection())
-    private val pinned = prefs.pinned().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    private val muted = prefs.muted().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val pinned = prefs.pinned().keepLast()
+    private val muted = prefs.muted().stateIn(background, SharingStarted.Eagerly, emptyList())
 
     // The slow sources keep their last value while the inbox is off screen. Coming back shows it at once and
     // reloads behind it, instead of holding back the filter menu and every other tap until the reload ends.
@@ -119,7 +123,7 @@ class InboxViewModel(
     private val copied = MutableStateFlow(emptySet<Long>())
     private val pendingDelete = PendingDelete(viewModelScope) { if (it.cleanUp) deleteOld(it.ids) else messages.delete(it.ids) }
 
-    private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
+    private fun <T : Any> Flow<T>.keepLast(): Flow<T> = stateIn(background, SharingStarted.WhileSubscribed(5_000), null).filterNotNull()
 
     // Ticks every few seconds, and only while a ticket shows: enough for a bar that drains over five minutes.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -134,8 +138,7 @@ class InboxViewModel(
                 emit(Fresh(state, count))
                 if (state != null) delay(state.remainingMs.coerceIn(1, TICK_MS))
             } while (state != null)
-        }.flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Fresh(null, 0))
+        }.stateIn(background, SharingStarted.WhileSubscribed(5_000), Fresh(null, 0))
 
     private val money = combine(payments, month, ::Pair)
     private val perChat =
@@ -146,59 +149,70 @@ class InboxViewModel(
     private val smartData =
         combine(categories, scheduled, money, perChat, hiddenMessages) { c, n, (p, m), chats, h -> SmartData(c, n, p, m, chats, h) }
 
-    private val inbox: Flow<InboxUiState> =
-        combine(threads, pinned, settings.settings, selection, smartData) { all, pins, s: AppSettings, sel, data ->
+    /** Every chat sorted and formatted. Made again when a text or a setting changes, and not for a tap on the screen. */
+    private val sorted: Flow<Sorted> =
+        combine(threads, pinned, settings.settings, smartData) { all, pins, s, data ->
             val (locked, list) = all.partition { it.hidden }
             val hiddenCount = locked.size + data.hiddenMessages
             val cats = list.associate { it.threadId to it.category(data.categories, data.chats.moved, s.smartUnknown) }
 
             fun inAll(id: Long) = cats[id].let { it != SmartRepository.BLOCKED && !(s.promosOutOfInbox && it == SmartCategory.Promos.name) }
 
-            val pinnedChats = pins.mapNotNull { id -> list.find { id in it.threadIds } }.distinct()
-            val pinnedIds = pinnedChats.map { it.threadId }
+            val pinnedIds = pins.mapNotNull { id -> list.find { id in it.threadIds }?.threadId }.distinct()
+            Sorted(
+                chats = list,
+                cats = cats,
+                pinnedIds = pinnedIds,
+                perChat = data.chats,
+                inAll = list.filter { inAll(it.threadId) }.mapTo(HashSet()) { it.threadId },
+                home = if (list.isEmpty()) null else home(list, pinnedIds, cats, data),
+                filters =
+                    filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled) +
+                        listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
+                swipeRight = s.swipeRight,
+                swipeLeft = s.swipeLeft,
+            )
+        }.distinctUntilChanged()
 
-            fun shown(c: Conversation) =
-                when (sel.filter) {
-                    Filters.ALL -> inAll(c.threadId)
-                    Filters.UNREAD -> c.unread && cats[c.threadId] != SmartRepository.BLOCKED
-                    in sectionKeys -> sectionOf(cats.getValue(c.threadId), c.isBank(data.chats))?.filter == sel.filter
-                    else -> cats[c.threadId] == sel.filter
-                }
+    private val inbox: Flow<InboxUiState> =
+        combine(sorted, selection) { all, sel ->
             val home = sel.filter == Filters.ALL && !sel.on
-
-            fun Conversation.item() = toItem(data.chats)
             InboxUiState(
-                home = if (home && list.isNotEmpty()) home(list, pinnedIds, cats, data) else null,
-                conversations =
-                    if (home) {
-                        emptyList()
-                    } else {
-                        list
-                            .filter(::shown)
-                            // Pinned chats lead a filtered or selecting list.
-                            .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-                            .map { it.item() }
-                    },
-                pinnedIds = pinnedIds.toSet(),
+                home = all.home.takeIf { home },
+                conversations = if (home) emptyList() else all.listed(sel.filter),
+                pinnedIds = all.pinnedIds.toSet(),
                 menu =
                     sel.menu?.takeIf { home }?.let { id ->
-                        list.find { it.threadId == id }?.let { ChatMenu(it.item(), id in pinnedIds) }
+                        all.chats.find { it.threadId == id }?.let { ChatMenu(it.toItem(all.perChat), id in all.pinnedIds) }
                     },
                 loading = false,
                 selecting = sel.on,
                 selected = sel.ids,
-                swipeRight = s.swipeRight,
-                swipeLeft = s.swipeLeft,
+                swipeRight = all.swipeRight,
+                swipeLeft = all.swipeLeft,
                 deleting = sel.deleting,
                 moving = sel.moving,
                 cleaning = sel.cleaning,
                 filter = sel.filter,
                 filterOpen = sel.filterOpen,
-                filters =
-                    filters(list, cats, s, ::inAll) + FilterEntry(Filters.SCHEDULED, data.scheduled) +
-                        listOfNotNull(FilterEntry(Filters.HIDDEN, hiddenCount).takeIf { hiddenCount > 0 }),
+                filters = all.filters,
             )
-        }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+        }.shareIn(background, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** The chats [filter] keeps, the pinned ones first. */
+    private fun Sorted.listed(filter: String): List<ConversationItem> {
+        fun shown(c: Conversation) =
+            when (filter) {
+                Filters.ALL -> c.threadId in inAll
+                Filters.UNREAD -> c.unread && cats[c.threadId] != SmartRepository.BLOCKED
+                in sectionKeys -> sectionOf(cats.getValue(c.threadId), c.isBank(perChat))?.filter == filter
+                else -> cats[c.threadId] == filter
+            }
+        return chats
+            .filter(::shown)
+            .sortedBy { pinnedIds.indexOf(it.threadId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+            .map { it.toItem(perChat) }
+    }
 
     /**
      * What the For you and Deliveries widgets read out of the texts themselves (v2.4): the newest parcel's story and
@@ -238,7 +252,7 @@ class InboxViewModel(
             }.flowOn(Dispatchers.IO)
             // The inbox draws at once; the widgets' lines fill in when read, rather than holding up the first frame. The
             // last ones stay while the inbox is off screen, so the cards don't come and go on the way back.
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Details())
+            .stateIn(background, SharingStarted.WhileSubscribed(5_000), Details())
 
     // Read again when a text comes or goes in any chat, when something is hidden or blocked, and when a payment may
     // have settled a bill. The last list stays while the inbox is off screen, so nothing jumps on the way back.
@@ -256,7 +270,7 @@ class InboxViewModel(
                 }
             }.combine(reminders.times()) { list, times -> list.map { rowOf(it, times) } }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(background, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** What Clean up can delete (v2.8), by kind. Nothing while a clean up waits for its Undo: its widget is gone then. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -270,7 +284,7 @@ class InboxViewModel(
         ) { _, upToDate, _, waiting -> upToDate && !waiting }
             .mapLatest { if (it) readOld() else emptyMap() }
             .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+            .stateIn(background, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     // Read again when a chat gets a text or is read, muted, filed or blocked, and when a question is ticked off.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -291,12 +305,13 @@ class InboxViewModel(
                     emptyList()
                 }
             }.flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(background, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val state: StateFlow<InboxUiState> =
         combine(inbox, ticket, combine(pendingDelete.waiting, old, ::Pair), details, upcoming) { s, fresh, (waiting, old), read, ahead ->
             s.copy(
-                home = s.home?.let { it.copy(digest = it.digest.copy(codes = maxOf(it.digest.codes, fresh.count))) },
+                // The same object unless a code is fresh: what hasn't changed isn't drawn again.
+                home = s.home?.let { if (fresh.count <= it.digest.codes) it else it.copy(digest = it.digest.copy(codes = fresh.count)) },
                 ticket = fresh.ticket,
                 undo = waiting?.going == false,
                 cleaned = waiting?.ids?.size?.takeIf { waiting.cleanUp } ?: 0,
@@ -307,7 +322,7 @@ class InboxViewModel(
                 comingUp = ahead,
             )
         }.combine(questions) { s, waiting -> s.copy(questions = waiting) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState())
+            .stateIn(background, SharingStarted.WhileSubscribed(5_000), InboxUiState())
 
     /**
      * One person's chat, read and not muted, with something new this week: its newest text may be waiting for an answer.
@@ -743,6 +758,21 @@ class InboxViewModel(
         ids: Set<Long>,
         on: Boolean,
     ) = ids.forEach { prefs.setMuted(it, on) }
+
+    /** The inbox without what the user is doing in it. */
+    private data class Sorted(
+        val chats: List<Conversation>,
+        val cats: Map<Long, String>,
+        val pinnedIds: List<Long>,
+        val perChat: PerChat,
+        /** The chats under All: not the blocked ones, and not offers while Settings keeps them out. */
+        val inAll: Set<Long>,
+        /** Null when there are no chats. */
+        val home: Home?,
+        val filters: List<FilterEntry>,
+        val swipeRight: SwipeAction,
+        val swipeLeft: SwipeAction,
+    )
 
     private data class SmartData(
         val categories: Map<Long, String>,

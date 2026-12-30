@@ -305,7 +305,7 @@ fun tabsOf(
     val other = byTab[InboxTab.Other].orEmpty()
     val spam = other.filter { it.category == SmartRepository.BLOCKED }
     val offers = other.filter { it.category == SmartCategory.Promos.name }
-    val updates = other.filter { it !in spam && it !in offers }
+    val updates = other.filter { it.category != SmartRepository.BLOCKED && it.category != SmartCategory.Promos.name }
     val shown = chats.filter { it.category != SmartRepository.BLOCKED }
     return Tabs(
         groups =
