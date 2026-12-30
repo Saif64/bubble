@@ -345,7 +345,6 @@ fun InboxScreen(
                 state = state,
                 pager = pager,
                 onEvent = onEvent,
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                 bottom = bottomInset,
                 entered = entered,
                 onEntered = { entered = true },
