@@ -49,9 +49,18 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Build
         run: |
+          set -e
           mkdir -p out
-          (cd a && ./gradlew :app:assembleRelease -q) && cp a/app/build/outputs/apk/release/app-release.apk out/a.apk
-          if [ -d b ]; then (cd b && ./gradlew :app:assembleRelease -q) && cp b/app/build/outputs/apk/release/app-release.apk out/b.apk; fi
+          cd a
+          ./gradlew :app:assembleRelease -q
+          cd ..
+          cp a/app/build/outputs/apk/release/app-release.apk out/a.apk
+          if [ -d b ]; then
+            cd b
+            ./gradlew :app:assembleRelease -q
+            cd ..
+            cp b/app/build/outputs/apk/release/app-release.apk out/b.apk
+          fi
           ls -la out
       - name: Emulator
         run: |
