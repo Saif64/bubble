@@ -111,7 +111,17 @@ class ProfileViewModel(
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
-                ProfileUiState(title = known?.title.orEmpty(), photoUri = known?.photoUri),
+                // Every row that depends on the number is there from the first frame, so nothing moves under a finger.
+                known?.addresses?.singleOrNull().let { address ->
+                    ProfileUiState(
+                        title = known?.title.orEmpty(),
+                        photoUri = known?.photoUri,
+                        detail = address?.let(::carrierOf).orEmpty(),
+                        maskedNumber = address?.takeIf(::isNumber)?.let(::maskedNumber),
+                        callNumber = address?.takeIf(::isNumber),
+                        address = address,
+                    )
+                },
             )
 
     private fun between(lines: List<PersonLine>): MoneyBetween? {
