@@ -1,0 +1,32 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.9.1
+a 0 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 1923 WaitTime: 1926 Complete fully 4643
+a 1 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 1565 WaitTime: 1574 Complete fully 4193
+a 2 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 1866 WaitTime: 1870 Complete fully 4408
+a 3 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 1636 WaitTime: 1637 Complete fully 4253
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+b 0 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 2210 WaitTime: 2212 Complete fully 2210
+b 1 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 2065 WaitTime: 2066 Complete fully 2066
+b 2 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 2322 WaitTime: 2329 Complete fully 2327
+b 3 Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=io.github.saif64.bubble/.MainActivity } Status: ok LaunchState: COLD Activity: io.github.saif64.bubble/.MainActivity TotalTime: 2007 WaitTime: 2011 Complete fully 2185
