@@ -105,6 +105,13 @@ pub fn utf16(text: &str, at: usize) -> i64 {
     text[..at].encode_utf16().count() as i64
 }
 
+/// The length of [text] as Kotlin counts it, but at most [limit]: a long text can hold thousands of codes and of words for
+/// one, and the way between every two is measured.
+pub fn length_up_to(text: &str, limit: usize) -> usize {
+    // No UTF-16 unit takes more than three bytes here.
+    if text.len() > 3 * limit { limit } else { text.encode_utf16().take(limit).count() }
+}
+
 pub fn is_digit(c: char) -> bool {
     c.is_ascii_digit() || ('০'..='৯').contains(&c)
 }
@@ -171,6 +178,7 @@ pub mod tests {
         assert_eq!(start("টাকা", 1), "ট");
         assert_eq!(start("ab", 5), "ab");
         assert_eq!(utf16("😀 5", "😀 ".len()), 3);
+        assert_eq!([length_up_to("😀 টা", 9), length_up_to("😀 টা", 4), length_up_to("টাকাটাকা", 2)], [5, 4, 2]);
     }
 
     #[test]
