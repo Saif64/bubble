@@ -178,7 +178,7 @@ private fun AppMark() {
                 .background(BubbleColors.Accent, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(BubbleIcons.Chat), contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+        Icon(painterResource(BubbleIcons.Chat), contentDescription = null, tint = BubbleColors.OnAccent, modifier = Modifier.size(48.dp))
     }
 }
 

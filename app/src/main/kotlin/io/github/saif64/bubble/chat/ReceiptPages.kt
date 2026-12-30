@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,6 +49,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -146,15 +149,11 @@ private fun TrailPage(
             )
             Text(
                 money.balanceMinor?.let(::taka).orEmpty(),
-                style =
-                    BubbleType.Default.copy(
-                        fontFamily = Display,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 40.ptSp,
-                        fontFeatureSettings = "tnum",
-                    ),
+                style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
                 color = BubbleColors.TextPrimary,
                 maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 20.ptSp, maxFontSize = 40.ptSp),
             )
             if (points.size > 1) {
                 val change = points.last().minor - points.first().minor
@@ -259,6 +258,7 @@ private fun PlacesPage(
     onPick: (String) -> Unit,
 ) {
     SettingsPage(stringResource(R.string.places_title), onBack) {
+        Spacer(Modifier.height(12.pt))
         PageCard {
             Text(
                 stringResource(R.string.places_total),
@@ -267,15 +267,11 @@ private fun PlacesPage(
             )
             Text(
                 taka(money.monthOutMinor),
-                style =
-                    BubbleType.Default.copy(
-                        fontFamily = Display,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 40.ptSp,
-                        fontFeatureSettings = "tnum",
-                    ),
+                style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
                 color = BubbleColors.TextPrimary,
                 maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 20.ptSp, maxFontSize = 40.ptSp),
             )
             if (money.places.isNotEmpty() && money.monthOutMinor > 0) {
                 Row(
@@ -321,6 +317,7 @@ private fun PlacesPage(
                                     style = BubbleType.Default.copy(fontSize = 15.ptSp, fontWeight = FontWeight.SemiBold),
                                     color = BubbleColors.TextPrimary,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     pluralStringResource(R.plurals.places_count, p.count, p.count),

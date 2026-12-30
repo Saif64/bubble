@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -383,15 +384,11 @@ private fun BalanceCard(
         }
         Text(
             taka(balance),
-            style =
-                BubbleType.Default.copy(
-                    fontFamily = Display,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 44.ptSp,
-                    fontFeatureSettings = "tnum",
-                ),
+            style = BubbleType.Default.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
             color = BubbleColors.TextPrimary,
             maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 22.ptSp, maxFontSize = 44.ptSp),
             modifier = Modifier.padding(top = 2.pt).semantics { heading() },
         )
         val points = money.trail.takeLast(SPARK_POINTS).map { it.minor }
