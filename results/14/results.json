@@ -1,0 +1,101 @@
+{
+ "after filing the store": {
+  "a": [
+   {
+    "native": 58817,
+    "java": 20533,
+    "total": 94706
+   }
+  ],
+  "b": [
+   {
+    "native": 18045,
+    "java": 17097,
+    "total": 54932
+   }
+  ],
+  "c": [
+   {
+    "native": 18500,
+    "java": 17141,
+    "total": 55114
+   }
+  ]
+ },
+ "opened": {
+  "a": [
+   {
+    "native": 35929,
+    "java": 15505,
+    "total": 65100
+   },
+   {
+    "native": 34960,
+    "java": 15489,
+    "total": 64246
+   }
+  ],
+  "b": [
+   {
+    "native": 18430,
+    "java": 14013,
+    "total": 47798
+   },
+   {
+    "native": 17694,
+    "java": 14053,
+    "total": 47142
+   }
+  ],
+  "c": [
+   {
+    "native": 17758,
+    "java": 14021,
+    "total": 47122
+   },
+   {
+    "native": 18124,
+    "java": 14369,
+    "total": 47901
+   }
+  ]
+ },
+ "every page seen": {
+  "a": [
+   {
+    "native": 28564,
+    "java": 10241,
+    "total": 55021
+   },
+   {
+    "native": 20132,
+    "java": 9369,
+    "total": 44784
+   }
+  ],
+  "b": [
+   {
+    "native": 18284,
+    "java": 9837,
+    "total": 44941
+   },
+   {
+    "native": 15492,
+    "java": 9817,
+    "total": 42217
+   }
+  ],
+  "c": [
+   {
+    "native": 15556,
+    "java": 9825,
+    "total": 42209
+   },
+   {
+    "native": 17593,
+    "java": 9861,
+    "total": 44443
+   }
+  ]
+ }
+}

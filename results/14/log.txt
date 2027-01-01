@@ -1,0 +1,55 @@
+
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+a after filing the store {'native': 58817, 'java': 20533, 'total': 94706}
+a opened {'native': 35929, 'java': 15505, 'total': 65100}
+a every page seen {'native': 28564, 'java': 10241, 'total': 55021}
+a opened {'native': 34960, 'java': 15489, 'total': 64246}
+  !! nothing to tap
+a every page seen {'native': 20132, 'java': 9369, 'total': 44784}
+a crashes: 
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+b after filing the store {'native': 18045, 'java': 17097, 'total': 54932}
+b opened {'native': 18430, 'java': 14013, 'total': 47798}
+  !! nothing to tap
+b every page seen {'native': 18284, 'java': 9837, 'total': 44941}
+b opened {'native': 17694, 'java': 14053, 'total': 47142}
+  !! nothing to tap
+b every page seen {'native': 15492, 'java': 9817, 'total': 42217}
+b crashes: 01-01 15:53:42.779 10078 10118 D nativeloader: Load /data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk): ok
+01-01 15:53:52.350 10253 10289 D nativeloader: Load /data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk): ok
+01-01 15:54:39.138 10604 10622 D nativeloader: Load /data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~kQFxdlRpgiV44CJ1TvvqIA==/io.github.saif64.bubble-hvtJDmMb0OfWjdSSrIj4sA==/base.apk): ok
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+c after filing the store {'native': 18500, 'java': 17141, 'total': 55114}
+c opened {'native': 17758, 'java': 14021, 'total': 47122}
+  !! nothing to tap
+c every page seen {'native': 15556, 'java': 9825, 'total': 42209}
+c opened {'native': 18124, 'java': 14369, 'total': 47901}
+  !! nothing to tap
+c every page seen {'native': 17593, 'java': 9861, 'total': 44443}
+c crashes: 01-01 15:55:22.312 10930 11016 D nativeloader: Load /data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk): ok
+01-01 15:55:32.443 11085 11113 D nativeloader: Load /data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk): ok
+01-01 15:56:17.543 11309 11327 D nativeloader: Load /data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk!/lib/x86_64/libbubble.so using class loader ns clns-9 (caller=/data/app/~~iT613oQAiTXkkH4e8Fq0Ng==/io.github.saif64.bubble-gZ8yNvuhviIhbkLWEABmAw==/base.apk): ok
