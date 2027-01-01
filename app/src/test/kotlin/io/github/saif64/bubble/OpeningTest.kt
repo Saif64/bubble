@@ -7,6 +7,7 @@ import io.github.saif64.bubble.testing.FakeContacts
 import io.github.saif64.bubble.testing.FakeTelephony
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.Stage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,6 +60,20 @@ class OpeningTest {
         assertFalse(stage.shows(search))
         stage.back()
         assertTrue(stage.shows(search))
+    }
+
+    /** A screen's text field goes with it, and must be made again when the same screen is opened again. */
+    @Test
+    fun aNewMessageOpenedTwiceCanBeTypedInBothTimes() {
+        stage.launch()
+        stage.waitFor("Kal dekha hobe")
+        repeat(2) {
+            stage.tap("New")
+            stage.field(app.getString(R.string.chat_field_sms)).append("আসছি")
+            stage.settle()
+            assertEquals("আসছি", stage.field("আসছি").text.toString())
+            stage.back()
+        }
     }
 }
 

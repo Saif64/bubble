@@ -188,6 +188,10 @@ impl Host for Android {
             high
         }
     }
+
+    fn fields_left(&mut self, on: &[(i32, [f32; 4])]) {
+        self.fields.retain(|field| on.iter().any(|(id, _)| *id == field.0));
+    }
 }
 
 impl Android {

@@ -26,6 +26,9 @@ pub trait Host {
     fn load(&mut self, id: i32, from: &str, px: i32) -> Option<(f32, f32)>;
     /// How tall a text field is at this width.
     fn field(&mut self, field: &Field, id: i32, size: f32, line: f32, width: f32) -> f32;
+
+    /// Only the text fields [on] the screen are still there; the others are made anew when they are asked for again.
+    fn fields_left(&mut self, _on: &[(i32, [f32; 4])]) {}
 }
 
 /// A text field. Android's own, so every keyboard, the selection handles and the paste menu are what they are elsewhere.

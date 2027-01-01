@@ -50,6 +50,7 @@ impl Screens {
         }
         app.launch(ui);
         ui.paint();
+        ui.host.fields_left(&ui.painter.fields);
         for act in std::mem::take(&mut ui.later) {
             (act.0)(app, ui);
             ui.busy = true;
