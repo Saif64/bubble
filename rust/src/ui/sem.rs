@@ -26,11 +26,21 @@ pub struct Said {
     pub live: bool,
     pub click: Option<String>,
     pub long_click: Option<String>,
-    pub actions: Vec<String>,
+    pub actions: Vec<Todo>,
     pub range: Option<(f32, f32, f32)>,
     /// Scrolls across or down, and whether it can go back and on.
     pub scrolls: Option<(Axis, bool, bool)>,
     pub field: Option<i32>,
+    /// Higher for what is drawn later, over the others.
+    pub over: u32,
+}
+
+/// An action a thing has besides its tap: its name, and where it is kept.
+#[derive(Clone, Debug)]
+pub struct Todo {
+    pub name: String,
+    of: u64,
+    at: usize,
 }
 
 impl Said {
@@ -59,12 +69,14 @@ impl Ui {
         let mut out = Vec::new();
         if !self.nodes.is_empty() {
             let spot = Spot { x: 0.0, y: 0.0, scale: 1.0, seen: [0.0, 0.0, self.env.w, self.env.h] };
-            self.say(0, spot, None, None, &mut out);
+            self.say(0, spot, (None, None), &mut Vec::new(), &mut out);
         }
         out
     }
 
-    fn say(&self, ix: u32, spot: Spot, parent: Option<usize>, into: Option<usize>, out: &mut Vec<Said>) {
+    /// [within]: the list it is in, and what gathers its words. [todo]: actions that wait for a thing to belong to.
+    fn say(&self, ix: u32, spot: Spot, within: (Option<usize>, Option<usize>), todo: &mut Vec<Todo>, out: &mut Vec<Said>) {
+        let (mut parent, mut into) = within;
         let n = &self.nodes[ix as usize];
         let means = n.s.means.as_deref();
         let moved = n.s.moved.unwrap_or_default();
@@ -96,10 +108,15 @@ impl Ui {
         };
         let field = if let Kind::Field { id, .. } = &n.kind { Some(*id) } else { None };
         let words = if let Kind::Text { words, .. } = &n.kind { Some(words.text.as_str()) } else { None };
-        let named = means.is_some_and(|m| m.label.is_some() || m.role != Role::None || !m.actions.is_empty() || m.range.is_some());
+        let named = means.is_some_and(|m| m.label.is_some() || m.role != Role::None || m.range.is_some());
         // A piece that does something gathers the words inside it; words on their own stand alone.
         let own = shows && (clicks || holds || scrolls.is_some() || field.is_some() || named || (words.is_some() && into.is_none()));
-        let (mut parent, mut into) = (parent, into);
+        // A row's swipe and the like: a screen reader finds them on what is in the row.
+        todo.extend(means.iter().flat_map(|m| m.actions.iter().enumerate()).map(|(at, (name, _))| Todo {
+            name: name.clone(),
+            of: n.id,
+            at,
+        }));
         if own {
             let m = means.cloned().unwrap_or_default();
             out.push(Said {
@@ -118,10 +135,11 @@ impl Ui {
                 live: m.live,
                 click: m.click,
                 long_click: m.long_click,
-                actions: m.actions.into_iter().map(|(name, _)| name).collect(),
+                actions: if scrolls.is_some() { vec![] } else { std::mem::take(todo) },
                 range: m.range.map(|(at, from, to, _)| (at, from, to)),
                 scrolls,
                 field,
+                over: ix,
             });
             let me = out.len() - 1;
             if scrolls.is_some() {
@@ -152,10 +170,16 @@ impl Ui {
             }
             piece = self.nodes[piece as usize].next;
         }
-        let mut piece = from;
-        while piece != NONE {
-            self.say(piece, spot, parent, into, out);
-            piece = self.nodes[piece as usize].next;
+        // A header is drawn over what scrolls under it, and said before it.
+        let first = |ix: u32| self.nodes[ix as usize].s.means.as_ref().is_some_and(|m| m.first);
+        for firsts in [true, false] {
+            let mut piece = from;
+            while piece != NONE {
+                if first(piece) == firsts {
+                    self.say(piece, spot, (parent, into), todo, out);
+                }
+                piece = self.nodes[piece as usize].next;
+            }
         }
     }
 
@@ -171,11 +195,11 @@ impl Ui {
                 let out = out.long(x).long(y).long(w).long(h).text(Some(&s.text)).text(s.label.as_deref()).long(s.role as i64);
                 let out = out.flag(s.heading).flag(s.clicks).flag(s.holds).long(optional(s.selected)).long(optional(s.checked));
                 let out = out.flag(s.disabled).flag(s.live).text(s.click.as_deref()).text(s.long_click.as_deref());
-                let out = out.list(&s.actions, |out, a| out.text(Some(a)));
+                let out = out.list(&s.actions, |out, a| out.text(Some(&a.name)));
                 let thousandths = |v: f32| (v * 1000.0) as i64;
                 let out = out.list(&s.range.map_or(vec![], |(a, b, c)| vec![a, b, c]), |out, v| out.long(thousandths(*v)));
                 let scrolls = s.scrolls.map(|(axis, back, on)| i64::from(axis == Axis::X) << 2 | i64::from(back) << 1 | i64::from(on));
-                out.long(scrolls).long(s.field.map(i64::from))
+                out.long(scrolls).long(s.field.map(i64::from)).long(i64::from(s.over))
             })
             .0
     }
@@ -191,8 +215,10 @@ impl Ui {
             Wish::Click => self.tap(app, id, false),
             Wish::LongClick => self.tap(app, id, true),
             Wish::Action(i) => {
-                let act = self.nodes.iter().find(|n| n.id == id).and_then(|n| n.s.means.as_ref()?.actions.get(i).cloned());
-                let Some((_, act)) = act else { return false };
+                let said = self.said().into_iter().find(|s| s.id == id);
+                let Some(todo) = said.and_then(|s| s.actions.into_iter().nth(i)) else { return false };
+                let of = self.nodes.iter().find(|n| n.id == todo.of);
+                let Some((_, act)) = of.and_then(|n| n.s.means.as_ref()?.actions.get(todo.at).cloned()) else { return false };
                 (act.0)(app, self);
                 self.busy = true;
                 true

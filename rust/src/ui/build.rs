@@ -633,12 +633,12 @@ impl Ui {
         self.lasting.get(&key)?.1.downcast_ref()
     }
 
-    /// The pager called [id] on screen [route], also before it was ever shown.
-    pub fn paged_or_new(&mut self, id: u64, route: u64) -> &mut super::lists::Paged {
+    /// [Self::lasting] for a tap, which comes when no screen is being made.
+    pub fn lasting_on<T: Default + 'static>(&mut self, key: u64, route: u64) -> &mut T {
         let before = std::mem::replace(&mut self.route, route);
-        self.lasting::<super::lists::Paged>(id);
+        self.lasting::<T>(key);
         self.route = before;
-        self.lasting::<super::lists::Paged>(id)
+        self.lasting::<T>(key)
     }
 
     pub fn field_named(&self, id: i32) -> Option<&Field> {

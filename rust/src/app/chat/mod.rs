@@ -257,7 +257,7 @@ impl Chat {
         let env = ui.env;
         let id = ui.own(hash::name("header"));
         ui.named(id);
-        ui.col(st().wide().bg(fade), |ui| {
+        ui.col(st().wide().bg(fade).first(), |ui| {
             let (top, left, right) = (env.dp(env.top), env.dp(env.left), env.dp(env.right));
             let (side, over) = (pt(12.0), pt(6.0));
             ui.row(st().wide().p(side + left, over + top, side + right, over).gap(pt(10.0)).mid(), |ui| {

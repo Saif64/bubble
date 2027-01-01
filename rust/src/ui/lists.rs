@@ -93,6 +93,8 @@ pub struct Listed {
     thrown: Option<Thrown>,
     glide: Option<(Motion, f32)>,
     goal: Option<(u64, bool)>,
+    /// The row it has just gone to, in this frame: what is over the list may not have had its size yet.
+    there: Option<(u64, u64)>,
     /// How far its few rows lie from where rows begin.
     lift: f32,
     version: u64,
@@ -123,6 +125,7 @@ impl Default for Listed {
             thrown: None,
             glide: None,
             goal: None,
+            there: None,
             lift: 0.0,
             version: 0,
             w: 0.0,
@@ -187,9 +190,14 @@ impl Listed {
 }
 
 impl Ui {
-    /// The list called [id] on screen [self.route], also before it was ever shown.
-    pub fn listed_or_new(&mut self, id: u64) -> &mut Listed {
-        self.lasting::<Listed>(id)
+    /// The list called [id] on screen [route], also before it was ever shown.
+    pub fn listed_or_new(&mut self, id: u64, route: u64) -> &mut Listed {
+        self.lasting_on(id, route)
+    }
+
+    /// The pager called [id] on screen [route], also before it was ever shown.
+    pub fn paged_or_new(&mut self, id: u64, route: u64) -> &mut Paged {
+        self.lasting_on(id, route)
     }
 }
 
@@ -309,7 +317,8 @@ impl Ui {
                 let (_, h) = ui.measure(row_ix, Room { min_w: w, max_w: w, min_h: 0.0, max_h: f32::INFINITY });
                 Made { ix: row_ix, at: i, key: k, y: 0.0, h }
             };
-            if let Some((goal, smoothly)) = state.goal.take()
+            let there = state.there.take().filter(|(_, frame)| *frame == self.frame).map(|(key, _)| (key, false));
+            if let Some((goal, smoothly)) = state.goal.take().or(there)
                 && let Some(i) = (0..lay.count).find(|&i| key(i) == goal)
             {
                 if smoothly && i.abs_diff(state.first) < 60 {
@@ -327,6 +336,7 @@ impl Ui {
                     let off = if lay.up { h - lay.before - lay.after - make(self, i).h } else { 0.0 };
                     self.unmake(ix);
                     (state.first, state.off, state.due) = (i, off.max(0.0), 0.0);
+                    state.there = Some((goal, self.frame));
                 }
             }
             let due = std::mem::take(&mut state.due);

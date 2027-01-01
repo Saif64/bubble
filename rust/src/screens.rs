@@ -192,4 +192,42 @@ mod tests {
         start(&mut screens, PHONE, 5, chat::rafi().states());
         screens.frame(0.0);
     }
+
+    /// Presses what says [words], and lets everything come to rest.
+    fn press(screens: &mut Screens, at: f64, words: &str) {
+        let id = screens.ui.said().into_iter().find(|s| s.text == words).expect(words).id;
+        let Screens { app, ui } = screens;
+        assert!(ui.tap(app, id, false));
+        for more in 0..3 {
+            screens.frame(at + f64::from(more));
+        }
+    }
+
+    /// The newest receipt here is text 8 of 60: that one comes up, right under the header.
+    #[test]
+    fn a_receipt_leads_to_its_own_text() {
+        for phone in [PHONE, Phone { pace: 1.0, ..PHONE }] {
+            let mut bank = chat::bank(false);
+            let text = |id: i64| chat::bubble(id, &format!("Text {id}."), chat::given(true, true));
+            bank.rows = (2..=60).map(text).chain([text(1)]).collect();
+            let mut screens = open(Box::new(Paper), phone, 5, bank.states());
+            screens.frame(0.0);
+            screens.frame(1.0);
+            press(&mut screens, 2.0, words::RECEIPT_SEE_SMS);
+            let place = |words: &str| screens.ui.said().into_iter().find(|s| s.text == words).expect(words).place;
+            let (tabs, text) = (place(words::RECEIPTS_ORIGINAL), place("Text 8."));
+            let below = text[1] - tabs[1] - tabs[3];
+            assert!((0.0..130.0).contains(&below), "its own text is {below} under the header");
+        }
+    }
+
+    #[test]
+    fn the_header_is_read_before_what_is_under_it() {
+        for (kind, states) in [(5, chat::rafi().states()), (5, chat::bank(false).states())] {
+            let mut screens = open(Box::new(Paper), PHONE, kind, states);
+            screens.frame(0.0);
+            screens.frame(1.0);
+            assert!(said(&screens).starts_with(words::CHAT_BACK));
+        }
+    }
 }

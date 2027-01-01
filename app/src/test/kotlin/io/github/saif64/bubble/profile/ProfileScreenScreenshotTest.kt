@@ -109,7 +109,7 @@ class ProfileScreenScreenshotTest {
     fun aMoneyLineOpensItsTextsChat() {
         val opened = mutableListOf<Pair<Int, Long?>>()
         open(ProfileFixtures.money) { what, with -> opened += what to with.long() }
-        stage.swipe("Bubble colour", down = -900f)
+        stage.swipe("Number", down = -600f)
         stage.tap("12 Dec · Paid 14 Dec")
         assertEquals(listOf<Pair<Int, Long?>>(OPEN_CHAT to 2), opened)
     }

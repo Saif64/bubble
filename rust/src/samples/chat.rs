@@ -58,7 +58,7 @@ pub fn bubble(id: i64, text: &str, on: On) -> To {
     ]
 }
 
-fn given(tail: bool, gap: bool) -> On {
+pub fn given(tail: bool, gap: bool) -> On {
     On { tail, gap, ..On::default() }
 }
 

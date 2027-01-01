@@ -554,7 +554,7 @@ pub fn page_bar(ui: &mut Ui, title: Option<&str>, back: Act) {
             // Clear of the button, so a long name is cut short instead of running under it.
             ui.text(title, ty(16.0, c.text).bold().one(), st().mx(48.0).heading());
         }
-        let s = st().ml(5.0).at(Cross::Start, Cross::Center);
+        let s = st().ml(5.0).at(Cross::Start, Cross::Center).first();
         small_button(ui, c.accent, (Icon::Back, 20.0), words::CHAT_BACK, 38.0, s, back);
     });
 }

@@ -41,7 +41,7 @@ class ReceiptsTest {
 
         stage.tap("Original SMS")
         assertTrue(stage.shows("Cash In Tk 2,500.00"))
-        assertTrue(stage.shows("Text Message · SMS"))
+        assertTrue(stage.field("Text Message · SMS").isShown)
 
         stage.tap("Receipts")
         assertTrue(stage.shows("See the SMS"))

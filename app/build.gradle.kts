@@ -139,8 +139,8 @@ android {
         applicationId = "io.github.saif64.bubble"
         minSdk = 33
         targetSdk = 37
-        versionCode = 21000
-        versionName = "2.10.0"
+        versionCode = 30000
+        versionName = "3.0.0"
         ndk { abiFilters += rustTargets.keys }
     }
 

@@ -392,12 +392,12 @@ impl Chat {
                     let label = if copied { words::RECEIPT_COPIED } else { words::RECEIPT_COPY_TRX };
                     button(ui, label, true, st().grow(), sheets::then(mark, copy));
                 }
+                let (route, list) = (ui.route, ui.own(super::LIST));
                 let see = change(ui, move |chat, ui| {
                     chat.original = true;
-                    let list = hash::add(ui.route, super::LIST);
                     let key = chat.rows.iter().find(|r| matches!(&r.row, super::Row::Bubble(b) if b.id == id)).map(|r| r.key);
                     if let Some(key) = key {
-                        ui.listed_or_new(list).go_to(key, false);
+                        ui.listed_or_new(list, route).go_to(key, false);
                     }
                 });
                 button(ui, words::RECEIPT_SEE_SMS, false, st().grow(), see);

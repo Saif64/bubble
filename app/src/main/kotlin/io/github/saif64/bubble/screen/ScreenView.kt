@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.view.Choreographer
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -40,6 +42,7 @@ internal class ScreenView(
     private val fields = Fields(this, faces)
     private val drawing = Drawing(texts, pictures, fields::draw)
     private val reader = Reader(this, { screens }, fields::get)
+    private val keys = Keys(this, reader, fields::get)
     private var screens =
         RustScreens.open(
             object : ScreenHost {
@@ -133,7 +136,9 @@ internal class ScreenView(
         vararg values: Any?,
     ) {
         if (screens == 0L) return
-        check(RustScreens.tell(screens, what.ordinal, pack(*values))) { "$what makes no sense" }
+        val understood = RustScreens.tell(screens, what.ordinal, pack(*values))
+        // Checked by the tests. On a phone, a screen that stays as it was beats one that closes.
+        assert(understood) { "$what makes no sense" }
         request()
     }
 
@@ -143,6 +148,7 @@ internal class ScreenView(
         night: Boolean,
     ) {
         textScale = settings.textScale
+        accent = settings.accent ?: Color.GRAY
         tell(
             Tell.Choices,
             night,
@@ -216,6 +222,7 @@ internal class ScreenView(
         // The first frame is made for the first drawing, rather than one later.
         if (!made) make(System.nanoTime())
         drawing.draw(canvas)
+        keys.draw(canvas, accent)
     }
 
     // The window.
@@ -363,6 +370,12 @@ internal class ScreenView(
         val (x, y) = event.getX(finger.coerceAtLeast(0)) to event.getY(finger.coerceAtLeast(0))
         return RustScreens.touch(screens, event.eventTime * 1_000_000, what, x, y, vx, vy).also { request() }
     }
+
+    // A keyboard with keys. The text fields come first.
+
+    private var accent = Color.GRAY
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || keys.press(event)
 
     /** Puts [words] in the message being written, where its cursor is. */
     fun insert(words: String) = fields.insert(words)

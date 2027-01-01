@@ -195,6 +195,8 @@ pub struct Meaning {
     pub live: bool,
     /// Left out, with all that's inside.
     pub hidden: bool,
+    /// Said before the things it is drawn over.
+    pub first: bool,
     /// What a tap does, in a word.
     pub click: Option<String>,
     pub long_click: Option<String>,
@@ -651,6 +653,12 @@ impl Style {
 
     pub fn click_label(mut self, label: impl Into<String>) -> Self {
         self.means().click = Some(label.into());
+        self
+    }
+
+    /// Said before the things it is drawn over, as a header is.
+    pub fn first(mut self) -> Self {
+        self.means().first = true;
         self
     }
 

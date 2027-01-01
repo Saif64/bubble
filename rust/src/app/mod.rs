@@ -201,17 +201,21 @@ impl App {
             }
             Tell::Typed => {
                 let (field, text) = (a.long()? as i32, a.text()?);
-                let on = ui.field_named(field)?.on_text.clone();
-                on(self, ui, &text);
+                // A keyboard can still be writing into a field that has just gone.
+                if let Some(on) = ui.field_named(field).map(|f| f.on_text.clone()) {
+                    on(self, ui, &text);
+                }
             }
             Tell::Entered => {
-                let act = ui.field_named(a.long()? as i32)?.on_action.clone()?;
-                (act.0)(self, ui);
+                if let Some(act) = ui.field_named(a.long()? as i32).and_then(|f| f.on_action.clone()) {
+                    (act.0)(self, ui);
+                }
             }
             Tell::Focused => {
                 let (field, on) = (a.long()? as i32, a.flag()?);
-                let act = ui.field_named(field)?.on_focus.clone()?;
-                act(self, ui, on);
+                if let Some(act) = ui.field_named(field).and_then(|f| f.on_focus.clone()) {
+                    act(self, ui, on);
+                }
             }
             Tell::Picture => {
                 let id = a.long()? as i32;

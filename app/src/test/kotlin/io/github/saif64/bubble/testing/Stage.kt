@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.EditText
@@ -52,7 +53,7 @@ import java.util.concurrent.TimeUnit
 class Stage : ExternalResource() {
     private var window: ActivityController<out Activity>? = null
     private var screens: ScreenView? = null
-    private val view get() = checkNotNull(screens) { "Nothing is open" }
+    internal val view get() = checkNotNull(screens) { "Nothing is open" }
 
     val res: Resources get() = RuntimeEnvironment.getApplication().resources
 
@@ -136,8 +137,9 @@ class Stage : ExternalResource() {
     /** What is on the screen, as a screen reader is told it. */
     internal val all: List<Said> get() = view.accessibilityNodeProvider.all
 
-    /** What says just [words], or else the first thing that has them in what it says. */
-    internal fun find(words: String): Said? = all.find { it.words == words } ?: all.find { words in it.words }
+    /** What says just [words], best of all something to press, or else the first thing that has them in what it says. */
+    internal fun find(words: String): Said? =
+        all.filter { it.words == words }.let { same -> same.find { it.clicks } ?: same.firstOrNull() } ?: all.find { words in it.words }
 
     internal fun said(words: String): Said =
         checkNotNull(find(words)) { "Nothing on the screen says \"$words\", only:\n" + all.joinToString("\n") { it.words } }
@@ -202,6 +204,18 @@ class Stage : ExternalResource() {
         val event = MotionEvent.obtain(down, now, what, x, y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
+    }
+
+    /** Presses a key of a real keyboard; [held] is as long as it takes to repeat. */
+    fun key(
+        code: Int,
+        held: Boolean = false,
+    ) {
+        val now = SystemClock.uptimeMillis()
+        view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        if (held) view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 1))
+        view.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+        settle()
     }
 
     /** Lets [ms] pass, a frame at a time. */

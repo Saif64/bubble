@@ -44,6 +44,9 @@ internal class Said(
     val scrolls = from.int()
     val field = from.int()
 
+    /** Higher for what is drawn over the others. */
+    val over = from.int() ?: 0
+
     /** What a screen reader says. */
     val words get() = label ?: text
 
@@ -177,27 +180,27 @@ internal class Reader(
             }
 
             AccessibilityNodeInfo.ACTION_CLICK -> {
-                wish(id, 0).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_CLICKED) }
+                wish(id, CLICK).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_CLICKED) }
             }
 
             AccessibilityNodeInfo.ACTION_LONG_CLICK -> {
-                wish(id, 1)
+                wish(id, HOLD)
             }
 
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
-                wish(id, 2).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_SCROLLED) }
+                wish(id, ON).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_SCROLLED) }
             }
 
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
-                wish(id, 3).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_SCROLLED) }
+                wish(id, BACK).also { if (it) send(id, AccessibilityEvent.TYPE_VIEW_SCROLLED) }
             }
 
             AccessibilityAction.ACTION_SET_PROGRESS.id -> {
-                wish(id, 4, arguments?.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE) ?: return false)
+                wish(id, SLIDE, arguments?.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE) ?: return false)
             }
 
             in OWN..OWN + 99 -> {
-                wish(id, 10 + action - OWN)
+                wish(id, ACTIONS + action - OWN)
             }
 
             else -> {
@@ -206,7 +209,8 @@ internal class Reader(
         }
     }
 
-    private fun wish(
+    /** Does [what] with a thing, as a finger would. */
+    fun wish(
         id: Int,
         what: Int,
         value: Float = 0f,
@@ -226,8 +230,8 @@ internal class Reader(
             if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) {
                 NONE
             } else {
-                // The last one drawn is on top; what only scrolls is no answer.
-                all.lastOrNull { it.scrolls == null && it.place.contains(event.x.toInt(), event.y.toInt()) }?.id ?: NONE
+                // What only scrolls is no answer.
+                all.filter { it.scrolls == null && it.place.contains(event.x.toInt(), event.y.toInt()) }.maxByOrNull { it.over }?.id ?: NONE
             }
         if (at != hovered) {
             val before = hovered
@@ -252,16 +256,24 @@ internal class Reader(
         view.parent?.requestSendAccessibilityEvent(view, event)
     }
 
-    private companion object {
+    companion object {
+        /** What can be done with a thing, as in `Ui::wish`. Its own actions come after [ACTIONS]. */
+        const val CLICK = 0
+        const val HOLD = 1
+        const val ON = 2
+        const val BACK = 3
+        private const val SLIDE = 4
+        private const val ACTIONS = 10
+
         /** No part of the screens has this number: theirs are never negative. */
-        const val NONE = Int.MIN_VALUE
+        private const val NONE = Int.MIN_VALUE
 
         /** The first of the numbers for a thing's own actions. */
-        const val OWN = 0x0100_0000
-        const val SOON = 100L
-        const val VIEW = "android.view.View"
-        const val SCROLLER = "android.widget.ScrollView"
-        val CLASSES =
+        private const val OWN = 0x0100_0000
+        private const val SOON = 100L
+        private const val VIEW = "android.view.View"
+        private const val SCROLLER = "android.widget.ScrollView"
+        private val CLASSES =
             mapOf(
                 Said.Role.Button to "android.widget.Button",
                 Said.Role.Tab to VIEW,

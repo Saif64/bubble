@@ -25,7 +25,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
-import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowToast
 
 /** What v2.10 put right in a chat. */
@@ -70,7 +69,7 @@ class ChatFixesTest {
 
     private fun press(dialog: AlertDialog) {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
-        ShadowLooper.idleMainLooper()
+        stage.settle()
     }
 
     @Test
