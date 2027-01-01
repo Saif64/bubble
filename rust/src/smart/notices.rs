@@ -2,7 +2,7 @@
 //! wording that isn't there, and a date without a year is placed in the next twelve months.
 
 use super::{codes, day, money};
-use crate::text::{Search, any_case, exact, group, last, normalize_digits, patterns, start, whole};
+use crate::text::{Search, any_case, exact, group, last, length_up_to, normalize_digits, patterns, start, whole};
 use fancy_regex::Regex;
 use std::ops::Range;
 
@@ -87,8 +87,9 @@ pub fn date_by(cues: &[&Regex], text: &str, today: i64, anywhere: bool) -> Optio
     let dates = dates(text, today);
     let days: Vec<_> =
         dates.iter().filter(|(at, _)| !OTHER_DAY.has(last(&text[..at.start], 24)) && !FROM_BANGLA.has(&text[at.end..])).collect();
-    let same_sentence =
-        |from: usize, to: usize| text.get(from..to).is_some_and(|between| between.chars().count() <= REACH && !NEW_SENTENCE.has(between));
+    let same_sentence = |from: usize, to: usize| {
+        text.get(from..to).is_some_and(|between| length_up_to(between, REACH + 1) <= REACH && !NEW_SENTENCE.has(between))
+    };
     let found: Vec<Range<usize>> = cues.iter().flat_map(|cue| cue.all(text)).collect();
     let beside = found.iter().find_map(|cue| {
         let bangla = text[cue.clone()].starts_with(|c| ('\u{0980}'..='\u{09FF}').contains(&c));

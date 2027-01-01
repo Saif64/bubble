@@ -1,31 +1,14 @@
 package io.github.saif64.bubble.inbox
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.saif64.bubble.data.AppSettings
-import io.github.saif64.bubble.data.ThemeMode
-import io.github.saif64.bubble.design.BubbleTheme
 import io.github.saif64.bubble.smart.CodePurpose
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.UpcomingKind
+import io.github.saif64.bubble.testing.DARK
+import io.github.saif64.bubble.testing.LIGHT
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.onShownNodeWithText
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,7 +25,17 @@ import java.time.ZoneId
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class InboxScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
+
+    private fun snap(
+        state: InboxUiState,
+        tab: InboxTab = InboxTab.ForYou,
+        fontScale: Float = 1f,
+        settings: AppSettings = DARK,
+    ) {
+        stage.inbox(state, tab, fontScale, settings)
+        stage.snap()
+    }
 
     private val rafi = ConversationItem(2, "Rafi", "Can you send the bKash for the tickets? ৳1,200 for both", "8:47", unread = true)
     private val bkash = ConversationItem(10, "bKash", "Cash In Tk 2,500.00 successful. Balance Tk 14,210.40.", "9:12", unread = true)
@@ -156,15 +149,15 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915() = compose.snap { InboxScreen(mockup, {}) }
+    fun inbox_412x915() = snap(mockup)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130() = compose.snap(fontScale = 1.3f) { InboxScreen(mockup, {}) }
+    fun inbox_360x800_font130() = snap(mockup, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_bangla() = compose.snap { InboxScreen(bangla, {}) }
+    fun inbox_412x915_bangla() = snap(bangla)
 
     private val stacked =
         mockup.copy(
@@ -189,27 +182,23 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_stack() = compose.snap { InboxScreen(stacked, {}) }
+    fun inbox_412x915_stack() = snap(stacked)
 
     @Test
     // A short phone, so For you is taller than the screen and has a page to scroll.
     @Config(qualifiers = "w412dp-h640dp-night-xxhdpi")
     fun swipingUpGoesThroughTheStack_thenScrollsThePage() {
         val events = mutableListOf<InboxEvent>()
-        compose.setContent { BubbleTheme { InboxScreen(stacked, events::add) } }
-        val rider = compose.onNodeWithText("Call 01712345678")
-        compose.onShownNodeWithText(rafi.snippet).performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        rider.assertIsDisplayed().performClick()
+        stage.inbox(stacked, events = events::add)
+        stage.swipe(rafi.snippet, down = -400f)
+        stage.tap("Call 01712345678")
         assertEquals(listOf<InboxEvent>(InboxEvent.Call("01712345678")), events)
-        val bill = compose.onNodeWithText("Your bill is BDT 2,340, due 20 Dec")
-        compose.onNodeWithText("REDX").performTouchInput { swipeUp(startY = bottom, endY = top - 400f) }
-        compose.waitForIdle()
-        val before = bill.assertIsDisplayed().getBoundsInRoot().top
+        stage.swipe("Your parcel arrives today.", down = -400f)
+        val bill = "Your bill is BDT 2,340, due 20 Dec"
+        val before = stage.said(bill).place.top
         // The last card: the same swipe now moves the page.
-        bill.performTouchInput { swipeUp(startY = bottom, endY = bottom - 120f, durationMillis = 600) }
-        compose.waitForIdle()
-        assertTrue(bill.getBoundsInRoot().top < before)
+        stage.swipe(bill, down = -120f, ms = 600)
+        assertTrue(stage.said(bill).place.top < before)
     }
 
     /** v2.5.1: each account's last balance at the top of For you. Names, numbers and amounts are made up. */
@@ -226,11 +215,11 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_balances() = compose.snap { InboxScreen(withBalances, {}) }
+    fun inbox_412x915_balances() = snap(withBalances)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightBalances() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withBalances, {}) }
+    fun inbox_412x915_lightBalances() = snap(withBalances, settings = LIGHT)
 
     // A time already past always reads "today 9:00 AM", whatever day the test runs.
     private val nine =
@@ -272,23 +261,23 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_comingUp() = compose.snap { InboxScreen(withComingUp, {}) }
+    fun inbox_412x915_comingUp() = snap(withComingUp)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightComingUp() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withComingUp, {}) }
+    fun inbox_412x915_lightComingUp() = snap(withComingUp, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_comingUp() = compose.snap(fontScale = 1.3f) { InboxScreen(withComingUp, {}) }
+    fun inbox_360x800_font130_comingUp() = snap(withComingUp, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
     fun theBellAsksForItsReminder_andTheLineOpensTheChat() {
         val events = mutableListOf<InboxEvent>()
-        compose.setContent { BubbleTheme { InboxScreen(withComingUp, events::add) } }
-        compose.onAllNodesWithContentDescription("Remind me").onFirst().performClick()
-        compose.onNodeWithText("GP").performClick()
+        stage.inbox(withComingUp, events = events::add)
+        stage.tap("Remind me")
+        stage.tap("GP")
         assertEquals(listOf(InboxEvent.ToggleReminder(ahead.first()), InboxEvent.Open(42)), events)
     }
 
@@ -317,29 +306,29 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_questions() = compose.snap { InboxScreen(withQuestions, {}) }
+    fun inbox_412x915_questions() = snap(withQuestions)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightQuestions() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withQuestions, {}) }
+    fun inbox_412x915_lightQuestions() = snap(withQuestions, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_questions() = compose.snap(fontScale = 1.3f) { InboxScreen(withQuestions, {}) }
+    fun inbox_360x800_font130_questions() = snap(withQuestions, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
     fun theTickTakesAQuestionOff_andTheLineOpensTheChat() {
         val events = mutableListOf<InboxEvent>()
-        compose.setContent { BubbleTheme { InboxScreen(withQuestions, events::add) } }
-        compose.onAllNodesWithContentDescription("Mark as done").onFirst().performClick()
-        compose.onNodeWithText("Mohammad Abdullah Al Mamun Chowdhury").performClick()
+        stage.inbox(withQuestions, events = events::add)
+        stage.tap("Mark as done")
+        stage.tap("Mohammad Abdullah Al Mamun Chowdhury")
         assertEquals(listOf(InboxEvent.ReplyDone(waiting.first()), InboxEvent.Open(52)), events)
     }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_empty() = compose.snap { InboxScreen(InboxUiState(loading = false), {}) }
+    fun inbox_412x915_empty() = snap(InboxUiState(loading = false))
 
     private val selecting =
         mockup.copy(
@@ -357,37 +346,34 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_select() = compose.snap { InboxScreen(selecting, {}) }
+    fun inbox_412x915_select() = snap(selecting)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_deleteSheet() = compose.snap { InboxScreen(selecting.copy(deleting = setOf(10, 11)), {}) }
+    fun inbox_412x915_deleteSheet() = snap(selecting.copy(deleting = setOf(10, 11)))
 
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_filterMenu() =
-        compose.snap {
-            InboxScreen(
-                mockup.copy(
-                    filterOpen = true,
-                    filters =
-                        listOf(
-                            FilterEntry(Filters.ALL, 48),
-                            FilterEntry("People", 21),
-                            FilterEntry("Codes", 6),
-                            FilterEntry("Money", 9),
-                            FilterEntry("Promos", 12),
-                            FilterEntry("Unknown", 4),
-                            FilterEntry("Blocked", 3),
-                        ),
-                ),
-                {},
-            )
-        }
+        snap(
+            mockup.copy(
+                filterOpen = true,
+                filters =
+                    listOf(
+                        FilterEntry(Filters.ALL, 48),
+                        FilterEntry("People", 21),
+                        FilterEntry("Codes", 6),
+                        FilterEntry("Money", 9),
+                        FilterEntry("Promos", 12),
+                        FilterEntry("Unknown", 4),
+                        FilterEntry("Blocked", 3),
+                    ),
+            ),
+        )
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_selectFiltered() = compose.snap { InboxScreen(selecting.copy(filter = "Codes"), {}) }
+    fun inbox_412x915_selectFiltered() = snap(selecting.copy(filter = "Codes"))
 
     /** v2.8: old offers and expired codes, with a long and a Bangla name. Names and numbers are made up. */
     private val withCleanUp =
@@ -421,52 +407,48 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_cleanUp() = compose.snap { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+    fun inbox_412x915_cleanUp() = snap(withCleanUp, InboxTab.Other)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightCleanUp() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+    fun inbox_412x915_lightCleanUp() = snap(withCleanUp, InboxTab.Other, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_cleanUp() = compose.snap(fontScale = 1.3f) { InboxScreen(withCleanUp, {}, openTab = InboxTab.Other) }
+    fun inbox_360x800_font130_cleanUp() = snap(withCleanUp, InboxTab.Other, fontScale = 1.3f)
 
     private val cleaning = withCleanUp.copy(cleaning = true)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_cleanUpSheet() = compose.snap { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+    fun inbox_412x915_cleanUpSheet() = snap(cleaning, InboxTab.Other)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightCleanUpSheet() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+    fun inbox_412x915_lightCleanUpSheet() = snap(cleaning, InboxTab.Other, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_cleanUpSheet() = compose.snap(fontScale = 1.3f) { InboxScreen(cleaning, {}, openTab = InboxTab.Other) }
+    fun inbox_360x800_font130_cleanUpSheet() = snap(cleaning, InboxTab.Other, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun inbox_360x800_font130_cleanedUp() =
-        compose.snap(fontScale = 1.3f) {
-            InboxScreen(withCleanUp.copy(cleanUp = emptyMap(), undo = true, cleaned = 1320), {}, openTab = InboxTab.Other)
-        }
+        snap(withCleanUp.copy(cleanUp = emptyMap(), undo = true, cleaned = 1320), InboxTab.Other, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
     fun theCleanUpButtonFollowsTheSwitches_andIsOffAtZero() {
         val events = mutableListOf<InboxEvent>()
-        var state by mutableStateOf(withCleanUp)
-        compose.setContent { BubbleTheme { InboxScreen(state, events::add, openTab = InboxTab.Other) } }
-        compose.onNodeWithText("1212 old offers · 108 expired codes").performClick()
-        state = cleaning
-        compose.onNodeWithText("Delete 1320 texts").assertIsDisplayed()
-        compose.onNodeWithContentDescription("108 expired codes").performClick()
-        compose.onNodeWithText("Delete 1212 texts").performClick()
-        compose.onNodeWithContentDescription("1212 old offers").performClick()
-        compose.onNodeWithText("Delete 0 texts").assertIsNotEnabled().performClick()
+        stage.inbox(withCleanUp, InboxTab.Other, events = events::add)
+        stage.tap("1212 old offers · 108 expired codes")
+        stage.inbox(cleaning)
+        assertTrue(stage.shows("Delete 1320 texts"))
+        stage.tap("108 expired codes")
+        stage.tap("Delete 1212 texts")
+        stage.tap("1212 old offers")
+        assertTrue(stage.said("Delete 0 texts").disabled)
+        stage.tap("Delete 0 texts")
         assertEquals(listOf(InboxEvent.AskCleanUp, InboxEvent.CleanUp(setOf(SmartCategory.Promos))), events)
     }
 
@@ -494,31 +476,27 @@ class InboxScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightPeople() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(), {}, openTab = InboxTab.People) }
+    fun inbox_412x915_lightPeople() = snap(sorted(), InboxTab.People, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightUnknown() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+    fun inbox_412x915_lightUnknown() = snap(sorted(), InboxTab.Unknown, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_unknown() = compose.snap { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+    fun inbox_412x915_unknown() = snap(sorted(), InboxTab.Unknown)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_unknown() = compose.snap(fontScale = 1.3f) { InboxScreen(sorted(), {}, openTab = InboxTab.Unknown) }
+    fun inbox_360x800_font130_unknown() = snap(sorted(), InboxTab.Unknown, fontScale = 1.3f)
 
     /** Scrolled, the rows fade out under the tab names instead of ending in a line. */
     @Test
     @Config(qualifiers = PHONE)
     fun inbox_412x915_lightUnknownScrolled() {
-        compose.setContent {
-            BubbleTheme(AppSettings(theme = ThemeMode.Light)) { InboxScreen(sorted(unknown = 40), {}, openTab = InboxTab.Unknown) }
-        }
-        compose.onShownNodeWithText("Earlier").performTouchInput { swipeUp(startY = 0f, endY = -900f, durationMillis = 1_000) }
-        compose.onRoot().captureRoboImage()
+        stage.inbox(sorted(unknown = 40), InboxTab.Unknown, settings = LIGHT)
+        stage.swipe("Earlier", down = -900f, ms = 1_000)
+        stage.snap()
     }
 
     /** Save's touch target used to stretch its row. */
@@ -528,70 +506,57 @@ class InboxScreenScreenshotTest {
         val titles = listOf("01700000001", "01700000002", "Nameless one", "Nameless two")
         val chats = titles.mapIndexed { i, title -> HomeChat(ConversationItem(100L + i, title, "Hi", "29 Nov", unread = false), "Unknown") }
         val state = mockup.copy(home = home.copy(tabs = tabsOf(chats)))
-        compose.setContent { BubbleTheme { InboxScreen(state, {}, openTab = InboxTab.Unknown) } }
-        val (first, second, third, fourth) =
-            titles.map {
-                compose
-                    .onNodeWithText(it)
-                    .getBoundsInRoot()
-                    .top.value
-            }
-        assertEquals(fourth - third, second - first, 0.5f)
+        stage.inbox(state, InboxTab.Unknown)
+        val (first, second, third, fourth) = titles.map { stage.said(it).place.top }
+        assertEquals(fourth - third, second - first)
     }
 
     private val withTicket = mockup.copy(ticket = CodeTicketState(11, 11, "16216", "482913", 4 * 60_000L + 1, copied = false))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_codeTicket() = compose.snap { InboxScreen(withTicket, {}) }
+    fun inbox_412x915_codeTicket() = snap(withTicket)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_codeCopied() =
-        compose.snap { InboxScreen(withTicket.copy(ticket = withTicket.ticket?.copy(copied = true, remainingMs = 40_000L)), {}) }
+    fun inbox_412x915_codeCopied() = snap(withTicket.copy(ticket = withTicket.ticket?.copy(copied = true, remainingMs = 40_000L)))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_codeDeleted() = compose.snap { InboxScreen(mockup.copy(undo = true), {}) }
+    fun inbox_412x915_codeDeleted() = snap(mockup.copy(undo = true))
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_longCode() =
-        compose.snap(fontScale = 1.3f) { InboxScreen(withTicket.copy(ticket = withTicket.ticket?.copy(code = "12345678")), {}) }
+    fun inbox_360x800_font130_longCode() = snap(withTicket.copy(ticket = withTicket.ticket?.copy(code = "12345678")), fontScale = 1.3f)
 
     private fun ticketFor(party: String?) =
         withTicket.copy(ticket = withTicket.ticket?.copy(sender = "City Bank", purpose = CodePurpose(2_500_000, party)))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_codePurpose() = compose.snap { InboxScreen(ticketFor("Daraz"), {}) }
+    fun inbox_412x915_codePurpose() = snap(ticketFor("Daraz"))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightCodePurpose() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(ticketFor("Meghna Supershop Dhanmondi Branch"), {}) }
+    fun inbox_412x915_lightCodePurpose() = snap(ticketFor("Meghna Supershop Dhanmondi Branch"), settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun inbox_360x800_font130_codePurpose() = compose.snap(fontScale = 1.3f) { InboxScreen(ticketFor("মেঘনা সুপারশপ ধানমন্ডি শাখা"), {}) }
+    fun inbox_360x800_font130_codePurpose() = snap(ticketFor("মেঘনা সুপারশপ ধানমন্ডি শাখা"), fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_light() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(mockup, {}) }
+    fun inbox_412x915_light() = snap(mockup, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_lightCodeTicket() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(withTicket, {}) }
+    fun inbox_412x915_lightCodeTicket() = snap(withTicket, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_filtered() =
-        compose.snap { InboxScreen(InboxUiState(filter = "People", conversations = listOf(rafi), loading = false), {}) }
+    fun inbox_412x915_filtered() = snap(InboxUiState(filter = "People", conversations = listOf(rafi), loading = false))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun inbox_412x915_menu() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
-            InboxScreen(mockup.copy(menu = ChatMenu(rafi, pinned = false)), {})
-        }
+    fun inbox_412x915_menu() = snap(mockup.copy(menu = ChatMenu(rafi, pinned = false)), settings = LIGHT)
 }

@@ -4,7 +4,7 @@
 
 use super::notices::MONTH;
 use super::senders;
-use crate::text::{Search, any_case, exact, is_digit, last, normalize_digits, patterns, start};
+use crate::text::{Search, any_case, exact, is_digit, last, length_up_to, normalize_digits, patterns, start};
 use std::ops::Range;
 
 const WINDOW: usize = 40;
@@ -63,10 +63,10 @@ pub fn extract(sender: &str, text: &str) -> Option<String> {
     Some(digits(&text[found.clone()]))
 }
 
-/// How many characters stand between [a] and [b].
+/// How far apart [a] and [b] stand.
 fn gap(text: &str, a: &Range<usize>, b: &Range<usize>) -> usize {
     let (from, to) = if b.end <= a.start { (b.end, a.start) } else { (a.end, b.start) };
-    text.get(from..to).map_or(0, |between| between.chars().count())
+    text.get(from..to).map_or(0, |between| length_up_to(between, WINDOW + 1))
 }
 
 fn plausible(text: &str, at: &Range<usize>) -> bool {

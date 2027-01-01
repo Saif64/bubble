@@ -1,12 +1,13 @@
 package io.github.saif64.bubble.search
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.saif64.bubble.data.AppSettings
-import io.github.saif64.bubble.data.ThemeMode
+import io.github.saif64.bubble.screen.Kind
+import io.github.saif64.bubble.screen.Typed
+import io.github.saif64.bubble.testing.DARK
+import io.github.saif64.bubble.testing.LIGHT
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,31 +34,28 @@ object SearchFixtures {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SearchScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
+
+    private fun snap(
+        state: SearchUiState,
+        fontScale: Float = 1f,
+        settings: AppSettings = DARK,
+    ) = stage.snap(Kind.Search, state.packed(Typed.Words(state.searched, 1)), fontScale = fontScale, settings = settings)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun search_412x915() = compose.snap { SearchScreen(SearchFixtures.mockup, TextFieldState("tickets"), {}, {}) }
+    fun search_412x915() = snap(SearchFixtures.mockup)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun search_360x800_font130() = compose.snap(fontScale = 1.3f) { SearchScreen(SearchFixtures.mockup, TextFieldState("tickets"), {}, {}) }
+    fun search_360x800_font130() = snap(SearchFixtures.mockup, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun search_412x915_bangla() =
-        compose.snap {
-            val (text, match) = snippet("আপনার টিকেটের PNR 8XK2 নিশ্চিত হয়েছে", "টিকেট")
-            SearchScreen(
-                SearchUiState(
-                    messages = listOf(SearchHit(1, "m1", "Shohoz", "Mon", text, match)),
-                    searched = "টিকেট",
-                ),
-                TextFieldState("টিকেট"),
-                {},
-                {},
-            )
-        }
+    fun search_412x915_bangla() {
+        val (text, match) = snippet("আপনার টিকেটের PNR 8XK2 নিশ্চিত হয়েছে", "টিকেট")
+        snap(SearchUiState(messages = listOf(SearchHit(1, "m1", "Shohoz", "Mon", text, match)), searched = "টিকেট"))
+    }
 
     /** v2.8: "taka" also finds "টাকা", and marks it, behind long names and deep in a text. Names and amounts are made up. */
     private val banglish =
@@ -72,20 +70,19 @@ class SearchScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun search_412x915_banglish() = compose.snap { SearchScreen(banglish, TextFieldState("taka"), {}, {}) }
+    fun search_412x915_banglish() = snap(banglish)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun search_412x915_lightBanglish() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { SearchScreen(banglish, TextFieldState("taka"), {}, {}) }
+    fun search_412x915_lightBanglish() = snap(banglish, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun search_360x800_font130_banglish() = compose.snap(fontScale = 1.3f) { SearchScreen(banglish, TextFieldState("taka"), {}, {}) }
+    fun search_360x800_font130_banglish() = snap(banglish, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun search_412x915_empty() = compose.snap { SearchScreen(SearchUiState(searched = "pizza"), TextFieldState("pizza"), {}, {}) }
+    fun search_412x915_empty() = snap(SearchUiState(searched = "pizza"))
 
     @Test fun snippet_marksTheMatch_andKeepsItVisible() {
         assertEquals("Bus tickets" to (4..10), snippet("Bus tickets", "TICKETS"))

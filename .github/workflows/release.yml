@@ -53,6 +53,11 @@ jobs:
         with:
           cache-disabled: true
 
+      # Crates can run code of their own while they are built, so that is done before any step that holds the signing key.
+      # The next step finds the libraries up to date.
+      - name: Build the Rust libraries
+        run: ./gradlew :app:cargoRelease
+
       - name: Build signed release APK and run the no-INTERNET gate
         env:
           BUBBLE_KEYSTORE_BASE64: ${{ secrets.BUBBLE_KEYSTORE_BASE64 }}

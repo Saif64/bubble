@@ -19,7 +19,7 @@ pub fn answer(call: i32, input: &[u8]) -> Option<Vec<u8>> {
     let out = Answer::default();
     match call {
         0 => {
-            let text = a.text()?;
+            let text = a.whole_text()?;
             let plain = normalize_digits(&text);
             out.text((plain != text).then_some(&plain))
         }
@@ -180,5 +180,45 @@ fn pdu(out: Answer, pdu: Pdu) -> Answer {
                     .text(p.content_id.as_deref())
                     .text(p.content_location.as_deref())
             }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Kotlin side's arguments: texts as UTF-16, and numbers.
+    fn sent(texts: &[&str], numbers: &[i64]) -> Vec<u8> {
+        let texts = texts.iter().fold(Answer::default(), |out, text| {
+            let units: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+            out.bytes(Some(&units))
+        });
+        numbers.iter().fold(texts, |out, &n| out.long(n)).done().unwrap()
+    }
+
+    /// 255 parts is the longest SMS there is, and anyone can send one to the receiver. An MMS can hold far more.
+    #[test]
+    fn a_very_long_text_holds_nothing_up() {
+        let codes = "code 1234 ".repeat(30_000);
+        let dates = "due ".repeat(4_900) + "x " + &"1/1/27 ".repeat(2_700);
+        let blank = " \n".repeat(150_000);
+        let started = std::time::Instant::now();
+        answer(7, &sent(&["BRAC BANK", &codes], &[0, 0]));
+        answer(19, &sent(&[&dates], &[20_817]));
+        for call in [8, 13, 22, 28] {
+            let texts = if matches!(call, 13 | 22) { &[blank.as_str()][..] } else { &["GP", &blank] };
+            let args = sent(texts, &[]);
+            answer(call, &if call == 8 { [sent(&[], &[0]), args].concat() } else { args });
+        }
+        answer(22, &sent(&[&"ahttp://".repeat(30_000)], &[]));
+        // Each took 4 seconds or more on a fast computer, and minutes at an MMS's length.
+        assert!(started.elapsed().as_secs() < 6, "{:?}", started.elapsed());
+    }
+
+    /// Kotlin goes on with what comes back instead of the text.
+    #[test]
+    fn digits_keep_a_long_text_whole() {
+        let digits = answer(0, &sent(&[&"১".repeat(50_000)], &[])).unwrap();
+        assert!(digits.ends_with(&[b'1'; 50_000]));
     }
 }

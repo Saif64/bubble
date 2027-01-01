@@ -1,13 +1,10 @@
 package io.github.saif64.bubble.schedule
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.saif64.bubble.data.Repeat
+import io.github.saif64.bubble.screen.Kind
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScheduledScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     // Fixed, so the sheet doesn't change with the time of day the test runs.
     private val times = listOf(1L, 2L, 3L)
@@ -33,36 +30,33 @@ class ScheduledScreenshotTest {
             ScheduledItem(3, "Rafi", "Every Fri 6 PM", "Football tonight?", 0, Repeat.Weekly),
         )
 
+    private fun snap(
+        items: List<ScheduledItem>,
+        later: SendLater? = null,
+        fontScale: Float = 1f,
+    ) {
+        val sheet = later?.packed(stage.res, times, ::label)
+        stage.snap(Kind.Scheduled, scheduledRecord(items, sheet), fontScale = fontScale)
+    }
+
     @Test
     @Config(qualifiers = PHONE)
-    fun scheduled_412x915() = compose.snap { ScheduledScreen(items, {}, {}, {}) }
+    fun scheduled_412x915() = snap(items)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun scheduled_360x800_font130() =
-        compose.snap(fontScale = 1.3f) {
-            ScheduledScreen(items + ScheduledItem(4, "আম্মু", "Not sent", "ওষুধ খেয়েছ?", 0, failed = true), {}, {}, {})
-        }
+        snap(items + ScheduledItem(4, "আম্মু", "Not sent", "ওষুধ খেয়েছ?", 0, failed = true), fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun scheduled_412x915_empty() = compose.snap { ScheduledScreen(emptyList(), {}, {}, {}) }
+    fun scheduled_412x915_empty() = snap(emptyList())
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun sendLater_360x800_font130() =
-        compose.snap(fontScale = 1.3f) {
-            Box(Modifier.fillMaxSize()) {
-                SendLaterSheet(SendLater(1, Repeat.Weekly, editing = 1), ::label, {}, {}, {}, {}, {}, {}, times)
-            }
-        }
+    fun sendLater_360x800_font130() = snap(items, SendLater(1, Repeat.Weekly, editing = 1), fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun sendLater_412x915() =
-        compose.snap {
-            Box(Modifier.fillMaxSize()) {
-                SendLaterSheet(SendLater(sendAt = 1), ::label, {}, {}, {}, {}, {}, {}, times)
-            }
-        }
+    fun sendLater_412x915() = snap(items, SendLater(sendAt = 1))
 }

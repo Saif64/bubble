@@ -1,29 +1,22 @@
 package io.github.saif64.bubble.mms
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.saif64.bubble.chat.AttachSheet
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.chat.ChatRow
-import io.github.saif64.bubble.chat.ChatScreen
 import io.github.saif64.bubble.chat.ChatUiState
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.Attachment
-import io.github.saif64.bubble.data.DEFAULT_REPLIES
 import io.github.saif64.bubble.data.MessageStatus
 import io.github.saif64.bubble.profile.Media
-import io.github.saif64.bubble.profile.MediaScreen
 import io.github.saif64.bubble.profile.linksIn
-import io.github.saif64.bubble.settings.NotificationsScreen
+import io.github.saif64.bubble.profile.packed
+import io.github.saif64.bubble.screen.Kind
 import io.github.saif64.bubble.settings.OwnSound
-import io.github.saif64.bubble.settings.QuickRepliesScreen
-import io.github.saif64.bubble.settings.SendFromScreen
-import io.github.saif64.bubble.smartinbox.CodesScreen
+import io.github.saif64.bubble.settings.SettingsPageId
+import io.github.saif64.bubble.settings.packed
+import io.github.saif64.bubble.smartinbox.codesRecord
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MmsScreensScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     private val photo = Attachment("content://mms/part/1", "image/jpeg")
 
@@ -71,37 +64,45 @@ class MmsScreensScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_mms() = compose.snap { ChatScreen(thread, TextFieldState(), {}) }
+    fun chat_412x915_mms() = stage.snap(Kind.Chat, *stage.chat(thread))
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun attachSheet_360x800_font130() =
-        compose.snap(fontScale = 1.3f) { Box(Modifier.fillMaxSize()) { AttachSheet({}, {}, {}, {}, {}, {}) } }
+    fun attachSheet_360x800_font130() {
+        stage.open(Kind.Chat, *stage.chat(ChatUiState(title = "Rafi", canSend = true)), fontScale = 1.3f)
+        stage.tap(stage.res.getString(R.string.chat_attach))
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun media_412x915() =
-        compose.snap {
-            val photos = List(5) { "content://mms/part/$it" }
-            MediaScreen(Media("Rafi", photos, listOf("shohoz.com/bus/booking/8XK2", "maps.app.goo.gl/coxs-bazar")), {}, {}, {})
-        }
+    fun media_412x915() {
+        val photos = List(5) { "content://mms/part/$it" }
+        stage.snap(Kind.Media, Media("Rafi", photos, listOf("shohoz.com/bus/booking/8XK2", "maps.app.goo.gl/coxs-bazar")).packed())
+    }
+
+    private fun settings(
+        page: SettingsPageId,
+        fontScale: Float = 1f,
+        people: List<OwnSound> = emptyList(),
+    ) = stage.snap(Kind.Settings, AppSettings().packed(page, people = people), fontScale = fontScale)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun quickReplies_412x915() = compose.snap { QuickRepliesScreen(DEFAULT_REPLIES, {}, {}) }
+    fun quickReplies_412x915() = settings(SettingsPageId.QuickReplies)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun notifications_360x800_font130() =
-        compose.snap(fontScale = 1.3f) { NotificationsScreen(AppSettings(), listOf(OwnSound("thread-1", "Ammu")), {}, {}, {}) }
+        settings(SettingsPageId.Notifications, fontScale = 1.3f, people = listOf(OwnSound("thread-1", "Ammu")))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun sendFrom_412x915() = compose.snap { SendFromScreen(-1, emptyList(), {}, {}) }
+    fun sendFrom_412x915() = settings(SettingsPageId.SendFrom)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun codes_412x915_empty() = compose.snap { CodesScreen(emptyList(), "", {}, {}, {}, {}) }
+    fun codes_412x915_empty() = stage.snap(Kind.Codes, codesRecord(emptyList(), hours = 0))
 
     @Test
     fun links_areFoundNewestFirstAndEmailAddressesAreNot() {

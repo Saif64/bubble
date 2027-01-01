@@ -33,6 +33,43 @@ data class ContactHit(
     val photoUri: String?,
 )
 
+/** Two ways of writing one number: "+8801712345678" and "01712-345678" are the same, and a short code is only itself. */
+internal fun sameNumber(
+    one: String,
+    other: String,
+): Boolean {
+    val (short, long) = listOf(one.filter(Char::isDigit), other.filter(Char::isDigit)).sortedBy { it.length }
+    if (short == long) return short.isNotEmpty()
+    // Without its leading 0, as after a country code.
+    val own = short.trimStart('0')
+    return own.length >= MATCHED_DIGITS && long.endsWith(own) && long.dropLast(own.length).trimStart('0').length <= COUNTRY_DIGITS
+}
+
+/** Two numbers can only be the same when they end in the same this many digits; Android compares callers by as many. */
+private const val MATCHED_DIGITS = 7
+private const val COUNTRY_DIGITS = 3
+
+/** Every saved number, for naming a whole list of chats without asking Android once for each. */
+internal class PhoneBook<T>(
+    saved: List<Pair<String, T>>,
+) {
+    private val byKey = saved.groupBy { (number, _) -> keyOf(number) }
+
+    fun find(address: String): T? {
+        val near = byKey[keyOf(address)].orEmpty()
+        val digits = address.filter(Char::isDigit)
+        return when {
+            address.any(Char::isLetter) -> near.firstOrNull()
+            digits.isEmpty() -> null
+            else -> near.firstOrNull { it.first.filter(Char::isDigit) == digits } ?: near.firstOrNull { sameNumber(it.first, address) }
+        }?.second
+    }
+
+    /** A number's last digits. A sender name stays as it is written: Android would read it as digits on a keypad. */
+    private fun keyOf(address: String) =
+        if (address.any(Char::isLetter)) address.trim().lowercase() else address.filter(Char::isDigit).takeLast(MATCHED_DIGITS)
+}
+
 /** Resolves phone numbers to contact names and photos. Falls back to the raw number without contacts permission. */
 class ContactLookup(
     private val context: Context,
@@ -40,6 +77,9 @@ class ContactLookup(
 ) {
     private val cache = ConcurrentHashMap<String, ContactInfo>()
     private val changed = MutableStateFlow(0)
+
+    /** Everyone saved, once a whole list has needed names; null again after contacts change. */
+    @Volatile private var book: PhoneBook<ContactInfo>? = null
 
     /** Bumped whenever looked-up names and photos are dropped, so lists showing them can reload. */
     val version: StateFlow<Int> = changed
@@ -51,20 +91,69 @@ class ContactLookup(
         }
 
     fun find(address: String): ContactInfo {
-        if (!hasPermission()) return ContactInfo(null, null)
-        // Watched only once the permission is held: the contacts provider refuses observers without it.
-        if (watching.compareAndSet(false, true)) resolver.registerContentObserver(Contacts.CONTENT_URI, true, observer)
-        return cache.getOrPut(address) { query(address) }
+        if (!hasPermission()) return NOBODY
+        watch()
+        return cache.getOrPut(address) {
+            val all = book
+            if (all == null) query(address) else all.find(address) ?: NOBODY
+        }
+    }
+
+    /**
+     * Reads every saved number in one go, so naming the inbox's chats doesn't ask Android about each: with 600 chats
+     * that was 600 questions, on every start and after every change to any contact.
+     */
+    fun readAll() {
+        if (book != null || !hasPermission()) return
+        watch()
+        val before = changed.value
+        val everyone = PhoneBook(everyone() ?: return)
+        // Contacts that changed meanwhile are read again by whoever follows [version].
+        if (changed.value == before) book = everyone
     }
 
     fun clear() {
+        book = null
         cache.clear()
         changed.update { it + 1 }
     }
 
-    /** Looks [address] up again next time, after it was edited in Android's contact editor. */
-    fun forget(address: String) {
-        cache.remove(address)
+    /** Looks [address] up now, after it was edited in Android's contact editor. Off the main thread only. */
+    fun refresh(address: String) {
+        if (hasPermission()) cache[address] = query(address)
+    }
+
+    /** Watched only once the permission is held: the contacts provider refuses observers without it. */
+    private fun watch() {
+        if (watching.compareAndSet(false, true)) resolver.registerContentObserver(Contacts.CONTENT_URI, true, observer)
+    }
+
+    private fun everyone(): List<Pair<String, ContactInfo>>? {
+        val projection =
+            arrayOf(
+                Phone.NUMBER,
+                Phone.DISPLAY_NAME,
+                Phone.PHOTO_THUMBNAIL_URI,
+                Phone.TYPE,
+                Phone.LABEL,
+                Phone.CONTACT_ID,
+                Phone.LOOKUP_KEY,
+            )
+        return try {
+            resolver.query(Phone.CONTENT_URI, projection, null, null, null)?.use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val number = c.getString(0) ?: continue
+                        val label = Phone.getTypeLabel(context.resources, c.getInt(3), c.getString(4)).toString()
+                        val contact = Contacts.getLookupUri(c.getLong(5), c.getString(6))
+                        add(number to ContactInfo(c.getString(1), c.getString(2), label, contact))
+                    }
+                }
+            }
+        } catch (e: SecurityException) {
+            // Permission was revoked a moment ago: each number is asked about by itself, and gets no name.
+            null
+        }
     }
 
     /**
@@ -100,7 +189,7 @@ class ContactLookup(
     private fun hasPermission() = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     private fun query(address: String): ContactInfo {
-        if (address.isBlank()) return ContactInfo(null, null)
+        if (address.isBlank()) return NOBODY
         val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
         val projection =
             arrayOf(
@@ -117,6 +206,10 @@ class ContactLookup(
                 return ContactInfo(c.getString(0), c.getString(1), label, Contacts.getLookupUri(c.getLong(4), c.getString(5)))
             }
         }
-        return ContactInfo(null, null)
+        return NOBODY
+    }
+
+    private companion object {
+        val NOBODY = ContactInfo(null, null)
     }
 }

@@ -46,13 +46,15 @@ class SmartListsViewModel(
     private val words: SmartWords,
     io: CoroutineDispatcher,
 ) : ViewModel() {
-    val settings: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val settings: StateFlow<AppSettings> =
+        settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, settings.latest.value ?: AppSettings())
 
-    val codes: StateFlow<List<CodeCard>> =
+    /** Null until read, so the page never says "none" too early. */
+    val codes: StateFlow<List<CodeCard>?> =
         combine(smart.codes(), settings.settings) { list, s ->
             val now = System.currentTimeMillis()
             list.mapNotNull { card(it, s, now) }
-        }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val money: StateFlow<Pair<MoneyMonth, List<MoneyRow>>> =
         combine(smart.money(), smart.thisMonth()) { list, totals -> month(totals) to list.map(::row) }

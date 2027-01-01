@@ -32,14 +32,14 @@ Decision record: `.10x/decisions/cto/bubble-sms-app.md` § "v1 delivery".
 - `design/` is read-only.
 
 **UI fidelity:** every screen must match its mockup in `design/screens.html`:
-- Layout, spacing, sizes, colours, fonts and copy, using the tokens in `design/BubbleTheme.kt` (spec §6).
+- Layout, spacing, sizes, colours, fonts and copy, using the tokens in `rust/src/app/look.rs` (spec §6).
 - For each screen, render the mockup phone (copy the isolate trick in `design/capture_screenshots.py`, select by `<h3>` title, write to your scratchpad).
-- Record Roborazzi goldens with `testing/Snap.kt` (`PHONE` / `PHONE_SMALL`, font 1.3, Bangla variants where text is shown), compare side by side, and fix until they match.
+- Record Roborazzi goldens with `testing/Stage.kt` (`PHONE` / `PHONE_SMALL`, font 1.3, Bangla variants where text is shown), compare side by side, and fix until they match.
 
 **Toolchain facts:**
-- compileSdk 37.1; tests render on Robolectric SDK 35 (`app/src/test/resources/robolectric.properties`); JDK 17. Rust (ADR-017): `rustup` from rustup.rs, then `rustup toolchain install` in `rust/`; the NDK version is in `app/build.gradle.kts`.
-- `androidx.compose.ui.test.junit4.v2.createComposeRule`.
-- Icons only through `design/BubbleIcons.kt` (Lucide, all mapped).
+- compileSdk 37; tests render on Robolectric SDK 35 (`app/src/test/resources/robolectric.properties`); JDK 17. Rust (ADR-017): `rustup` from rustup.rs, then `rustup toolchain install` in `rust/`; the NDK version is in `app/build.gradle.kts`.
+- Screens are in Rust (ADR-018): `rust/src/ui/` is the toolkit, `rust/src/app/` the screens, `screen/` the Android side. What a page sends is packed by `record(…)` next to its state, and read in the same order by its `read` in Rust. `cargo test` opens every one of them without Android.
+- Icons only through `rust/src/ui/icons.rs` (Lucide, all mapped).
 - Built-in Kotlin (AGP 9): no `kotlin-android` plugin, no kapt. KSP for Room.
 
 **Wrap-up of every slice:**

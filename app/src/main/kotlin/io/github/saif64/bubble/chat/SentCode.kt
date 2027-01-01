@@ -1,11 +1,5 @@
 package io.github.saif64.bubble.chat
 
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import io.github.saif64.bubble.R
-import io.github.saif64.bubble.design.ConfirmSheet
-import io.github.saif64.bubble.inbox.purposeText
 import io.github.saif64.bubble.smart.CodePurpose
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -65,21 +59,3 @@ class CodeGuard(
         question.value = null
     }
 }
-
-@Composable
-fun BoxScope.SentCodeSheet(
-    code: SentCode,
-    onSend: () -> Unit,
-    onCancel: () -> Unit,
-) = ConfirmSheet(
-    message =
-        when {
-            code.sender == null -> stringResource(R.string.code_sending_hidden)
-            code.purpose == null -> stringResource(R.string.code_sending, code.sender)
-            else -> stringResource(R.string.code_sending_for, code.sender, purposeText(code.purpose))
-        },
-    action = stringResource(R.string.code_send_anyway),
-    cancel = stringResource(R.string.code_dont_send),
-    onConfirm = onSend,
-    onDismiss = onCancel,
-)

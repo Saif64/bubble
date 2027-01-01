@@ -2,22 +2,36 @@
 //!
 //! Kotlin reaches all of it through one function: a number for what to do, and the arguments as bytes ([`wire`]).
 
+mod app;
 mod calls;
+mod host;
 mod mms;
+#[cfg(test)]
+mod samples;
+mod screens;
 mod search;
 mod smart;
 mod text;
+mod ui;
 mod wire;
 
 use jni_sys::{JNI_VERSION_1_6, JNIEnv, JavaVM, jbyteArray, jint, jobject};
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
+use std::sync::Mutex;
 
-/// A panic's message can hold a piece of the text it failed on, so none is ever printed.
+/// Where in the code the last panic was.
+static LAST_PANIC: Mutex<String> = Mutex::new(String::new());
+
+/// A panic's message can hold a piece of the text it failed on, so none is ever printed; only its place is kept.
 #[unsafe(no_mangle)]
 pub extern "system" fn JNI_OnLoad(_vm: *mut JavaVM, _reserved: *mut c_void) -> jint {
-    std::panic::set_hook(Box::new(|_| {}));
+    std::panic::set_hook(Box::new(|info| {
+        if let (Some(place), Ok(mut last)) = (info.location(), LAST_PANIC.lock()) {
+            *last = place.to_string();
+        }
+    }));
     JNI_VERSION_1_6
 }
 

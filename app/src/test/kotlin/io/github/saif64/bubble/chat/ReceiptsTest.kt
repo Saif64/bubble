@@ -1,18 +1,12 @@
 package io.github.saif64.bubble.chat
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import io.github.saif64.bubble.data.MessageStatus
-import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.screen.Kind
 import io.github.saif64.bubble.testing.PHONE
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = PHONE)
 class ReceiptsTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     private val state =
         ChatUiState(
@@ -35,20 +29,22 @@ class ReceiptsTest {
                 listOf(ReceiptItem(1, "Cash In", "Today", "+৳2,500", incoming = true, trxId = "BLC4J9K2QX", text = "Cash In Tk 2,500.00")),
         )
 
+    private val heard = mutableListOf<Pair<Int, String?>>()
+
+    private fun open(state: ChatUiState) = stage.open(Kind.Chat, *stage.chat(state)) { what, with -> heard += what to with.text() }
+
     @Test
     fun aMoneyChatOpensOnReceipts_whichTakeTaps_andTheSmsIsOneTabAway() {
-        val events = mutableListOf<ChatEvent>()
-        compose.setContent { BubbleTheme { ChatScreen(state, TextFieldState(), events::add) } }
+        open(state)
+        stage.tap("Copy TrxID")
+        assertEquals(COPY_TEXT to "BLC4J9K2QX", heard.last())
 
-        compose.onNodeWithText("Copy TrxID").performClick()
-        assertEquals(ChatEvent.CopyText("BLC4J9K2QX"), events.last())
+        stage.tap("Original SMS")
+        assertTrue(stage.shows("Cash In Tk 2,500.00"))
+        assertTrue(stage.field("Text Message · SMS").isShown)
 
-        compose.onNodeWithText("Original SMS").performClick()
-        compose.onNodeWithText("Cash In Tk 2,500.00").assertIsDisplayed()
-        compose.onNodeWithText("Text Message · SMS").assertIsDisplayed()
-
-        compose.onNodeWithText("Receipts").performClick()
-        compose.onNodeWithText("See the SMS").assertIsDisplayed()
+        stage.tap("Receipts")
+        assertTrue(stage.shows("See the SMS"))
     }
 
     private val sent =
@@ -69,37 +65,40 @@ class ReceiptsTest {
 
     @Test
     fun anOlderReceipt_opensInPlace_oneAtATime_andStaysOpenOnRotation() {
-        val events = mutableListOf<ChatEvent>()
-        val rotation = StateRestorationTester(compose)
-        rotation.setContent { BubbleTheme { ChatScreen(older, TextFieldState(), events::add) } }
-        compose.onAllNodesWithText("Copy TrxID").assertCountEquals(1)
+        open(older)
+        assertEquals(1, stage.all.count { it.words == "Copy TrxID" })
 
-        compose.onNodeWithText("Send Money").performClick()
-        rotation.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("BLA0C7XW3P").assertIsDisplayed()
-        compose.onAllNodesWithText("Copy TrxID").onLast().performClick()
-        assertEquals(ChatEvent.CopyText("BLA0C7XW3P"), events.last())
+        stage.tap("Send Money")
+        stage.reopen()
+        assertTrue(stage.shows("BLA0C7XW3P"))
+        stage.tap(stage.all.last { it.words == "Copy TrxID" })
+        assertEquals(COPY_TEXT to "BLA0C7XW3P", heard.last())
 
-        compose.onNodeWithText("Payment").performClick()
-        compose.onNodeWithText("BLA0C7XW4P").assertExists()
-        compose.onNodeWithText("BLA0C7XW3P").assertDoesNotExist()
-        compose.onNodeWithText("Payment").performClick()
-        compose.onNodeWithText("BLA0C7XW4P").assertDoesNotExist()
+        stage.tap("Payment")
+        assertTrue(stage.shows("BLA0C7XW4P"))
+        assertFalse(stage.shows("BLA0C7XW3P"))
+        stage.tap("Payment")
+        assertFalse(stage.shows("BLA0C7XW4P"))
     }
 
     @Test
     fun seeTheSms_ofAnOlderReceipt_showsThatText() {
         fun row(id: Long) = ChatRow.Bubble(id, "Text $id", false, tail = true, gap = false, status = MessageStatus.Received)
-        compose.setContent { BubbleTheme { ChatScreen(older.copy(rows = (2L..60L).map(::row) + row(1)), TextFieldState(), {}) } }
+        open(older.copy(rows = (2L..60L).map(::row) + row(1)))
 
-        compose.onNodeWithText("Send Money").performClick()
-        compose.onAllNodesWithText("See the SMS").onLast().performClick()
-        compose.onNodeWithText("Text 2").assertIsDisplayed()
+        stage.tap("Send Money")
+        stage.tap(stage.all.last { it.words == "See the SMS" })
+        assertTrue(stage.shows("Text 2"))
 
         // The latest receipt's text is the one shown next, not the older one still.
-        compose.onNodeWithText("Receipts").performClick()
-        compose.onNodeWithText("See the SMS").performClick()
-        compose.onNodeWithText("Text 1").assertIsDisplayed()
-        compose.onNodeWithText("Text 2").assertDoesNotExist()
+        stage.tap("Receipts")
+        stage.tap("See the SMS")
+        assertTrue(stage.shows("Text 1"))
+        assertFalse(stage.shows("Text 2"))
+    }
+
+    private companion object {
+        /** As in `Said` in `rust/src/app/chat/mod.rs`. */
+        const val COPY_TEXT = 37
     }
 }

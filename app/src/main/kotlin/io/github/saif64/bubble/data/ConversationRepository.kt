@@ -4,22 +4,27 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.ContentObserver
 import android.database.Cursor
+import android.database.SQLException
 import android.net.Uri
 import android.provider.Telephony.Sms
 import androidx.core.net.toUri
 import io.github.saif64.bubble.sms.mms.MmsService
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -28,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap
  * Emits once immediately and again after anything under [uri] changes. One text makes Android announce several
  * changes in a row; they count as one, [BURST_MS] after the last.
  */
-@OptIn(FlowPreview::class)
 fun ContentResolver.changes(uri: Uri): Flow<Unit> =
     callbackFlow {
         val observer =
@@ -40,9 +44,40 @@ fun ContentResolver.changes(uri: Uri): Flow<Unit> =
         registerContentObserver(uri, true, observer)
         trySend(Unit)
         awaitClose { unregisterContentObserver(observer) }
-    }.conflate().withIndex().debounce { (i, _) -> if (i == 0) 0 else BURST_MS }.map { }
+    }.conflate().settled(BURST_MS)
+
+/** The first value at once, and after it only the last of a burst, once [ms] have passed without another. */
+@OptIn(FlowPreview::class)
+private fun <T> Flow<T>.settled(ms: Long): Flow<T> = withIndex().debounce { (i, _) -> if (i == 0) 0 else ms }.map { it.value }
 
 private const val BURST_MS = 100L
+
+/** Syncing an account changes contacts one after another for a while. */
+private const val CONTACTS_BURST_MS = 500L
+
+/**
+ * The first [limit] rows of a query, cut short by the store itself: without that it steps through every match to count
+ * them, a whole chat of thousands for its last line. Callers still stop at [limit], for a store that refuses.
+ */
+internal fun ContentResolver.first(
+    limit: Int,
+    uri: Uri,
+    projection: Array<String>,
+    selection: String,
+    args: Array<String>,
+    order: String,
+): Cursor? {
+    if (limit < Int.MAX_VALUE) {
+        try {
+            return query(uri, projection, selection, args, "$order LIMIT $limit")
+        } catch (e: IllegalArgumentException) {
+            // A store that takes no limit: read it in full.
+        } catch (e: SQLException) {
+            // The same.
+        }
+    }
+    return query(uri, projection, selection, args, order)
+}
 
 /** How many rows [uri] holds. Counts them one by one where the provider refuses an aggregate. */
 fun ContentResolver.countRows(
@@ -92,16 +127,34 @@ class ConversationRepository(
     private val mms: MmsStore = MmsStore(resolver),
     private val onDeleted: suspend (threadIds: Set<Long>) -> Unit = {},
     private val hidden: HiddenRepository? = null,
+    /** Lives as long as the app: every screen then follows one list, read once. */
+    scope: CoroutineScope? = null,
 ) {
     private val messages = MessageRepository(resolver, io, mms)
 
-    /** Every chat, hidden ones included and marked: whoever shows them leaves those out. */
-    fun conversations(): Flow<List<Conversation>> =
-        combine(resolver.changes(MMS_SMS), contacts.version, hidden?.items() ?: flowOf(HiddenItems())) { _, _, _ -> }
+    private val chats: Flow<List<Conversation>> =
+        combine(
+            resolver.changes(MMS_SMS),
+            contacts.version.settled(CONTACTS_BURST_MS),
+            hidden?.items() ?: flowOf(HiddenItems()),
+        ) { _, _, _ -> }
             .conflate()
-            .map { loadConversations() }
-            .distinctUntilChanged()
+            .map {
+                try {
+                    loadConversations()
+                } catch (e: SecurityException) {
+                    // Not the default SMS app any more: the last list stays, and nothing new can be read.
+                    latest
+                }
+            }.distinctUntilChanged()
             .flowOn(io)
+            .let { read ->
+                // Kept for a while after the last screen that follows it, so going from one screen to the next reads nothing.
+                if (scope == null) read else read.stateIn(scope, SharingStarted.WhileSubscribed(KEEP_MS), null).filterNotNull()
+            }
+
+    /** Every chat, hidden ones included and marked: whoever shows them leaves those out. */
+    fun conversations(): Flow<List<Conversation>> = chats
 
     /** The list as last loaded, so a chat or profile can show its name and picture on its first frame. */
     @Volatile
@@ -128,6 +181,7 @@ class ConversationRepository(
     }
 
     fun loadConversations(): List<Conversation> {
+        contacts.readAll()
         val result = mutableListOf<Conversation>()
         threads()?.use { c ->
             while (c.moveToNext()) {
@@ -234,6 +288,7 @@ class ConversationRepository(
 
     companion object {
         val MMS_SMS: Uri = "content://mms-sms/".toUri()
+        private const val KEEP_MS = 5_000L
         private val THREADS: Uri = "content://mms-sms/conversations".toUri()
         private val PROJECTION = arrayOf("_id", "date", "recipient_ids", "snippet", "read")
     }

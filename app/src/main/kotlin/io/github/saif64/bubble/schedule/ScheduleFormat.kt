@@ -1,5 +1,7 @@
 package io.github.saif64.bubble.schedule
 
+import android.content.res.Resources
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.Repeat
 import java.time.Instant
 import java.time.ZoneId
@@ -50,3 +52,14 @@ fun scheduleLabel(
         }
     }
 }
+
+/** The words [scheduleLabel] needs; [lowercase] for mid-sentence use ("Sends tomorrow 8:00 AM"). */
+fun scheduleWords(
+    res: Resources,
+    lowercase: Boolean = false,
+) = ScheduleWords(
+    today = res.getString(if (lowercase) R.string.schedule_today_lower else R.string.schedule_today),
+    tomorrow = res.getString(if (lowercase) R.string.schedule_tomorrow_lower else R.string.schedule_tomorrow),
+    every = res.getString(R.string.schedule_every),
+    everyDay = res.getString(R.string.schedule_every_day),
+)

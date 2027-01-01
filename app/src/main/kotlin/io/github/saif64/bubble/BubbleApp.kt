@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -89,13 +90,16 @@ class AppGraph(
     private val app: Application,
 ) {
     val io = Dispatchers.IO
+
+    /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
+    val scope = CoroutineScope(SupervisorJob() + io)
     val contacts = ContactLookup(app)
     private val db = BubbleDatabase.open(app)
 
     /** Hidden chats and messages, and whether they are unlocked (ADR-014). */
     val hidden: HiddenRepository = HiddenRepository(db.hidden(), ::onHiddenChanged)
     val conversations: ConversationRepository =
-        ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted, hidden = hidden)
+        ConversationRepository(app.contentResolver, contacts, io, onDeleted = ::onDeleted, hidden = hidden, scope = scope)
     val messages: MessageRepository = MessageRepository(app.contentResolver, io, onRead = { notifier.cancel(it) }, onDeleted = ::onDeleted)
     val sender = SmsSender(app)
     val sims = Sims(app)
@@ -104,7 +108,7 @@ class AppGraph(
     val threadPrefs = ThreadPrefsRepository(db.threadPrefs())
     val blocks = BlockRepository(db.blockRules())
     val meta = MessageMetaRepository(db.messageMeta())
-    val settings = SettingsRepository(app)
+    val settings = SettingsRepository(app, scope)
     val drafts = db.drafts()
     val scheduler =
         Scheduler(app, db.scheduled(), sender, io, deliveryReports = {
@@ -118,9 +122,6 @@ class AppGraph(
 
     /** Bumped when a new wallpaper photo is saved, so open screens reload it. */
     val wallpaperVersion = MutableStateFlow(0)
-
-    /** Lives as long as the process; receivers use it with goAsync() for work that mustn't block. */
-    val scope = CoroutineScope(SupervisorJob() + io)
 
     private val context: Application = app
 
@@ -202,7 +203,9 @@ class AppGraph(
         withContext(io) {
             indexing = true
             try {
-                app.contentResolver.changes(ConversationRepository.MMS_SMS).debounce(INDEX_DELAY_MS).collect {
+                // The first sync waits for the inbox to be on screen and still: it would only slow the opening down.
+                val changes = app.contentResolver.changes(ConversationRepository.MMS_SMS).withIndex()
+                changes.debounce { (i, _) -> if (i == 0) FIRST_INDEX_DELAY_MS else INDEX_DELAY_MS }.collect {
                     // Leaving the app lets a sync finish: stopping a long first one would only start it over next time.
                     withContext(NonCancellable) { syncIndex() }
                 }
@@ -432,6 +435,7 @@ private fun resultOf(filed: MessageMeta) =
     )
 
 private const val INDEX_DELAY_MS = 500L
+private const val FIRST_INDEX_DELAY_MS = 1_500L
 
 /** Few codes live longer than this, and one that has run out can be sent without a question. */
 private const val CODE_LIFE_MS = 15 * 60 * 1000L

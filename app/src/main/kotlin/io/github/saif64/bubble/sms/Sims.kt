@@ -13,6 +13,12 @@ data class Sim(
     val label: String,
 )
 
+/** "SIM 1 · GP", or "SIM 1" while Android has no name for the network, as with no signal. */
+fun simLabel(
+    slot: Int,
+    carrier: CharSequence?,
+) = if (carrier.isNullOrBlank()) "SIM $slot" else "SIM $slot · $carrier"
+
 class Sims(
     private val context: Context,
 ) {
@@ -20,7 +26,7 @@ class Sims(
         if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val infos = context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty()
         return infos.sortedBy { it.simSlotIndex }.map {
-            Sim(it.subscriptionId, it.simSlotIndex + 1, "SIM ${it.simSlotIndex + 1} · ${it.carrierName}")
+            Sim(it.subscriptionId, it.simSlotIndex + 1, simLabel(it.simSlotIndex + 1, it.carrierName))
         }
     }
 

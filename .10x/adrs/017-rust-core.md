@@ -1,6 +1,6 @@
 # ADR-017: The text reading and the MMS codec are in Rust
 
-**Status:** Accepted
+**Status:** Accepted; "The UI stays in Compose" superseded by ADR-018
 **Date:** 2026-12-30
 **Feature:** v3
 **Supersedes:** "no Rust/JNI" in ADR-001, and the language of ADR-006
@@ -20,6 +20,10 @@ provider, notifications and widgets have no Rust API, so a Kotlin app remains wh
   already treat as "nothing found". Nothing is logged, since the input is somebody's messages.
 - **Two crates:** `fancy-regex` (the patterns use look-around, which `regex` lacks) and `jni-sys` (the JNI types). Exact
   versions, a committed lock file, `--locked` builds. OSV lists no known vulnerability in any of the 13 crates in the lock file.
+- **No text holds it up.** Anyone can send 39,000 characters, and an MMS more. Readings stop at the longest SMS, and a
+  pattern begins with something a text can't be full of by accident: one that began with `\s+` took 4.4 s for blank lines.
+- **`fancy-regex` without `std`.** With it, each pattern keeps up to nine sets of working memory, chosen by thread; without
+  it, as many as threads that read at once.
 - **The build:** Gradle runs `cargo` for arm64, armv7 and x86_64, and for this computer so the JVM tests run the real code.
   Rust, its targets and the NDK are pinned. Libraries are laid out for 16 KB pages and hold no path of the build computer.
 - **`fancy-regex`'s `seek` is on.** Without it Rust was about twice as slow as Android's own regex. The crate calls it
@@ -35,6 +39,10 @@ On an Android 17 emulator (arm64), microseconds per text:
 | Receipt | 22 | 2.9 | Fees | 37 | 5.1 |
 | Money with a person | 79 | 12.4 | Bangla by sound | 16 | 2.8 |
 
+Native memory on an Android 16 emulator with 22,000 texts, one fresh install of each: at most 84 MB while the texts are
+filed for the first time with the Kotlin readers, 35 MB with Rust, 25 MB without `std`. Opening after that: about 30, 18
+and 18 MB.
+
 Calls that did almost nothing now pay for the trip: digits 0.07 → 0.61, a sender 0.9 → 6.7 for nine questions. Cold start
 and scrolling did not change: 138 ms and 135 ms, and about 2 ms of UI thread per frame (p99) in both.
 
@@ -48,7 +56,7 @@ before it loads a font. The price would be TalkBack, the keyboard, Bangla text s
 |---|---|
 | Rust UI (Slint, egui, own drawing) | Above |
 | UniFFI or the `jni` crate | Generated Kotlin and JNA, or more crates, for one function |
-| Smaller code (`opt-level` "s" or "z") | 0.3 MB less on arm64, for the part that is meant to be fast |
+| Smaller code (`opt-level` "s" or "z") | 0.3 MB less on arm64, for the part that is meant to be fast. Since ADR-018 Bubble's own code is built so, the text search isn't |
 | Leaving x86_64 out | Chromebooks and emulators need it |
 
 ## Consequences

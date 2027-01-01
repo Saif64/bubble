@@ -1,13 +1,12 @@
 package io.github.saif64.bubble.search
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.ConversationRepository
 import io.github.saif64.bubble.data.HiddenRepository
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.design.listTime
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.smart.normalizeDigits
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,7 +14,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
@@ -29,11 +30,13 @@ class SearchViewModel(
     private val yesterday: String,
     io: CoroutineDispatcher,
 ) : ViewModel() {
-    val query = TextFieldState()
+    val query = Typed()
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val state: StateFlow<SearchUiState> =
-        snapshotFlow { query.text.toString().trim() }
+        query.words
+            .map { it.text.trim() }
+            .distinctUntilChanged()
             .debounce(DELAY_MS)
             .mapLatest(::search)
             .flowOn(io)

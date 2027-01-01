@@ -12,8 +12,11 @@ import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.smsParts
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
-/** One line of the chat thread, already decided (runs, tails, status lines) so the screen only draws. */
+/**
+ * One line of the chat thread, already decided (runs, tails, status lines) so the screen only draws.
+ */
 sealed interface ChatRow {
     val key: String
 
@@ -85,8 +88,24 @@ data class AmountSpan(
     val minor: Long,
 )
 
-private fun amountIn(m: Message): AmountSpan? =
-    if (m.outgoing) null else MoneyParser.mainAmount(normalizeDigits(m.body))?.let { (range, minor) -> AmountSpan(range, minor) }
+/** What a text's own words hold for its bubble. */
+data class TextRead(
+    val amount: AmountSpan?,
+    val links: List<TextLink>,
+)
+
+private fun readText(m: Message) =
+    TextRead(
+        if (m.outgoing) null else MoneyParser.mainAmount(normalizeDigits(m.body))?.let { (range, minor) -> AmountSpan(range, minor) },
+        linksIn(m.body),
+    )
+
+/** Reads each text once: finding the amounts and links of a few hundred takes far longer than drawing them. */
+class TextReader : (Message) -> TextRead {
+    private val done = ConcurrentHashMap<Pair<Boolean, String>, TextRead>()
+
+    override fun invoke(m: Message) = done.getOrPut(m.outgoing to m.body) { readText(m) }
+}
 
 enum class InfoField { Sent, Received, Delivered, From, To, Parts }
 
@@ -102,7 +121,7 @@ private const val STAMP_GAP_MS = 60 * 60 * 1000L
  * Turns a thread (oldest first) into rows. A run is consecutive messages in one direction; it also ends where a
  * status line or the info card sits under a message, and a failed message is always a run of its own.
  * Reaction texts ("Loved “…”", either way) become badges on the message they quote; [local] adds reactions kept
- * on this phone, by message id.
+ * on this phone, by message id. [read] finds the amount and the links in a text.
  */
 fun chatRows(
     thread: List<Message>,
@@ -115,6 +134,7 @@ fun chatRows(
     locale: Locale = Locale.getDefault(),
     local: Map<Long, String> = emptyMap(),
     reminded: Set<Long> = emptySet(),
+    read: (Message) -> TextRead = ::readText,
 ): List<ChatRow> {
     val reactions = HashMap(local)
     val messages = mutableListOf<Message>()
@@ -139,6 +159,7 @@ fun chatRows(
         val endsRun =
             next == null || next.date - m.date > STAMP_GAP_MS || next.outgoing != m.outgoing || hasLineUnder(m) ||
                 next.status == MessageStatus.Failed
+        val found = read(m)
         rows +=
             ChatRow.Bubble(
                 m.id,
@@ -150,8 +171,8 @@ fun chatRows(
                 reaction = reactions[m.id],
                 attachments = m.attachments,
                 downloadable = m.downloadable,
-                amount = amountIn(m),
-                links = linksIn(m.body),
+                amount = found.amount,
+                links = found.links,
                 reminded = m.id in reminded,
             )
         when {

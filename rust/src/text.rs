@@ -105,6 +105,13 @@ pub fn utf16(text: &str, at: usize) -> i64 {
     text[..at].encode_utf16().count() as i64
 }
 
+/// The length of [text] as Kotlin counts it, but at most [limit]: a long text can hold thousands of codes and of words for
+/// one, and the way between every two is measured.
+pub fn length_up_to(text: &str, limit: usize) -> usize {
+    // No UTF-16 unit takes more than three bytes here.
+    if text.len() > 3 * limit { limit } else { text.encode_utf16().take(limit).count() }
+}
+
 pub fn is_digit(c: char) -> bool {
     c.is_ascii_digit() || ('০'..='৯').contains(&c)
 }
@@ -112,9 +119,10 @@ pub fn is_digit(c: char) -> bool {
 patterns! {
     LETTER = exact(r"\p{L}");
 
-    // "Tk. 500", "A/C No. 12" and "incl. VAT" go on, and "Reason: SMS charge" belongs to the debit before it.
+    // "Tk. 500", "A/C No. 12" and "incl. VAT" go on, and "Reason: SMS charge" belongs to the debit before it. Beginning at
+    // the full stop keeps the fast scan off blank lines: a text of nothing else took it seconds.
     SENTENCE_END = any_case(
-        r"(?<=[.!?।])(?<!(?<![a-z])(?:tk|bdt|taka|no|a/c|incl)\.)\s+(?!(?:reason|purpose|details?|narration|remarks?|particulars)(?![a-z]))",
+        r"[.!?।](?<!(?<![a-z])(?:tk|bdt|taka|no|a/c|incl)\.)\K\s+(?!(?:reason|purpose|details?|narration|remarks?|particulars)(?![a-z]))",
     );
 }
 
@@ -171,6 +179,7 @@ pub mod tests {
         assert_eq!(start("টাকা", 1), "ট");
         assert_eq!(start("ab", 5), "ab");
         assert_eq!(utf16("😀 5", "😀 ".len()), 3);
+        assert_eq!([length_up_to("😀 টা", 9), length_up_to("😀 টা", 4), length_up_to("টাকাটাকা", 2)], [5, 4, 2]);
     }
 
     #[test]

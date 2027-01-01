@@ -10,9 +10,16 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** What swiping an inbox row does (screen 16). Delete always asks first. */
 enum class SwipeAction { Pin, Read, Mute, Delete, Off }
@@ -88,6 +95,8 @@ private val Context.store: DataStore<Preferences> by preferencesDataStore("setti
 
 class SettingsRepository(
     context: Context,
+    /** Lives as long as the app, for [latest]. */
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val store = context.store
 
@@ -130,6 +139,14 @@ class SettingsRepository(
                         .orEmpty(),
             )
         }
+
+    /**
+     * The settings as last read, null only until the file has been read once. A screen's first frame uses these, so
+     * none is drawn with the defaults and then jumps to what the user chose.
+     */
+    val latest: StateFlow<AppSettings?> =
+        // A file that can't be read mustn't keep the app from opening, or a code from being announced.
+        settings.catch { emit(AppSettings()) }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Changes any settings at once, from their current values. */
     suspend fun update(change: (AppSettings) -> AppSettings) =

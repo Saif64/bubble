@@ -5,7 +5,6 @@ import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
@@ -95,6 +94,8 @@ val rustTargets =
 tasks.withType<CargoBuild>().configureEach {
     crate = rootProject.layout.projectDirectory.dir("rust")
     sources.from(crate.map { rust -> rust.asFileTree.matching { exclude("target") } })
+    // The words on the screens (rust/build.rs).
+    sources.from(layout.projectDirectory.file("src/main/res/values/strings.xml"))
 }
 
 /** The same code for the JVM tests. */
@@ -130,10 +131,7 @@ fun signingValue(env: String, property: String): String? =
 
 android {
     namespace = "io.github.saif64.bubble"
-    // Compose 1.13 needs API 37.1 (a minor SDK release) to compile against.
-    compileSdk {
-        version = release(37) { minorApiLevel = 1 }
-    }
+    compileSdk = 37
 
     ndkVersion = "28.2.13676358"
 
@@ -141,8 +139,8 @@ android {
         applicationId = "io.github.saif64.bubble"
         minSdk = 33
         targetSdk = 37
-        versionCode = 20901
-        versionName = "2.9.1"
+        versionCode = 30000
+        versionName = "3.0.0"
         ndk { abiFilters += rustTargets.keys }
     }
 
@@ -165,7 +163,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -173,10 +171,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
     }
 
     testOptions {
@@ -190,28 +184,17 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.foundation)
-    implementation(libs.compose.material3)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.icons.lucide)
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     // Applies the baseline profiles (ours and the libraries') to a sideloaded install (v2.5.1).
     implementation(libs.profileinstaller)
-    debugImplementation(libs.compose.ui.tooling)
-    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
-    testImplementation(platform(libs.compose.bom))
-    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.roborazzi)
-    testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
 }

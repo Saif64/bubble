@@ -1,11 +1,11 @@
 package io.github.saif64.bubble.newmessage
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import io.github.saif64.bubble.screen.Kind
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,37 +38,38 @@ object NewMessageFixtures {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NewMessageScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
-    @androidx.compose.runtime.Composable
-    private fun MockupScreen() =
-        NewMessageScreen(NewMessageFixtures.mockup, TextFieldState(NewMessageFixtures.QUERY), TextFieldState(NewMessageFixtures.DRAFT), {})
+    private fun snap(
+        state: NewMessageUiState,
+        query: String = "",
+        draft: String = "",
+        fontScale: Float = 1f,
+    ) {
+        val head = state.head(stage.res, Typed.Words(query, 1), Typed.Words(draft, 1))
+        stage.snap(Kind.NewMessage, head, contactsPart(state.contacts), fontScale = fontScale)
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun newMessage_412x915() = compose.snap { MockupScreen() }
+    fun newMessage_412x915() = snap(NewMessageFixtures.mockup, NewMessageFixtures.QUERY, NewMessageFixtures.DRAFT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun newMessage_360x800_font130() = compose.snap(fontScale = 1.3f) { MockupScreen() }
+    fun newMessage_360x800_font130() = snap(NewMessageFixtures.mockup, NewMessageFixtures.QUERY, NewMessageFixtures.DRAFT, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
     fun newMessage_412x915_bangla() =
-        compose.snap {
-            NewMessageScreen(
-                NewMessageUiState(
-                    contacts =
-                        listOf(
-                            ContactItem("আম্মু", "01711000004", "Mobile · GP"),
-                            ContactItem("রাফি ভাই", "01811000005", "Mobile · Robi"),
-                        ),
-                ),
-                TextFieldState(),
-                TextFieldState(),
-                {},
-            )
-        }
+        snap(
+            NewMessageUiState(
+                contacts =
+                    listOf(
+                        ContactItem("আম্মু", "01711000004", "Mobile · GP"),
+                        ContactItem("রাফি ভাই", "01811000005", "Mobile · Robi"),
+                    ),
+            ),
+        )
 
     @Test fun phoneNumbers_areRecognised() {
         assertTrue(isPhoneNumber("+880 1711-000000"))
