@@ -1,0 +1,16 @@
+ScrollView[r] 
+ViewPager[cl] At a glance
+ViewGroup[c] 
+TextView[c] Fri, Jan 1
+TextView[cl] Gmail
+TextView[cl] Photos
+TextView[cl] YouTube
+View[] Home
+TextView[cl] Phone
+TextView[cl] Messages
+TextView[cl] Chrome
+TextView[cl] Bubble
+FrameLayout[cl] Google search
+ImageView[c] Google app
+ImageView[c] Voice search
+ImageButton[c] Google Lens

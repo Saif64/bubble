@@ -1,0 +1,33 @@
+View[c] 
+View[] Back
+TextView[] Appearance
+TextView[] Are we still on for tonight? &#127829;
+TextView[] Yes! 8pm at the usual place
+TextView[] Theme
+TextView[c] Light
+TextView[c] Dark
+TextView[c] Black
+TextView[c] Auto
+TextView[] Accent &amp; my bubbles
+RadioButton[k] Default
+RadioButton[c] Green
+RadioButton[c] Purple
+RadioButton[c] Orange
+RadioButton[c] Teal
+RadioButton[c] Custom
+TextView[] Their bubbles
+RadioButton[k] Their bubbles 1
+RadioButton[c] Their bubbles 2
+RadioButton[c] Their bubbles 3
+RadioButton[c] Their bubbles 4
+TextView[] Text size
+SeekBar[] Text size
+TextView[] High-contrast bubbles
+View[c] 
+View[] High-contrast bubbles
+View[c] 
+TextView[] Chat wallpaper
+TextView[] None
+View[c] 
+TextView[] App icon
+TextView[] Green

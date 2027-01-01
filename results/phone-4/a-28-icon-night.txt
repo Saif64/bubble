@@ -1,0 +1,16 @@
+View[c] 
+View[] Back
+TextView[] App icon
+View[k] 
+TextView[] Green
+View[c] 
+TextView[] Midnight
+View[c] 
+TextView[] Blue
+View[c] 
+TextView[] Purple
+View[c] 
+TextView[] Ocean
+View[c] 
+TextView[] Light
+TextView[] Your home screen may take a moment to update after changing the icon.

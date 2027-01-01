@@ -1,0 +1,13 @@
+View[c] 
+View[c] 
+View[c] 
+TextView[] Photos
+TextView[] MMS
+View[c] 
+TextView[] Camera
+View[c] 
+TextView[] Share a contact
+View[c] 
+TextView[] Quick replies
+View[c] 
+TextView[] Send later

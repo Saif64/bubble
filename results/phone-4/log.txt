@@ -1,0 +1,87 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  !! a filters LookupError(('Hidden',))
+  !! a money LookupError(('Paid services',))
+  !! a typing-night LookupError(('Text message', 'Message'))
+  !! a filters-night LookupError(('Hidden',))
+  !! a money-night LookupError(('Fees this year',))
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  !! b chat LookupError(('Friend 1',))
+  !! b attach LookupError(('Attach',))
+  !! b typing LookupError(('Text message', 'Message'))
+  !! b media LookupError(('Photos &amp; links',))
+!! CRASH b 09-search
+--------- beginning of crash
+E/AndroidRuntime(14831): FATAL EXCEPTION: main
+E/AndroidRuntime(14831): Process: io.github.saif64.bubble, PID: 14831
+E/AndroidRuntime(14831): java.lang.IllegalStateException: Focused makes no sense
+E/AndroidRuntime(14831): 	at z70.e(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:58)
+E/AndroidRuntime(14831): 	at jh.onFocusChange(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:21)
+E/AndroidRuntime(14831): 	at android.view.View.onFocusChanged(View.java:8771)
+E/AndroidRuntime(14831): 	at android.widget.TextView.onFocusChanged(TextView.java:13111)
+E/AndroidRuntime(14831): 	at android.view.View.handleFocusGainInternal(View.java:8427)
+E/AndroidRuntime(14831): 	at android.view.View.requestFocusNoSearch(View.java:15419)
+E/AndroidRuntime(14831): 	at android.view.View.requestFocus(View.java:15393)
+E/AndroidRuntime(14831): 	at android.view.View.requestFocus(View.java:15360)
+E/AndroidRuntime(14831): 	at android.view.View.requestFocus(View.java:15302)
+E/AndroidRuntime(14831): 	at ia.run(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:37)
+E/AndroidRuntime(14831): 	at android.os.Handler.handleCallback(Handler.java:995)
+E/AndroidRuntime(14831): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+E/AndroidRuntime(14831): 	at android.os.Looper.loopOnce(Looper.java:248)
+E/AndroidRuntime(14831): 	at android.os.Looper.loop(Looper.java:338)
+E/AndroidRuntime(14831): 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+E/AndroidRuntime(14831): 	at java.lang.reflect.Method.invoke(Native Method)
+E/AndroidRuntime(14831): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+E/AndroidRuntime(14831): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+  !! b filters LookupError(('Hidden',))
+  !! b money LookupError(('Fees this year',))
+  !! b chat-night LookupError(('Friend 1',))
+  !! b attach-night LookupError(('Attach',))
+  !! b typing-night LookupError(('Text message', 'Message'))
+  !! b media-night LookupError(('Photos &amp; links',))
+!! CRASH b 09-search-night
+--------- beginning of crash
+E/AndroidRuntime(16834): FATAL EXCEPTION: main
+E/AndroidRuntime(16834): Process: io.github.saif64.bubble, PID: 16834
+E/AndroidRuntime(16834): java.lang.IllegalStateException: Focused makes no sense
+E/AndroidRuntime(16834): 	at z70.e(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:58)
+E/AndroidRuntime(16834): 	at jh.onFocusChange(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:21)
+E/AndroidRuntime(16834): 	at android.view.View.onFocusChanged(View.java:8771)
+E/AndroidRuntime(16834): 	at android.widget.TextView.onFocusChanged(TextView.java:13111)
+E/AndroidRuntime(16834): 	at android.view.View.handleFocusGainInternal(View.java:8427)
+E/AndroidRuntime(16834): 	at android.view.View.requestFocusNoSearch(View.java:15419)
+E/AndroidRuntime(16834): 	at android.view.View.requestFocus(View.java:15393)
+E/AndroidRuntime(16834): 	at android.view.View.requestFocus(View.java:15360)
+E/AndroidRuntime(16834): 	at android.view.View.requestFocus(View.java:15302)
+E/AndroidRuntime(16834): 	at ia.run(r8-map-id-b83b23fdaaef5255d08bbb4fab4d1f528407764726c9b22c3f469352ca893d09:37)
+E/AndroidRuntime(16834): 	at android.os.Handler.handleCallback(Handler.java:995)
+E/AndroidRuntime(16834): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+E/AndroidRuntime(16834): 	at android.os.Looper.loopOnce(Looper.java:248)
+E/AndroidRuntime(16834): 	at android.os.Looper.loop(Looper.java:338)
+E/AndroidRuntime(16834): 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+E/AndroidRuntime(16834): 	at java.lang.reflect.Method.invoke(Native Method)
+E/AndroidRuntime(16834): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+E/AndroidRuntime(16834): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+  !! b filters-night LookupError(('Hidden',))
+  !! b money-night LookupError(('Fees this year',))

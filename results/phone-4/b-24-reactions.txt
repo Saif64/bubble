@@ -1,0 +1,5 @@
+View[] Reactions
+Button[c] Back
+Button[c] Send as text
+Button[c] Keep on this phone
+View[] Sent as text, a reaction reads like Loved “See you at 8”. iPhones show it as a tapback, and Bubble show

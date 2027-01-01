@@ -1,0 +1,26 @@
+Button[c] Edit
+Button[c] Filter
+Button[c] Settings
+Button[cs] For you
+Button[c] People
+Button[c] Money
+ScrollView[r] 
+ScrollView[r] 
+Button[c] BRAC BANK, ••7890 · 4:46 PM, ৳36,392.50
+Button[c] UCB, 11:38 AM, ৳17,409.10
+Button[c] See all 10 in Money
+View[cl] +8801710253408, Unknown senders · 4:59 PM, 1 new, the problem let way please check birthday file see 
+View[] Needs a reply
+Button[c] +8801710586006, 4:59 PM, on at see you call come that time get that will happy what?
+Button[c] Mark as done
+Button[c] +8801710285084, 4:58 PM, what ok the the birthday at
+Button[c] Mark as done
+Button[c] +8801710760224, 4:58 PM, what that you the it you I
+Button[c] Mark as done
+View[] Coming up
+Button[c] Thu, 14, Google108, Ends in 13 days
+Button[c] Remind me
+Button[c] Thu, 14, GP120
+Button[c] Remind me
+Button[c] Search messages
+Button[c] New message
