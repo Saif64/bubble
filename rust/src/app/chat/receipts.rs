@@ -365,16 +365,18 @@ impl Chat {
             perforation(ui, inside);
             let named = r.name.chars().any(char::is_alphabetic);
             let party = if r.incoming == Some(true) { words::RECEIPT_FROM } else { words::RECEIPT_TO };
+            // A name is in the title already.
+            let other = if named { "" } else { r.party.as_str() };
             let all = [
-                (words::RECEIPT_DUE, &r.due),
+                (words::RECEIPT_DUE, r.due.as_str()),
                 (words::RECEIPT_BALANCE, &r.balance),
                 (words::RECEIPT_FEE, &r.fee),
-                (party, if named { &r.fee } else { &r.party }),
+                (party, other),
                 (words::RECEIPT_ACCOUNT, &r.account),
                 (words::RECEIPT_TRX, &r.trx),
             ];
-            let shown = all.iter().enumerate().filter(|(i, (_, v))| !v.is_empty() && !(*i == 3 && named));
-            facts(ui, &shown.map(|(_, (label, value))| (*label, (*value).clone())).collect::<Vec<_>>());
+            let shown = all.iter().filter(|(_, value)| !value.is_empty());
+            facts(ui, &shown.map(|(label, value)| (*label, (*value).to_owned())).collect::<Vec<_>>());
             ui.row(st().wide().gap(pt(8.0)).mid(), |ui| {
                 let share =
                     change(ui, move |chat, _| chat.page = Some(Open::Share { id, balance: false, account: false, reference: true }));

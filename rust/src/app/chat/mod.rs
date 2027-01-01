@@ -107,6 +107,8 @@ pub struct Chat {
     opened: Option<i64>,
     /// The receipts' own page over them.
     page: Option<pages::Open>,
+    /// The one that fades out.
+    closing: Option<pages::Open>,
 }
 
 fn act(ui: &Ui, what: Said, values: Vec<Val>) -> Act {
@@ -336,8 +338,8 @@ impl Chat {
             let yes = act(ui, Said::ConfirmDelete, vec![]);
             kit::confirm(ui, words::CHAT_DELETE_MESSAGE, words::CHAT_DELETE_ACTION, words::ACTION_CANCEL, yes, dismiss);
         }
-        if let (Some(page), Some(money)) = (&self.page, self.receipts()) {
-            self.receipt_page(ui, page, money);
+        if let Some(money) = self.receipts() {
+            self.receipt_page(ui, money);
         }
         let h = &self.head;
         // Scheduled texts are plain SMS.

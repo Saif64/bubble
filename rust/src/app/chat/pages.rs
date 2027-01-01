@@ -31,7 +31,7 @@ pub const RANGES: [i64; 3] = [7, 30, 90];
 pub const SHARED: u64 = hash::name("share.card");
 
 fn close(ui: &Ui) -> Act {
-    change(ui, |chat, _| chat.page = None)
+    change(ui, |chat, _| chat.closing = chat.page.take())
 }
 
 /// A page's card: the receipts' surface, 16 in from the sides.
@@ -41,10 +41,16 @@ fn page_card(ui: &mut Ui, pad: f32, inside: impl FnOnce(&mut Ui)) {
 }
 
 impl Chat {
-    pub(super) fn receipt_page(&self, ui: &mut Ui, page: &Open, money: &Money) {
-        ui.backs.push(close(ui));
-        let come = ui.entrance(ui.own(hash::name("receipt.page")), Spec::SCREEN);
-        let moved = Moved { x: (1.0 - come) * ui.env.w / 6.0, alpha: come.clamp(0.0, 1.0), ..Moved::default() };
+    /// The page over the receipts: it slides in, and fades where it is when it closes.
+    pub(super) fn receipt_page(&self, ui: &mut Ui, money: &Money) {
+        let come = ui.to(ui.own(hash::name("receipt.page")), if self.page.is_some() { 1.0 } else { 0.0 }, Spec::SCREEN);
+        let Some(page) = self.page.as_ref().or(self.closing.as_ref().filter(|_| come > 0.0)) else { return };
+        let mut aside = 0.0;
+        if self.page.is_some() {
+            ui.backs.push(close(ui));
+            aside = (1.0 - come) * ui.env.w / 6.0;
+        }
+        let moved = Moved { x: aside, alpha: come.clamp(0.0, 1.0), ..Moved::default() };
         ui.stack(st().full().over().covers().solid().plain().moved(moved), |ui| match (page, &money.summary) {
             (Open::Trail { range }, Some(s)) => trail(ui, s, *range),
             (Open::Places, Some(s)) => places(ui, s),
@@ -251,7 +257,7 @@ fn places(ui: &mut Ui, s: &Summary) {
                     let name = p.name.clone();
                     let pick = change(ui, move |chat, _| {
                         chat.filter = Filter::Place(name.clone());
-                        chat.page = None;
+                        chat.closing = chat.page.take();
                     });
                     ui.col(st().wide().click(pick).role(Role::Button).px2(pt(14.0), pt(12.0)), |ui| {
                         ui.row(st().wide().gap(pt(12.0)).mid(), |ui| {

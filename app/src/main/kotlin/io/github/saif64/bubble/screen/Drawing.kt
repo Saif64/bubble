@@ -2,7 +2,6 @@ package io.github.saif64.bubble.screen
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -55,7 +54,7 @@ internal class Drawing(
     private val whole = Rect()
     private val path = Path()
     private val corners = FloatArray(8)
-    private val blurs = HashMap<Float, BlurMaskFilter>()
+    private val shadows = Shadows()
 
     /** The layer being drawn. */
     private var open: Layer? = null
@@ -208,12 +207,7 @@ internal class Drawing(
 
             SHADOW -> {
                 box()
-                val radius = float()
-                val blur = float()
-                brush(int(), 0f)
-                paint.maskFilter = blurs.getOrPut(blur) { BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }
-                canvas.drawRoundRect(box, radius, radius, paint)
-                paint.maskFilter = null
+                shadows.draw(canvas, box, float(), float(), int())
             }
 
             LAYER -> {
