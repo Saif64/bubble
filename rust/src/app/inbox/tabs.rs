@@ -176,7 +176,7 @@ impl Inbox {
         let gone = ui.known::<Listed>(hash::add(ui.route, name)).map_or(0.0, Listed::scrolled);
         let melt = (gone / ui.env.raw(strip)).clamp(0.0, 1.0);
         let lay =
-            Lay { count: pieces.len(), before: ui.px(pt(6.0)), after: ui.env.bottom + ui.px(UNDER_BAR), gap: 0.0, up: false, lively: true };
+            Lay { count: pieces.len(), before: ui.px(pt(6.0)), after: ui.env.bottom + ui.px(UNDER_BAR), lively: true, ..Lay::default() };
         ui.list(name, st().full().melt(strip, melt), lay, |i| pieces[i].key(), |ui, i| self.piece(ui, tab, home, &pieces[i]));
     }
 

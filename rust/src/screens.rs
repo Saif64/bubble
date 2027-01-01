@@ -88,7 +88,7 @@ mod tests {
     }
 
     fn inbox(phone: Phone, page: &Inbox) -> Screens {
-        let mut screens = open(Box::new(Paper), phone, 1, page.state());
+        let mut screens = open(Box::new(Paper), phone, 1, vec![page.state()]);
         screens.frame(0.0);
         screens
     }

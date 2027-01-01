@@ -1,7 +1,7 @@
 //! Touches: which piece is under the finger, and whether it is tapped, held, dragged or scrolled.
 
 use super::anim::Time;
-use super::build::{Axis, Kind, NONE, Order, Ui, buzz};
+use super::build::{Axis, Kind, NONE, Order, Ui, buzz, corner};
 use super::style::Touch;
 use super::{Act, App};
 use std::rc::Rc;
@@ -393,6 +393,7 @@ impl Ui {
                         self.fingers.ripples.push(Ripple { id: u.id, x, y, since: now, up: None });
                     }
                     self.lift_marks(now);
+                    self.tapped = Some(u.id);
                     let taken = touch.click_at.is_some_and(|on| on(app, self, (x - u.x) / u.scale, (y - u.y) / u.scale));
                     if let Some(act) = touch.click.filter(|_| !taken) {
                         (act.0)(app, self);
@@ -415,6 +416,15 @@ impl Ui {
             Hold::Scrolling { id, up, from, .. } => self.throw(id, from, 0.0, up),
             _ => {}
         }
+    }
+
+    /// The byte of the text called [name] under a point of the piece being tapped.
+    pub fn letter_in(&mut self, name: u64, x: f32, y: f32) -> Option<usize> {
+        let tapped = self.tapped?;
+        let place = |id: u64| self.nodes.iter().position(|n| n.id == id).map(|ix| corner(&self.nodes, ix as u32));
+        let (from, to) = (place(tapped)?, place(name)?);
+        let Kind::Text { words, laid, .. } = &self.nodes.iter().find(|n| n.id == name)?.kind else { return None };
+        self.host.letter_at(laid.id, &words.text, x + from.0 - to.0, y + from.1 - to.1)
     }
 
     /// Does what a tap on [id] does, for a screen reader or a keyboard. False when there is nothing like that.

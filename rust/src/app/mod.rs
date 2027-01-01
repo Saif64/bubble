@@ -1,8 +1,11 @@
 //! Bubble's screens. Kotlin reads the texts and says what there is to show; this shows it, and says what was tapped.
 
+pub mod chat;
+pub mod composer;
 pub mod inbox;
 pub mod kit;
 pub mod look;
+pub mod sheets;
 
 /// Every word on the screens, from Android's `strings.xml` (`build.rs`).
 #[allow(dead_code)]
@@ -31,6 +34,7 @@ pub enum Page {
     /// Nothing to show yet.
     Blank,
     Inbox(Box<inbox::Inbox>),
+    Chat(Box<chat::Chat>),
 }
 
 /// One screen giving way to another.
@@ -390,6 +394,7 @@ impl Page {
     fn new(kind: i64) -> Page {
         match kind {
             1 => Page::Inbox(Box::default()),
+            5 => Page::Chat(Box::default()),
             _ => Page::Blank,
         }
     }
@@ -398,6 +403,7 @@ impl Page {
         match self {
             Page::Blank => Some(()),
             Page::Inbox(page) => page.read(a),
+            Page::Chat(page) => page.read(a),
         }
     }
 
@@ -405,6 +411,7 @@ impl Page {
         match self {
             Page::Blank => {}
             Page::Inbox(page) => page.view(ui),
+            Page::Chat(page) => page.view(ui),
         }
     }
 }

@@ -6,6 +6,8 @@ use crate::ui::build::{Field, Host};
 use crate::ui::text::{Ask, Laid};
 use crate::wire::Answer;
 
+pub mod chat;
+
 /// What crosses from Kotlin, in the order it is written.
 pub enum To {
     Null,
@@ -37,6 +39,12 @@ impl From<&str> for To {
 impl<T: Into<To>> From<Option<T>> for To {
     fn from(value: Option<T>) -> To {
         value.map_or(To::Null, Into::into)
+    }
+}
+
+impl From<String> for To {
+    fn from(text: String) -> To {
+        To::T(text)
     }
 }
 
@@ -90,8 +98,8 @@ pub struct Phone {
 pub const PHONE: Phone = Phone { w: 412.0, h: 915.0, density: 3.0, font_scale: 1.0, night: true, pace: 0.0 };
 pub const PHONE_SMALL: Phone = Phone { w: 360.0, h: 800.0, density: 2.0, font_scale: 1.3, night: true, pace: 0.0 };
 
-/// The screens on [phone], with one page on them.
-pub fn open(host: Box<dyn Host>, phone: Phone, kind: i64, state: To) -> Screens {
+/// The screens on [phone], with one page on them, told each of [states].
+pub fn open(host: Box<dyn Host>, phone: Phone, kind: i64, states: Vec<To>) -> Screens {
     let mut screens = Screens::new(host);
     let t = |v: f32| To::N((v * 1000.0) as i64);
     let scale = (phone.w.min(phone.h) / 300.0).clamp(1.0, 1.3);
@@ -102,7 +110,9 @@ pub fn open(host: Box<dyn Host>, phone: Phone, kind: i64, state: To) -> Screens 
     assert!(screens.tell(Tell::Window as i32, &window.bytes()));
     assert!(screens.tell(Tell::Choices as i32, &all![phone.night, 3, Option::<i64>::None, 0, false, 1000].bytes()));
     assert!(screens.tell(Tell::Stack as i32, &To::List(vec![all!["page", kind]]).bytes()));
-    assert!(screens.tell(Tell::State as i32, &all!["page", state].bytes()), "the page can't be read");
+    for state in states {
+        assert!(screens.tell(Tell::State as i32, &all!["page", state].bytes()), "the page can't be read");
+    }
     screens
 }
 

@@ -52,6 +52,11 @@ impl<'a> Args<'a> {
     }
 }
 
+/// A value that may be missing: a flag, and the value after it.
+pub fn maybe<T>(a: &mut Args, read: impl FnOnce(&mut Args) -> Option<T>) -> Option<Option<T>> {
+    if a.flag()? { read(a).map(Some) } else { Some(None) }
+}
+
 /// Writes an answer.
 #[derive(Default)]
 pub struct Answer(pub Vec<u8>);

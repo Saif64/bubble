@@ -1,6 +1,6 @@
 //! What the inbox shows, as `InboxWire.kt` writes it.
 
-use crate::wire::Args;
+use crate::wire::{Args, maybe};
 
 #[derive(Clone, Default, Debug)]
 pub struct Item {
@@ -162,11 +162,6 @@ pub struct Inbox {
     pub home: Option<Home>,
     /// Hiding was asked for on a phone without a lock.
     pub asking: bool,
-}
-
-/// A value that may be missing: a flag, and the value after it.
-fn maybe<T>(a: &mut Args, read: impl FnOnce(&mut Args) -> Option<T>) -> Option<Option<T>> {
-    if a.flag()? { read(a).map(Some) } else { Some(None) }
 }
 
 fn item(a: &mut Args) -> Option<Item> {

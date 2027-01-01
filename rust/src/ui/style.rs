@@ -153,11 +153,13 @@ pub struct Moved {
     pub pivot: (f32, f32),
     /// Nothing inside overlaps, so it can be faded piece by piece, without a layer of its own.
     pub flat: bool,
+    /// Out of focus, by this many dp.
+    pub blur: f32,
 }
 
 impl Default for Moved {
     fn default() -> Self {
-        Moved { x: 0.0, y: 0.0, scale: 1.0, scale_y: 1.0, alpha: 1.0, sink: 0.0, pivot: (0.5, 0.5), flat: false }
+        Moved { x: 0.0, y: 0.0, scale: 1.0, scale_y: 1.0, alpha: 1.0, sink: 0.0, pivot: (0.5, 0.5), flat: false, blur: 0.0 }
     }
 }
 

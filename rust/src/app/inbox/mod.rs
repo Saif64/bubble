@@ -184,9 +184,8 @@ impl Inbox {
             count: 2 + s.chats.len() + usize::from(empty),
             before: env.top,
             after: env.bottom + env.px(UNDER_BAR),
-            gap: 0.0,
-            up: false,
             lively: true,
+            ..Lay::default()
         };
         let key = |i: usize| match i {
             0 => hash::name("bar"),

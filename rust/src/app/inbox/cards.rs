@@ -173,7 +173,7 @@ fn code_ticket(ui: &mut Ui, ticket: &Ticket) {
             ui.text(stays, ty(sp(12.0), ink.fade(0.8)).semi(), st().mt(pt(6.0)));
         });
         let (w, h) = (ui.env.raw(pt(2.0)), ui.env.raw(pt(96.0)));
-        let tear = Mark::Line { from: (w / 2.0, 0.0), to: (w / 2.0, h), width: w, color: ink.fade(0.3), dash: w * 3.0 };
+        let tear = Mark::Line { from: (w / 2.0, 0.0), to: (w / 2.0, h), width: w, color: ink.fade(0.3), dash: (w * 3.0, w * 3.0) };
         ui.draw(st().px(w, h), vec![tear]);
         copy_or_delete(ui, ticket);
     });

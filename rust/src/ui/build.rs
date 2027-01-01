@@ -124,7 +124,8 @@ pub enum Mark {
         to: (f32, f32),
         width: f32,
         color: Color,
-        dash: f32,
+        /// How long its dashes are, and the room between them; 0 draws it whole.
+        dash: (f32, f32),
     },
     /// A box with round corners; a [width] of 0 fills it.
     Round {
@@ -208,6 +209,18 @@ pub struct Ui {
     /// To be done once the tree is made.
     pub later: Vec<Act>,
     pub look: Look,
+    /// Pieces whose size or place the tree itself depends on, as they were last.
+    watched: Map<Watched>,
+    /// The piece a tap is being given to.
+    pub(super) tapped: Option<u64>,
+}
+
+/// x y w h in the window, and whether its place matters or only its size.
+#[derive(Default)]
+struct Watched {
+    at: [f32; 4],
+    place: bool,
+    used: u64,
 }
 
 pub struct PictureState {
@@ -228,6 +241,8 @@ pub enum Order {
     HideKeyboard,
     /// Forgets a picture.
     Drop(i32),
+    /// Makes a picture of a layer, by its number, for the screen to share.
+    Picture(i32),
 }
 
 /// Android's `HapticFeedbackConstants`.
@@ -267,6 +282,8 @@ impl Ui {
             backs: Vec::new(),
             later: Vec::new(),
             look: crate::app::look::LIGHT,
+            watched: Map::default(),
+            tapped: None,
         }
     }
 
@@ -294,6 +311,45 @@ impl Ui {
                 moved.y += std::mem::take(&mut moved.sink) * n.h;
             }
         }
+        for (id, watched) in &mut self.watched {
+            let Some(ix) = self.nodes.iter().position(|n| n.id == *id).filter(|_| watched.used == self.frame) else { continue };
+            let mut at = [0.0, 0.0, self.nodes[ix].w, self.nodes[ix].h];
+            if watched.place {
+                (at[0], at[1]) = corner(&self.nodes, ix as u32);
+            }
+            if at.iter().zip(&watched.at).any(|(a, b)| (a - b).abs() > 0.5) {
+                watched.at = at;
+                self.again = true;
+            }
+        }
+    }
+
+    /// Asks for a picture of the piece called [id], which has to be a layer of its own.
+    pub fn picture_of(&mut self, id: u64) {
+        if let Some(layer) = self.painter.layer_of(id) {
+            self.orders.push(Order::Picture(layer));
+        }
+    }
+
+    /// The name of a piece of the open screen, for [Self::named].
+    pub fn own(&self, name: u64) -> u64 {
+        hash::add(self.route, name)
+    }
+
+    /// How big the piece called [id] is. The tree is made once more when it turns out to be another size.
+    pub fn size_of_piece(&mut self, id: u64) -> (f32, f32) {
+        let frame = self.frame;
+        let watched = self.watched.entry(id).or_default();
+        watched.used = frame;
+        (watched.at[2], watched.at[3])
+    }
+
+    /// Where the piece called [id] is in the window: x y w h.
+    pub fn place_of(&mut self, id: u64) -> [f32; 4] {
+        let frame = self.frame;
+        let watched = self.watched.entry(id).or_default();
+        (watched.used, watched.place) = (frame, true);
+        watched.at
     }
 
     fn add(&mut self, id: u64, s: Style, kind: Kind) -> u32 {
@@ -601,6 +657,7 @@ impl Ui {
     pub fn tidy(&mut self) {
         let frame = self.frame;
         self.moving.retain(|_, m| m.used + 1 >= frame);
+        self.watched.retain(|_, w| w.used + 1 >= frame);
         self.texts.tidy(frame);
         // Pictures not on screen stay while they are few: 24 MB, the longest unseen going first.
         const MOST: f32 = 24.0 * 1024.0 * 1024.0;
@@ -624,4 +681,16 @@ impl Ui {
     pub fn px(&self, dp: f32) -> f32 {
         self.env.px(dp)
     }
+}
+
+/// A piece's corner in the window, as it is drawn.
+pub(super) fn corner(nodes: &[Node], ix: u32) -> (f32, f32) {
+    let (mut x, mut y, mut at) = (0.0, 0.0, ix);
+    while at != NONE {
+        let n = &nodes[at as usize];
+        let m = n.s.moved.unwrap_or_default();
+        (x, y) = (x + n.x + m.x, y + n.y + m.y);
+        at = n.parent;
+    }
+    (x, y)
 }

@@ -42,7 +42,7 @@ enum Op {
     Picture,
     /// picture, outline, x y w h, its own size
     PictureIn,
-    /// from, to, width, colour, dash
+    /// from, to, width, colour, dash and the room after it
     Line,
     /// field, x y
     Field,
@@ -55,8 +55,8 @@ enum Op {
 }
 
 /// Where a layer is, and how it is drawn: x y w h, moved by x y, scaled by x y, round x y, opacity, and 1 when nothing
-/// inside overlaps.
-type Place = [f32; 12];
+/// inside overlaps, and blurred by so many pixels.
+type Place = [f32; 13];
 
 #[derive(Default)]
 struct Layer {
@@ -104,6 +104,11 @@ const ROOT: u64 = 1;
 impl Painter {
     pub fn flying(&self, hero: u64) -> bool {
         self.flights.contains_key(&hero)
+    }
+
+    /// The number of the layer a piece is drawn in, once it was.
+    pub fn layer_of(&self, id: u64) -> Option<i32> {
+        self.layers.get(&id).map(|l| l.number)
     }
 
     fn number(&mut self, id: u64) -> i32 {
@@ -320,7 +325,7 @@ impl Ui {
         let mut sheet = Sheet { ops: self.painter.buffer(), inside: Vec::new() };
         self.body(0, Frame { x: 0.0, y: 0.0, w: self.env.w, h: self.env.h }, &mut sheet, (0.0, 0.0));
         self.land(&mut sheet);
-        let place = [0.0, 0.0, self.env.w, self.env.h, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0];
+        let place = [0.0, 0.0, self.env.w, self.env.h, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0];
         let frame = self.frame;
         self.painter.keep(ROOT, sheet.ops, place, sheet.inside, frame);
     }
@@ -344,8 +349,9 @@ impl Ui {
         let corner = (at.0 + f.x + m.x, at.1 + f.y + m.y);
         let mut own = Sheet { ops: self.painter.buffer(), inside: Vec::new() };
         self.body(ix, Frame { x: 0.0, y: 0.0, ..f }, &mut own, corner);
-        let Moved { x, y, scale, scale_y, alpha, pivot, flat, .. } = m;
-        let place = [f.x, f.y, f.w, f.h, x, y, scale, scale_y, pivot.0 * f.w, pivot.1 * f.h, alpha, f32::from(u8::from(flat))];
+        let Moved { x, y, scale, scale_y, alpha, pivot, flat, blur, .. } = m;
+        let (flat, blur) = (f32::from(u8::from(flat)), self.env.raw(blur));
+        let place = [f.x, f.y, f.w, f.h, x, y, scale, scale_y, pivot.0 * f.w, pivot.1 * f.h, alpha, flat, blur];
         let frame = self.frame;
         self.painter.keep(id, own.ops, place, own.inside, frame);
         if let Some(hero) = hero
@@ -526,7 +532,7 @@ impl Ui {
                 put(ops, Op::Line);
                 floats(ops, &[f.x + from.0, f.y + from.1, f.x + to.0, f.y + to.1, *width]);
                 ops.push(color.0);
-                floats(ops, &[*dash]);
+                floats(ops, &[dash.0, dash.1]);
             }
             Mark::Round { x, y, w, h, radius, color, width } => {
                 put(ops, Op::Round);
@@ -651,7 +657,7 @@ impl Ui {
         for (id, y, h, alpha) in ghosts {
             self.painter.hold(id, frame);
             if let Some(layer) = self.painter.layers.get_mut(&id) {
-                let place = [0.0, y, w, h, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, alpha.clamp(0.0, 1.0), 0.0];
+                let place = [0.0, y, w, h, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, alpha.clamp(0.0, 1.0), 0.0, 0.0];
                 if layer.place != place {
                     (layer.place, layer.replace) = (place, true);
                 }
@@ -672,7 +678,7 @@ impl Ui {
                     continue;
                 }
                 let (sx, sy) = if flight.words { (place[3] / h, place[3] / h) } else { (place[2] / w, place[3] / h) };
-                let place = [place[0], place[1], w, h, 0.0, 0.0, sx, sy, 0.0, 0.0, alpha, 0.0];
+                let place = [place[0], place[1], w, h, 0.0, 0.0, sx, sy, 0.0, 0.0, alpha, 0.0, 0.0];
                 if layer.place != place {
                     (layer.place, layer.replace) = (place, true);
                 }
@@ -749,6 +755,7 @@ impl Ui {
                 Order::Focus(name) => (1, (name ^ name >> 32) as u32),
                 Order::HideKeyboard => (2, 0),
                 Order::Drop(id) => (3, id as u32),
+                Order::Picture(layer) => (4, layer as u32),
             };
             out.extend([kind, value]);
         }

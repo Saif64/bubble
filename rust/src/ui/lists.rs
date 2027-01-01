@@ -107,6 +107,9 @@ pub struct Listed {
     thrown: Option<Thrown>,
     glide: Option<(Motion, f32)>,
     goal: Option<(u64, bool)>,
+    /// How far its few rows lie from where rows begin.
+    lift: f32,
+    version: u64,
     w: f32,
     h: f32,
     pub at_start: bool,
@@ -132,6 +135,8 @@ impl Default for Listed {
             thrown: None,
             glide: None,
             goal: None,
+            lift: 0.0,
+            version: 0,
             w: 0.0,
             h: 0.0,
             at_start: true,
@@ -192,6 +197,13 @@ impl Listed {
     }
 }
 
+impl Ui {
+    /// The list called [id] on screen [self.route], also before it was ever shown.
+    pub fn listed_or_new(&mut self, id: u64) -> &mut Listed {
+        self.lasting::<Listed>(id)
+    }
+}
+
 /// How a list is set out. Lengths are in pixels.
 pub struct Lay {
     pub count: usize,
@@ -201,8 +213,18 @@ pub struct Lay {
     pub gap: f32,
     /// The first row is at the bottom, as in a chat.
     pub up: bool,
+    /// Too few rows to fill it lie at the other end: the top, in a chat.
+    pub far: bool,
     /// Rows slide to a new place, and fade in and out.
     pub lively: bool,
+    /// Goes up when the rows are others; 0 when nobody counts.
+    pub version: u64,
+}
+
+impl Default for Lay {
+    fn default() -> Self {
+        Lay { count: 0, before: 0.0, after: 0.0, gap: 0.0, up: false, far: false, lively: false, version: 0 }
+    }
 }
 
 struct Made {
@@ -262,7 +284,10 @@ impl Ui {
                     state.glide = Some((glide, 0.0));
                     self.busy = true;
                 } else {
-                    (state.first, state.off, state.due) = (i, 0.0, 0.0);
+                    // At the top, where a reader looks for it.
+                    let off = if lay.up { h - lay.before - lay.after - make(self, i).h } else { 0.0 };
+                    self.unmake(ix);
+                    (state.first, state.off, state.due) = (i, off.max(0.0), 0.0);
                 }
             }
             let due = std::mem::take(&mut state.due);
@@ -311,6 +336,7 @@ impl Ui {
             let end = y - lay.gap;
             state.at_start = made[0].at == 0 && top >= -0.5;
             state.at_end = last && lay.before + end <= h - lay.after + 0.5;
+            state.lift = if lay.far && state.at_start && state.at_end { (h - lay.after - lay.before - end).max(0.0) } else { 0.0 };
             // How far the rows really went, for the ones that only look moved.
             if let Some(before) = made.iter().find_map(|m| state.rows.get(&m.key).map(|r| m.y - r.y)) {
                 moved = if made.iter().any(|m| m.key == state.key) { top_of(&made, state.key) - state.off } else { before };
@@ -334,7 +360,7 @@ impl Ui {
         self.enliven(&mut state, &lay, &made, moved, &key);
         for one in &made {
             let node = &mut self.nodes[one.ix as usize];
-            let y = lay.before + one.y;
+            let y = lay.before + one.y + state.lift;
             node.x = 0.0;
             node.y = if lay.up { h - y - one.h } else { y }.round();
             if let Some(row) = state.rows.get(&one.key) {
@@ -394,30 +420,40 @@ impl Ui {
         let now = self.now;
         let still = self.env.pace == 0.0 || !state.shown || !lay.lively;
         let mut rows = Map::default();
+        let lift = state.lift;
+        // In a chat that is at its newest, what comes rises from under it, and lifts the rest as it does.
+        let risen = made.iter().find_map(|m| state.rows.get(&m.key).map(|r| r.y + moved - m.y - lift));
+        let rises = |one: &Made| lay.up && state.first == 0 && one.at == 0;
         for one in made {
             let id = self.nodes[one.ix as usize].id;
             let before = state.rows.remove(&one.key);
             let new = !state.keys.contains(&one.key);
             let mut row = before.unwrap_or_else(|| {
                 let mut fade = Motion::at(1.0);
+                let mut y = one.y + lift - moved;
                 if new && !still {
-                    fade.snap(0.0);
-                    fade.go(1.0, Spec::FADE, now);
+                    if rises(one) && risen.is_some_and(|by| by < -0.5) {
+                        y += risen.unwrap_or(0.0);
+                    } else {
+                        fade.snap(0.0);
+                        fade.go(1.0, Spec::FADE, now);
+                    }
                 }
-                Row { id, y: one.y - moved, h: one.h, off: Motion::pixels(0.0), fade }
+                Row { id, y, h: one.h, off: Motion::pixels(0.0), fade }
             });
-            let jump = row.y + moved - one.y;
+            let jump = row.y + moved - one.y - lift;
             if jump.abs() > 0.5 && !still {
                 let at = row.off.value(now) + jump;
                 let speed = row.off.speed_at(now);
                 row.off.snap(at);
-                row.off.throw(0.0, speed, Spec::DEFAULT, now);
+                row.off.throw(0.0, speed, if lay.up { Spec::SCREEN } else { Spec::DEFAULT }, now);
             }
-            (row.y, row.h, row.id) = (one.y, one.h, id);
+            (row.y, row.h, row.id) = (one.y + lift, one.h, id);
             self.busy |= row.off.tick(now) | row.fade.tick(now);
             rows.insert(one.key, row);
         }
-        if lay.lively {
+        if lay.lively && (lay.version == 0 || lay.version != state.version) {
+            state.version = lay.version;
             let keys: Keys = (0..lay.count).map(key).collect();
             if !still {
                 for (_, row) in state.rows.drain().filter(|(k, _)| !keys.contains(k)) {

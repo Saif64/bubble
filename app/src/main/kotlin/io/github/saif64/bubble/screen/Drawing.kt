@@ -13,6 +13,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.SweepGradient
@@ -37,8 +38,8 @@ internal class Drawing(
         var orders = IntArray(0)
         var size = 0
 
-        /** x y w h, moved by x y, scaled by x y round a point, opacity, and whether nothing inside overlaps. */
-        val place = FloatArray(12)
+        /** x y w h, moved by x y, scaled by x y round a point, opacity, whether nothing inside overlaps, and blur. */
+        val place = FloatArray(13)
 
         /** A text field was drawn in it. */
         var field = false
@@ -116,6 +117,7 @@ internal class Drawing(
             pivotY = p[9]
             alpha = p[10]
             setHasOverlappingRendering(p[11] == 0f)
+            setRenderEffect(if (p[12] > 0) RenderEffect.createBlurEffect(p[12], p[12], Shader.TileMode.DECAL) else null)
         }
     }
 
@@ -261,8 +263,8 @@ internal class Drawing(
                 val width = float()
                 brush(int(), width)
                 paint.strokeCap = Paint.Cap.BUTT
-                val dash = float()
-                if (dash > 0) paint.pathEffect = DashPathEffect(floatArrayOf(dash, dash), 0f)
+                val dash = floatArrayOf(float(), float())
+                if (dash[0] > 0) paint.pathEffect = DashPathEffect(dash, 0f)
                 canvas.drawPath(path, paint)
             }
 

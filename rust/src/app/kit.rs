@@ -12,6 +12,7 @@ use crate::ui::icons::Icon;
 use crate::ui::input::{Drag, Phase};
 use crate::ui::style::{Cross, Moved, Role, Shape, Style, pt, round, st};
 use crate::ui::text::{Type, ty};
+use crate::wire::Args;
 use std::rc::Rc;
 
 /// A size of type on the v2 canvas.
@@ -35,11 +36,20 @@ pub fn glass(ui: &Ui, s: Style, radius: f32) -> Style {
 
 /// A round floating button [size] big, in the middle of a 48dp one.
 pub fn round_button(ui: &mut Ui, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
-    let accent = ui.look.accent;
+    round_button_in(ui, ui.look.accent, icon, label, size, icon_size, s, act);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn round_button_in(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
     let around = ((48.0 - size) / 2.0).max(0.0);
-    let s = Style { margin: crate::ui::style::Edges { l: around, t: around, r: around, b: around }, ..s };
+    small_button(ui, color, icon, label, size, icon_size, s.m(around, around, around, around), act);
+}
+
+/// The button alone: a finger beside it still finds it.
+#[allow(clippy::too_many_arguments)]
+fn small_button(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
     let s = floating(ui, s.size(size).circle()).click(act).role(Role::Button).label(label).click_label(label).center();
-    ui.stack(s, |ui| ui.icon(icon, icon_size, accent, st()));
+    ui.stack(s, |ui| ui.icon(icon, icon_size, color, st()));
 }
 
 /// The floating pill with words on it, 38dp high.
@@ -220,7 +230,12 @@ pub fn guard(ui: &mut Ui, dismiss: Act, lock: Act) {
 /// 14dp corners on the surface colour, 12dp in from the sides and 12dp below.
 #[track_caller]
 pub fn group(ui: &mut Ui, side: f32, inside: impl FnOnce(&mut Ui)) {
-    let color = ui.look.surface;
+    group_in(ui, side, ui.look.surface, inside);
+}
+
+/// A group in a colour of its own: on a sheet, which has the surface colour itself.
+#[track_caller]
+pub fn group_in(ui: &mut Ui, side: f32, color: Color, inside: impl FnOnce(&mut Ui)) {
     ui.col(st().wide().m(side, 0.0, side, 12.0).round(14.0).clip().bg(color), inside);
 }
 
@@ -315,10 +330,110 @@ pub fn toggle(ui: &mut Ui, on: bool, label: &str, turn: OnSwitch) {
     });
 }
 
+/// A grouped list's header.
+pub fn section(ui: &mut Ui, words: &str, top: f32) {
+    let look = ty(12.0, ui.look.second).semi().spacing(0.4);
+    ui.text(words.to_uppercase(), look, st().m(18.0, top, 18.0, 6.0).heading());
+}
+
+/// A segmented control: the chosen one is a solid pill, in the colour of the New button.
+pub fn segmented(ui: &mut Ui, options: &[&str], selected: usize, s: Style, pick: impl Fn(&Ui, usize) -> Act) {
+    let c = ui.look;
+    ui.row(s.wide().round(10.0).bg(c.surface2).pad(2.0), |ui| {
+        for (i, option) in options.iter().enumerate() {
+            let on = i == selected;
+            let look = ty(12.0, if on { c.on_ink } else { c.soft }).w(if on { 600 } else { 400 }).center().shrink(9.0).line(15.0);
+            let s = st().grow().round(8.0).bg(if on { c.ink } else { Color::CLEAR }).click(pick(ui, i));
+            ui.stack(s.role(Role::Tab).selected(on).px2(6.0, 6.0).center(), |ui| {
+                ui.text(*option, look, st());
+            });
+        }
+    });
+}
+
+/// What is typed into a field: the field's own words, until Kotlin puts others there.
+#[derive(Clone, Default, Debug)]
+pub struct Typed {
+    pub text: String,
+    /// Goes up when Kotlin changed the words.
+    pub version: i64,
+}
+
+impl Typed {
+    pub fn read(&mut self, a: &mut Args) -> Option<()> {
+        let (text, version) = (a.whole_text()?, a.long()?);
+        if version != self.version {
+            *self = Typed { text, version };
+        }
+        Some(())
+    }
+}
+
 /// Small grey help under a group.
 pub fn note(ui: &mut Ui, words: &str, s: Style) {
     let color = ui.look.second;
     ui.text(words, ty(12.0, color).line(16.8), s.m(26.0, 0.0, 26.0, 12.0));
+}
+
+/// A page on its own: Back, its title, and what it holds, as long as that is. [large] gives it the big title.
+#[track_caller]
+pub fn page(ui: &mut Ui, title: &str, large: bool, back: Act, inside: impl FnOnce(&mut Ui)) {
+    let c = ui.look;
+    let (top, bottom) = (ui.env.dp(ui.env.top), ui.env.dp(ui.env.floor()));
+    let (left, right) = (ui.env.dp(ui.env.left), ui.env.dp(ui.env.right));
+    ui.stack(st().full().bg(c.background).p(left, top, right, 0.0), |ui| {
+        let id = ui.own(hash::name("page"));
+        ui.named(id);
+        ui.scroll(Axis::Y, st().full(), |ui| {
+            page_bar(ui, (!large).then_some(title), back);
+            if large {
+                ui.text(title, ty(30.0, c.text).extra().spacing(-0.5), st().m(16.0, 4.0, 0.0, 8.0).heading());
+            }
+            inside(ui);
+            ui.bit(st().h(24.0 + bottom));
+        });
+    });
+}
+
+/// 10dp down and 39dp tall: Back, and the title in the middle.
+pub fn page_bar(ui: &mut Ui, title: Option<&str>, back: Act) {
+    let c = ui.look;
+    ui.stack(st().wide().m(9.0, 10.0, 14.0, 0.0).h(39.0).center(), |ui| {
+        if let Some(title) = title {
+            // Clear of the button, so a long name is cut short instead of running under it.
+            ui.text(title, ty(16.0, c.text).bold().one(), st().mx(48.0).heading());
+        }
+        let s = st().ml(5.0).at(Cross::Start, Cross::Center);
+        small_button(ui, c.accent, Icon::Back, words::CHAT_BACK, 38.0, 20.0, s, back);
+    });
+}
+
+/// Taka as people write it: "৳2,500", "৳1,00,000", "৳12.50". Poisha only when there are any.
+pub fn taka(minor: i64) -> String {
+    let (whole, poisha) = ((minor.unsigned_abs() / 100).to_string(), minor.unsigned_abs() % 100);
+    let mut grouped = String::new();
+    let long = whole.len();
+    for (i, digit) in whole.chars().enumerate() {
+        let left = long - i;
+        // The last three together, and every two before them.
+        if i > 0 && (left == 3 || left > 3 && left % 2 == 1) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    let sign = if minor < 0 { "-" } else { "" };
+    let rest = if poisha > 0 { format!(".{poisha:02}") } else { String::new() };
+    format!("{sign}৳{grouped}{rest}")
+}
+
+/// A signed amount for a total: "+৳2,500", "−৳1,539".
+pub fn signed(minor: i64) -> String {
+    let sign = match minor.signum() {
+        1 => "+",
+        -1 => "−",
+        _ => "",
+    };
+    sign.to_owned() + &taka(minor.abs())
 }
 
 /// The empty page: a floating icon, what's missing, and how to fill it.
@@ -337,4 +452,19 @@ pub fn own_bubble(ui: &Ui, own: Option<Color>) -> (Color, Color) {
     let fill = own.unwrap_or(ui.look.accent);
     let fill = if ui.look.high_contrast { super::look::readable_under_white(fill) } else { fill };
     (fill, words_on_bubble(fill))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn taka_is_grouped_in_lakhs() {
+        let all = [(0, "৳0"), (250_000, "৳2,500"), (10_000_000, "৳1,00,000"), (1_250, "৳12.50"), (123_456_789_005, "৳1,23,45,67,890.05")];
+        for (minor, shown) in all {
+            assert_eq!(taka(minor), shown);
+        }
+        assert_eq!(taka(-5), "-৳0.05");
+        assert_eq!((signed(250_000), signed(-153_900), signed(0)), ("+৳2,500".into(), "−৳1,539".into(), "৳0".into()));
+    }
 }
