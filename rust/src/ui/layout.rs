@@ -3,7 +3,7 @@
 
 use super::build::{Axis, Kind, NONE, Node, Ui};
 use super::lists::Scrolled;
-use super::style::{Cross, Len, Main, Style};
+use super::style::{Cross, Len, Main, Shape, Style};
 use super::text::Laid;
 
 /// A field at the end of a wrapping row is at least this wide.
@@ -356,6 +356,10 @@ impl Ui {
         state.seen = seen;
         state.at = state.at.clamp(0.0, state.most);
         let by = -state.at.round();
+        // Nothing to cut off when it all fits, unless it has round corners.
+        let fits = axis == Axis::Y && state.most == 0.0;
+        let style = &mut self.nodes[ix as usize].s;
+        style.clip = !fits || style.shape != Shape::Rect;
         let (x, y) = if axis == Axis::X { (by, 0.0) } else { (0.0, by) };
         self.set(content, pad.l + x, pad.t + y);
         size

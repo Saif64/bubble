@@ -160,7 +160,8 @@ pub fn sheet(ui: &mut Ui, title: Option<&str>, bottom: f32, dismiss: impl Into<A
             if let Some(title) = title {
                 ui.text(title, ty(16.0, c.text).bold(), st().own(Cross::Center).mb(6.0).heading());
             }
-            inside(ui);
+            // With the phone on its side it may not all fit.
+            ui.scroll(Axis::Y, st().wide(), inside);
         });
     });
 }
