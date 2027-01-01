@@ -1,0 +1,78 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+a 0 {'tabs': 2453, 'chats': 3484, 'landed': 3575}
+a 0 {'tabs': 1948, 'chats': 3168, 'landed': 3334}
+a 0 {'tabs': 2011, 'chats': 3062, 'landed': 3220}
+a 0 {'tabs': 2030, 'chats': 3224, 'landed': 3498}
+a 0 {'tabs': 1823, 'chats': 3312, 'landed': 3318}
+a 0 {'tabs': 1891, 'chats': 3605, 'landed': 3882}
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=3.0.0
+b 0 {'tabs': 1848, 'chats': 2655, 'landed': 2890}
+b 0 {'tabs': 1802, 'chats': 2538, 'landed': 2799}
+b 0 {'tabs': 1955, 'chats': 2898, 'landed': 2933}
+b 0 {'tabs': 2035, 'chats': 2986, 'landed': 3217}
+b 0 {'tabs': 2027, 'chats': 2665, 'landed': 2816}
+b 0 {'tabs': 2013, 'chats': 2730, 'landed': 2965}
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+a 1 {'tabs': 1862, 'chats': 2961, 'landed': 3139}
+a 1 {'tabs': 2196, 'chats': 3367, 'landed': 3492}
+a 1 {'tabs': 2159, 'chats': 3378, 'landed': 3548}
+a 1 {'tabs': 2115, 'chats': 3490, 'landed': 3490}
+a 1 {'tabs': 2372, 'chats': 3255, 'landed': 3474}
+a 1 {'tabs': 2088, 'chats': 3121, 'landed': 3343}
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=3.0.0
+b 1 {'tabs': 2330, 'chats': 2644, 'landed': 2769}
+b 1 {'tabs': 2040, 'chats': 2665, 'landed': 2825}
+b 1 {'tabs': 2197, 'chats': 2911, 'landed': 3013}
+b 1 {'tabs': 1945, 'chats': 2916, 'landed': 2944}
+b 1 {'tabs': 2255, 'chats': 2768, 'landed': 2890}
+b 1 {'tabs': 1674, 'chats': 2417, 'landed': 2546}
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+a 2 {'tabs': 1767, 'chats': 2964, 'landed': 3161}
+a 2 {'tabs': 2099, 'chats': 3296, 'landed': 3457}
+a 2 {'tabs': 1734, 'chats': 3145, 'landed': 3368}
+a 2 {'tabs': 1951, 'chats': 3314, 'landed': 3475}
+a 2 {'tabs': 2024, 'chats': 3330, 'landed': 3492}
+a 2 {'tabs': 1894, 'chats': 3402, 'landed': 3645}
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=3.0.0
+b 2 {'tabs': 1846, 'chats': 2579, 'landed': 2597}
+b 2 {'tabs': 2158, 'chats': 3019, 'landed': 3043}
+b 2 {'tabs': 2137, 'chats': 2972, 'landed': 3009}
+b 2 {'tabs': 2092, 'chats': 2969, 'landed': 2999}
+b 2 {'tabs': 2002, 'chats': 2754, 'landed': 3005}
+b 2 {'tabs': 1937, 'chats': 2795, 'landed': 3132}
+a {'tabs': (2018, 1734, 2453, 18), 'chats': (3304, 2961, 3605, 18), 'landed': (3474, 3139, 3882, 18)}
+b {'tabs': (2020, 1674, 2330, 18), 'chats': (2761, 2417, 3019, 18), 'landed': (2938, 2546, 3217, 18)}
