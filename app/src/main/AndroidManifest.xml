@@ -32,7 +32,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="uiMode"
+            android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|fontWeightAdjustment|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

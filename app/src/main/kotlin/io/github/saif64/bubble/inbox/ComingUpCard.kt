@@ -33,31 +33,6 @@ import io.github.saif64.bubble.design.squashClickable
 import io.github.saif64.bubble.schedule.rememberScheduleWords
 import io.github.saif64.bubble.schedule.scheduleLabel
 import io.github.saif64.bubble.smart.UpcomingKind
-import java.time.LocalDate
-
-/** For you shows this many; the later ones move up as days pass. */
-internal const val COMING_UP_SHOWN = 4
-
-/** One line of Coming up: a day a text names, already formatted for display. */
-data class ComingUpRow(
-    /** The texts it is read from, newest first; a reminder goes on the newest. */
-    val messageIds: List<Long>,
-    /** The chat a tap opens. */
-    val threadId: Long,
-    val sender: String,
-    val kind: UpcomingKind,
-    /** "Thu" and "24". */
-    val weekday: String,
-    val date: String,
-    /** Days from today, 0 for today. */
-    val days: Int,
-    /** "৳2,340", when there is something to pay. */
-    val amount: String? = null,
-    /** The day the bell reminds of; null once it is too late to remind. */
-    val remindOf: LocalDate? = null,
-    /** When a reminder on one of these texts will ring, set here or in the chat. */
-    val reminder: Long? = null,
-)
 
 /** Bills, endings and journeys the texts name, soonest first (v2.6). A tap opens the text's chat; the bell reminds. */
 @Composable

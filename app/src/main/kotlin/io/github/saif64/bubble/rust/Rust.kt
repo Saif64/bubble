@@ -53,11 +53,22 @@ internal fun <T> ask(
     call: Call,
     vararg args: Any?,
     read: Answer.() -> T,
-): T {
+): T = Answer(RustLibrary.call(call.ordinal, pack(*args))).read()
+
+/** [args] as the Rust code reads them. */
+internal fun pack(vararg args: Any?): ByteArray {
     val sent = ByteArrayOutputStream()
     DataOutputStream(sent).run { args.forEach { put(it) } }
-    return Answer(RustLibrary.call(call.ordinal, sent.toByteArray())).read()
+    return sent.toByteArray()
 }
+
+/** The fields of one thing, in the order Rust reads them. */
+internal typealias Record = Array<out Any?>
+
+internal fun record(vararg fields: Any?): Record = fields
+
+/** A value that may be missing, as Rust reads one that is more than a number or a text: whether it is there, then it. */
+internal fun maybe(value: Any?): Record = if (value == null) record(false) else record(true, value)
 
 private fun DataOutputStream.put(value: Any?) {
     when (value) {

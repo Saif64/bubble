@@ -7,7 +7,7 @@ import org.robolectric.internal.bytecode.ShadowProviders
 
 /**
  * Robolectric loads the app again for its tests, but a native library loads only once per process. So those tests share
- * the [RustLibrary] of the plain ones. Named in `META-INF/services`.
+ * the [RustLibrary] and [RustScreens] of the plain ones. Named in `META-INF/services`.
  */
 class SharedRustLibrary(
     shadowProviders: ShadowProviders,
@@ -17,6 +17,6 @@ class SharedRustLibrary(
         interceptors: Interceptors,
     ) {
         super.configure(builder, interceptors)
-        builder.doNotAcquireClass(RustLibrary::class.java.name)
+        listOf(RustLibrary::class, RustScreens::class, ScreenHost::class).forEach { builder.doNotAcquireClass(it.java.name) }
     }
 }

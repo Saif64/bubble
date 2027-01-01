@@ -21,12 +21,6 @@ import io.github.saif64.bubble.design.Group
 import io.github.saif64.bubble.design.GroupRow
 import io.github.saif64.bubble.smart.SmartCategory
 
-/** The chat a long press on the home screen opened its menu for. */
-data class ChatMenu(
-    val item: ConversationItem,
-    val pinned: Boolean,
-)
-
 /** Pin, read, mute, select, hide or delete one chat. Pin and read answer with a tick under the finger. */
 @Composable
 internal fun BoxScope.ChatMenuSheet(

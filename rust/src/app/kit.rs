@@ -1,0 +1,340 @@
+//! The pieces every screen is made of: buttons, faces, sheets, grouped rows.
+
+use super::App;
+use super::look::{RED, face_color, glyph_on, initial, words_on_bubble};
+use crate::app::words;
+use crate::ui::Act;
+use crate::ui::anim::Spec;
+use crate::ui::build::{Axis, Fit, Ui};
+use crate::ui::color::Color;
+use crate::ui::hash;
+use crate::ui::icons::Icon;
+use crate::ui::input::{Drag, Phase};
+use crate::ui::style::{Cross, Moved, Role, Shape, Style, pt, round, st};
+use crate::ui::text::{Type, ty};
+use std::rc::Rc;
+
+/// A size of type on the v2 canvas.
+pub const fn sp(size: f32) -> f32 {
+    size / 1.3
+}
+
+/// The raised surface every floating control sits on.
+pub fn floating(ui: &Ui, s: Style) -> Style {
+    let c = ui.look;
+    // On white the black theme's shadow reads as a smudge, so the light theme uses a soft one.
+    let mut s = s.shadow(18.0, 6.0, if c.light { 0.14 } else { 0.75 }).bg(c.surface).border(0.0, c.border);
+    s.shine = 0.06;
+    s
+}
+
+/// A frosted tile: a see-through tint with its light edge.
+pub fn glass(ui: &Ui, s: Style, radius: f32) -> Style {
+    s.round(radius).bg(ui.look.glass).border(0.0, ui.look.glass_edge)
+}
+
+/// A round floating button [size] big, in the middle of a 48dp one.
+pub fn round_button(ui: &mut Ui, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
+    let accent = ui.look.accent;
+    let around = ((48.0 - size) / 2.0).max(0.0);
+    let s = Style { margin: crate::ui::style::Edges { l: around, t: around, r: around, b: around }, ..s };
+    let s = floating(ui, s.size(size).circle()).click(act).role(Role::Button).label(label).click_label(label).center();
+    ui.stack(s, |ui| ui.icon(icon, icon_size, accent, st()));
+}
+
+/// The floating pill with words on it, 38dp high.
+pub fn pill(ui: &mut Ui, words: &str, look: Type, act: impl Into<Act>) {
+    let s = floating(ui, st().h(38.0).round(19.0).my(5.0).px2(14.0, 0.0).mid()).click(act).role(Role::Button);
+    ui.row(s, |ui| {
+        ui.text(words, look, st());
+    });
+}
+
+/// A contact's photo when there is one, otherwise a coloured shape with the first letter.
+pub fn face(ui: &mut Ui, name: &str, photo: Option<&str>, size: f32, s: Style) {
+    let s = if s.shape == Shape::Rect { s.circle() } else { s };
+    let s = s.size(size);
+    // Decoded about this wide at most: a full-size photo costs memory for nothing.
+    match photo.and_then(|from| ui.picture(from, 384.0)) {
+        Some(picture) => ui.show(picture, Fit::Crop, s),
+        None => {
+            let look = ty(size * 0.45, Color::WHITE).bold();
+            ui.stack(s.bg(face_color(name)).center(), |ui| {
+                ui.text(initial(name), look, st().silent());
+            });
+        }
+    }
+}
+
+/// The picture and the name that fly between a list and its chat.
+pub fn face_key(thread: i64) -> u64 {
+    hash::add(hash::name("face"), thread as u64)
+}
+
+pub fn name_key(thread: i64) -> u64 {
+    hash::add(hash::name("name"), thread as u64)
+}
+
+/// The full-width pill for a screen's single main action.
+pub fn primary(ui: &mut Ui, words: &str, color: Color, ink: Color, enabled: bool, s: Style, act: impl Into<Act>) {
+    let mut s =
+        s.wide().min_h(52.0).round(26.0).bg(color).px2(16.0, 12.0).center().alpha(if enabled { 1.0 } else { 0.4 }).role(Role::Button);
+    if enabled {
+        s = s.click(act);
+    } else {
+        s.means().disabled = true;
+    }
+    ui.stack(s, |ui| {
+        ui.text(words, ty(15.0, ink).extra().center(), st());
+    });
+}
+
+// Sheets.
+
+/// The dimmed layer behind a sheet; a tap on it does what Back does.
+pub fn shade(ui: &mut Ui, alpha: f32, shown: f32, dismiss: Act) {
+    let come = ui.entrance(hash::add(ui.inside(), 21), Spec::ENTRANCE).clamp(0.0, 1.0);
+    let color = Color::BLACK.with_alpha(alpha);
+    let mut s = st().full().over().covers().bg(color).moved(Moved { alpha: come * shown, flat: true, ..Moved::default() });
+    s.touch().click = Some(dismiss);
+    ui.bit(s.plain().solid().silent());
+}
+
+/// Slides up, follows a finger down, and goes when it is let go past a quarter of its height or flicked.
+fn slid(ui: &mut Ui, s: Style, key: u64, dismiss: &Act) -> (Style, f32) {
+    let come = ui.entrance(key, Spec::ENTRANCE);
+    let pulled = ui.moved_by(key);
+    if pulled >= 1.0 && !ui.motion(key).moving() {
+        ui.later.push(dismiss.clone());
+    }
+    let drag = Drag::new(Some(Axis::Y), move |_: &mut App, ui: &mut Ui, p| {
+        let now = ui.now;
+        let flick = ui.env.raw(600.0);
+        let motion = ui.motion(key);
+        match p.phase {
+            Phase::Start => {}
+            Phase::Move => {
+                let at = motion.value(now);
+                motion.snap((at + p.dy / p.h).max(0.0));
+            }
+            Phase::End | Phase::Cancel => {
+                let at = motion.value(now);
+                let away = at > 0.0 && (p.vy > flick || p.vy > -flick && at > 0.25) && p.phase == Phase::End;
+                if away {
+                    motion.throw(1.0, p.vy / p.h, Spec::RETURN, now);
+                } else {
+                    motion.throw(0.0, p.vy / p.h, Spec::LOW_BOUNCE, now);
+                }
+            }
+        }
+    });
+    let moved = Moved { sink: (1.0 - come) + pulled.min(1.0), ..Moved::default() };
+    (s.moved(moved).drag(drag).solid().plain().kept(), (1.0 - pulled).clamp(0.0, 1.0))
+}
+
+/// A bottom sheet: a grab handle, round top corners and an optional title. Back, a tap outside or a drag down closes it.
+#[track_caller]
+pub fn sheet(ui: &mut Ui, title: Option<&str>, bottom: f32, dismiss: impl Into<Act>, inside: impl FnOnce(&mut Ui)) {
+    let dismiss = dismiss.into();
+    ui.backs.push(dismiss.clone());
+    let c = ui.look;
+    ui.stack(st().full().over().covers(), |ui| {
+        let key = hash::add(ui.inside(), 22);
+        let floor = ui.env.dp(ui.env.floor());
+        let s = st().wide().shape(Shape::Round([24.0, 24.0, 0.0, 0.0])).bg(c.surface).p(0.0, 8.0, 0.0, bottom + floor);
+        let (s, shown) = slid(ui, s.at(Cross::Start, Cross::End), key, &dismiss);
+        shade(ui, 0.55, shown, dismiss);
+        ui.col(s, |ui| {
+            ui.bit(st().w(36.0).h(5.0).mb(10.0).round(3.0).bg(c.muted).own(Cross::Center));
+            if let Some(title) = title {
+                ui.text(title, ty(16.0, c.text).bold(), st().own(Cross::Center).mb(6.0).heading());
+            }
+            inside(ui);
+        });
+    });
+}
+
+/// The one sheet every delete uses: what goes, the red button, and Cancel as a card of its own.
+#[track_caller]
+pub fn confirm(ui: &mut Ui, message: &str, action: &str, cancel: &str, yes: impl Into<Act>, no: impl Into<Act>) {
+    let (yes, no) = (yes.into(), no.into());
+    ui.backs.push(no.clone());
+    let c = ui.look;
+    ui.stack(st().full().over().covers(), |ui| {
+        let key = hash::add(ui.inside(), 23);
+        let floor = ui.env.dp(ui.env.floor());
+        let (s, shown) = slid(ui, st().wide().gap(8.0).p(10.0, 0.0, 10.0, 20.0 + floor).at(Cross::Start, Cross::End), key, &no);
+        shade(ui, 0.55, shown, no.clone());
+        ui.col(s, |ui| {
+            let button = |ui: &mut Ui, words: &str, color: Color, s: Style, act: Act| {
+                let s = s.wide().click(act).role(Role::Button).pad(14.0).center();
+                ui.stack(s, |ui| {
+                    ui.text(words, ty(16.0, color).bold().center(), st());
+                });
+            };
+            ui.col(st().wide().round(16.0).bg(c.surface2).clip(), |ui| {
+                ui.text(message, ty(13.0, c.second).center(), st().wide().p(16.0, 14.0, 16.0, 12.0));
+                ui.rule(0.0, c.surface3, st());
+                button(ui, action, RED, st(), yes);
+            });
+            button(ui, cancel, c.accent, st().round(16.0).bg(c.surface2), no);
+        });
+    });
+}
+
+/// "Code deleted · Undo": a solid pill that rises while a delete can still be taken back.
+pub fn undo_bar(ui: &mut Ui, visible: bool, message: &str, bottom: f32, undo: impl Into<Act>) {
+    let key = hash::name("undo");
+    let c = ui.look;
+    let come = ui.to(hash::add(ui.inside(), key), if visible { 1.0 } else { 0.0 }, Spec::DEFAULT);
+    if visible {
+        *ui.lasting::<String>(key) = message.to_owned();
+    }
+    if come <= 0.001 {
+        return;
+    }
+    // Keeps its words while it slides away.
+    let message = ui.lasting::<String>(key).clone();
+    let s = st().h(pt(48.0)).circle().bg(c.ink).p(pt(20.0), 0.0, pt(8.0), 0.0).gap(pt(8.0)).mid().live().solid().plain();
+    let moved = Moved { sink: 1.0 - come, alpha: come.clamp(0.0, 1.0), ..Moved::default() };
+    ui.row(s.mb(bottom).at(Cross::Center, Cross::End).moved(moved), |ui| {
+        ui.text(message, ty(sp(15.0), c.on_ink), st());
+        ui.stack(st().circle().bg(c.on_ink.fade(0.14)).press(undo).px2(pt(14.0), pt(9.0)), |ui| {
+            ui.text(words::ACTION_UNDO, ty(sp(15.0), c.on_ink).bold(), st());
+        });
+    });
+}
+
+/// Without a phone lock, Hidden couldn't be locked either: says so, and offers to set one.
+#[track_caller]
+pub fn guard(ui: &mut Ui, dismiss: Act, lock: Act) {
+    let (ink, color, on) = (ui.look.second, ui.look.accent, ui.look.on_accent);
+    sheet(ui, Some(words::HIDDEN_SET_LOCK_TITLE), 24.0, dismiss, |ui| {
+        ui.text(words::HIDDEN_NEEDS_LOCK, ty(14.0, ink).center(), st().own(Cross::Center).px2(24.0, 8.0));
+        primary(ui, words::HIDDEN_SET_LOCK, color, on, true, st().m(16.0, 8.0, 16.0, 8.0), lock);
+    });
+}
+
+// Grouped rows, as on the settings pages.
+
+/// 14dp corners on the surface colour, 12dp in from the sides and 12dp below.
+#[track_caller]
+pub fn group(ui: &mut Ui, side: f32, inside: impl FnOnce(&mut Ui)) {
+    let color = ui.look.surface;
+    ui.col(st().wide().m(side, 0.0, side, 12.0).round(14.0).clip().bg(color), inside);
+}
+
+pub type OnSwitch = Rc<dyn Fn(&mut App, &mut Ui, bool)>;
+
+/// What a row of a group starts with.
+#[derive(Clone, Copy, Default)]
+pub enum Lead {
+    #[default]
+    None,
+    Icon(Icon, Color),
+    /// A white glyph on a coloured square.
+    Badge(Icon, Color),
+}
+
+/// One row of a group.
+#[derive(Default)]
+pub struct Line<'a> {
+    pub title: &'a str,
+    pub detail: Option<&'a str>,
+    pub value: Option<&'a str>,
+    /// Keeps the value's end rather than its start when it is too long.
+    pub value_end: bool,
+    pub color: Option<Color>,
+    pub lead: Lead,
+    pub chevron: bool,
+    pub last: bool,
+    pub act: Option<Act>,
+    /// A switch: whether it is on, and what turning it does.
+    pub switch: Option<(bool, OnSwitch)>,
+    pub check: bool,
+}
+
+#[track_caller]
+pub fn line(ui: &mut Ui, l: Line) {
+    let c = ui.look;
+    let mut s = st().wide();
+    if let Some(act) = l.act {
+        s = s.click(act).role(Role::Button);
+    }
+    ui.col(s, |ui| {
+        ui.row(st().wide().min_h(42.0).px2(12.0, 0.0).gap(10.0).mid(), |ui| {
+            match l.lead {
+                Lead::None => {}
+                Lead::Icon(icon, color) => ui.icon(icon, 18.0, color, st()),
+                Lead::Badge(icon, color) => badge(ui, icon, color),
+            }
+            // With a value, the title is measured first, so big text shortens the value and never the title.
+            let s = if l.value.is_none() { st().grow() } else { st() };
+            ui.col(s.px2(0.0, 8.0), |ui| {
+                ui.text(l.title, ty(14.0, l.color.unwrap_or(c.text)).lines(2), st());
+                if let Some(detail) = l.detail {
+                    ui.text(detail, ty(12.0, c.second).one(), st());
+                }
+            });
+            if let Some(value) = l.value {
+                let look = ty(13.0, c.second).one().end();
+                let look = if l.value_end { look.cut(crate::ui::text::Cut::Start) } else { look };
+                ui.text(value, look, st().grow());
+            }
+            if let Some((on, turn)) = l.switch {
+                toggle(ui, on, l.title, turn);
+            }
+            if l.check {
+                ui.icon(Icon::Check, 18.0, c.accent, st());
+            }
+            if l.chevron {
+                ui.icon(Icon::Chevron, 16.0, c.muted, st());
+            }
+        });
+        if !l.last {
+            ui.rule(0.0, c.separator, st());
+        }
+    });
+}
+
+/// A settings icon: a white glyph on a coloured square, or a dark one where white can't be made out.
+pub fn badge(ui: &mut Ui, icon: Icon, color: Color) {
+    ui.stack(st().size(28.0).round(8.0).bg(color).center(), |ui| ui.icon(icon, 16.0, glyph_on(color), st()));
+}
+
+/// A 42 by 26 switch.
+pub fn toggle(ui: &mut Ui, on: bool, label: &str, turn: OnSwitch) {
+    let c = ui.look;
+    let key = hash::add(ui.inside(), hash::name("toggle"));
+    let share = ui.to(key, if on { 1.0 } else { 0.0 }, Spec::FADE);
+    let track = crate::ui::color::mix(c.toggle_off, c.accent, share);
+    let s = st().w(42.0).h(26.0).shape(round(13.0)).bg(track).pad(2.0).role(Role::Switch).checked(on).label(label);
+    let slide = share * ui.env.raw(16.0);
+    ui.stack(s.click(move |a: &mut App, ui: &mut Ui| turn(a, ui, !on)), |ui| {
+        ui.bit(st().size(22.0).circle().bg(Color::WHITE).moved(Moved { x: slide, ..Moved::default() }));
+    });
+}
+
+/// Small grey help under a group.
+pub fn note(ui: &mut Ui, words: &str, s: Style) {
+    let color = ui.look.second;
+    ui.text(words, ty(12.0, color).line(16.8), s.m(26.0, 0.0, 26.0, 12.0));
+}
+
+/// The empty page: a floating icon, what's missing, and how to fill it.
+pub fn empty(ui: &mut Ui, icon: Icon, title: &str, body: &str) {
+    let c = ui.look;
+    ui.col(st().wide().p(24.0, 110.0, 24.0, 0.0).mid(), |ui| {
+        let s = floating(ui, st().size(84.0).circle().center());
+        ui.stack(s, |ui| ui.icon(icon, 38.0, c.accent, st()));
+        ui.text(title, ty(18.0, c.text).bold(), st().mt(16.0));
+        ui.text(body, ty(13.0, c.second).center(), st().mt(4.0));
+    });
+}
+
+/// The colour your own bubbles have here.
+pub fn own_bubble(ui: &Ui, own: Option<Color>) -> (Color, Color) {
+    let fill = own.unwrap_or(ui.look.accent);
+    let fill = if ui.look.high_contrast { super::look::readable_under_white(fill) } else { fill };
+    (fill, words_on_bubble(fill))
+}

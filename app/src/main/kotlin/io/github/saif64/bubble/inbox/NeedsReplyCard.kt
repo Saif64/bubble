@@ -28,25 +28,6 @@ import io.github.saif64.bubble.design.pt
 import io.github.saif64.bubble.design.ptSp
 import io.github.saif64.bubble.design.squashClickable
 
-/** For you shows this many; the older ones move up as these are answered or ticked off. */
-internal const val QUESTIONS_SHOWN = 3
-
-/** One line of Needs a reply: a person's question, already formatted for display. */
-data class QuestionRow(
-    /** The chat a tap opens. */
-    val threadId: Long,
-    val name: String,
-    val photoUri: String?,
-    val question: String,
-    /** "9:12", "Yest." */
-    val time: String,
-    /** When the question came. A later one from the same person shows again after a tick. */
-    val date: Long,
-) {
-    /** What the tick stores. */
-    val key: String get() = "$threadId:$date"
-}
-
 /** Questions the user has read and not answered, newest first (v2.8). A tap opens the chat; the tick takes one off. */
 @Composable
 internal fun NeedsReplyCard(

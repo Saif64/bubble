@@ -1,7 +1,5 @@
 package io.github.saif64.bubble
 
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.saveable.listSaver
 import java.net.URLDecoder
 import java.net.URLEncoder
 import kotlin.text.Charsets.UTF_8
@@ -12,6 +10,15 @@ sealed interface Route {
 
     data object Inbox : Route {
         override val key = "inbox"
+    }
+
+    /** What Bubble shows until it is the phone's SMS app, and once it no longer is. Never kept: the next start asks again. */
+    data object Welcome : Route {
+        override val key = "welcome"
+    }
+
+    data object NotDefault : Route {
+        override val key = "not-default"
     }
 
     data class Chat(
@@ -157,54 +164,62 @@ sealed interface Route {
     }
 }
 
-/** A plain back stack (no navigation library): push opens a screen, pop goes back. Survives process death. */
+/** A plain back stack (no navigation library): push opens a screen, pop goes back. Its keys survive process death. */
 class BackStack(
     routes: List<Route>,
+    /** Told after every change. */
+    private val onChange: () -> Unit = {},
 ) {
-    private val routes = mutableStateListOf<Route>().apply { addAll(routes.ifEmpty { listOf(Route.Inbox) }) }
+    private val routes = routes.ifEmpty { listOf(Route.Inbox) }.toMutableList()
+
+    val all: List<Route> get() = routes.toList()
 
     val top: Route get() = routes.last()
-
-    /** True while [route] is still underneath the top screen, so leaving it was a step forward. */
-    fun holds(route: Route) = route != top && route in routes
 
     val canPop: Boolean get() = routes.size > 1
 
     /** The screen Back goes to, shown under the top one while a back swipe is in progress. */
     val previous: Route? get() = routes.getOrNull(routes.lastIndex - 1)
 
-    fun push(route: Route) {
-        routes += route
-    }
+    fun push(route: Route) = change { add(route) }
 
     /** Opens [route] for something outside Bubble: goes back to it when it is already underneath, rather than stacking a second one. */
-    fun show(route: Route) {
-        if (route in routes) {
-            while (top != route) pop()
-        } else {
-            push(route)
+    fun show(route: Route) =
+        change {
+            if (route in this) subList(indexOf(route) + 1, size).clear() else add(route)
         }
-    }
 
     fun pop() {
-        if (canPop) routes.removeAt(routes.lastIndex)
+        if (canPop) change { removeAt(lastIndex) }
     }
 
     /** Goes back to the inbox, as after deleting the conversation being viewed. */
     fun popToRoot() {
-        while (canPop) pop()
+        if (canPop) change { subList(1, size).clear() }
     }
 
     /** Swaps the screen on top, so Back skips it (New message → the chat it sent to). */
-    fun replaceTop(route: Route) {
-        routes[routes.lastIndex] = route
+    fun replaceTop(route: Route) = change { this[lastIndex] = route }
+
+    /** Starts over, as once Bubble has become the SMS app. */
+    fun reset(routes: List<Route>) =
+        change {
+            clear()
+            addAll(routes)
+        }
+
+    private fun change(how: MutableList<Route>.() -> Unit) {
+        routes.how()
+        onChange()
     }
 
+    /** What to keep so that [of] brings the same screens back. */
+    val keys: List<String> get() = routes.map { it.key }
+
     companion object {
-        val Saver =
-            listSaver<BackStack, String>(
-                save = { stack -> stack.routes.map { it.key } },
-                restore = { keys -> BackStack(keys.mapNotNull(Route::fromKey)) },
-            )
+        fun of(
+            keys: List<String>,
+            onChange: () -> Unit = {},
+        ) = BackStack(keys.mapNotNull(Route::fromKey), onChange)
     }
 }

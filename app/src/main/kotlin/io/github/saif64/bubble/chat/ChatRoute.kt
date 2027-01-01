@@ -1,9 +1,5 @@
 package io.github.saif64.bubble.chat
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -19,14 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.FileProvider
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.R
-import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.ThreadPrefs
 import io.github.saif64.bubble.design.BubbleColors
 import io.github.saif64.bubble.design.LocalOwnBubble
@@ -44,10 +37,7 @@ import io.github.saif64.bubble.schedule.quickTimes
 import io.github.saif64.bubble.schedule.rememberScheduleWords
 import io.github.saif64.bubble.settings.rememberSettings
 import io.github.saif64.bubble.settings.rememberWallpaper
-import io.github.saif64.bubble.smart.TextLink
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.IOException
 
 /** Connects [ChatScreen] to its ViewModel, the system dialer and speech input. */
 @Composable
@@ -242,55 +232,5 @@ fun ChatRoute(
                 )
             }
         }
-    }
-}
-
-/** Hands a contact card or other file to the app that opens it, as a copy in the shared cache folder. */
-private fun openFile(
-    context: Context,
-    attachment: Attachment,
-) {
-    try {
-        val name = if (attachment.type.contains("vcard", ignoreCase = true)) "contact.vcf" else "attachment"
-        val file = File(context.cacheDir, "mms").apply { mkdirs() }.resolve(name)
-        context.contentResolver.openInputStream(attachment.uri.toUri())?.use { input -> file.outputStream().use { input.copyTo(it) } }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-        )
-    } catch (e: ActivityNotFoundException) {
-        // Nothing on this phone opens that kind of file.
-    } catch (e: IOException) {
-        // The part couldn't be read.
-    }
-}
-
-/** Hands a link in a message to the browser, the mail app or the dialer. Bubble itself never goes online (ADR-003). */
-private fun openLink(
-    context: Context,
-    link: TextLink,
-) {
-    val intent =
-        when (link.kind) {
-            TextLink.Kind.Web -> Intent(Intent.ACTION_VIEW, link.target.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-            TextLink.Kind.Email -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", link.target, null))
-            TextLink.Kind.Phone -> return dial(context, link.target)
-        }
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        // Nothing on this phone opens that kind of link.
-    }
-}
-
-/** ACTION_DIAL opens the dialer with the number filled in, so Bubble needs no call permission. */
-fun dial(
-    context: Context,
-    number: String,
-) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-    } catch (e: ActivityNotFoundException) {
-        // No dialer on this phone: the tap does nothing.
     }
 }

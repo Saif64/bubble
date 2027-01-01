@@ -1,6 +1,5 @@
 package io.github.saif64.bubble
 
-import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,18 +37,17 @@ class BackStackTest {
         assertEquals(Route.Chat(42), stack.previous)
     }
 
-    @Test fun saver_restoresTheSameStack() {
+    @Test fun theKeys_bringTheSameStackBack() {
         val stack = BackStack(listOf(Route.Inbox, Route.Chat(7)))
-        val saved = with(BackStack.Saver) { SaverScope { true }.save(stack) }!!
-        val restored = BackStack.Saver.restore(saved)!!
+        val restored = BackStack.of(stack.keys)
         assertEquals(Route.Chat(7), restored.top)
         restored.pop()
         assertEquals(Route.Inbox, restored.top)
     }
 
     @Test fun unknownKeys_areDropped_andAnEmptyStackIsTheInbox() {
-        assertEquals(Route.Chat(3), BackStack.Saver.restore(listOf("inbox", "nope", "chat/3"))!!.top)
-        assertEquals(Route.Inbox, BackStack.Saver.restore(listOf("chat/x"))!!.top)
+        assertEquals(Route.Chat(3), BackStack.of(listOf("inbox", "nope", "chat/3")).top)
+        assertEquals(Route.Inbox, BackStack.of(listOf("chat/x")).top)
     }
 
     @Test fun theMoneyPages_comeBack() {

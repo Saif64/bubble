@@ -7,7 +7,6 @@ import androidx.compose.ui.res.stringResource
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.Repeat
 
-/** The words [scheduleLabel] needs; [lowercase] for mid-sentence use ("Sends tomorrow 8:00 AM"). */
 @Composable
 fun rememberScheduleWords(lowercase: Boolean = false) =
     ScheduleWords(

@@ -95,6 +95,8 @@ val rustTargets =
 tasks.withType<CargoBuild>().configureEach {
     crate = rootProject.layout.projectDirectory.dir("rust")
     sources.from(crate.map { rust -> rust.asFileTree.matching { exclude("target") } })
+    // The words on the screens (rust/build.rs).
+    sources.from(layout.projectDirectory.file("src/main/res/values/strings.xml"))
 }
 
 /** The same code for the JVM tests. */
@@ -165,7 +167,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
