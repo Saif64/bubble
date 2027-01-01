@@ -1,0 +1,53 @@
+View[c] 
+View[] Close
+TextView[] New Message
+TextView[] To:
+Button[c] 01711000000
+EditText[cl] 
+View[c] 
+View[] Add from contacts
+TextView[] CONTACTS
+View[r] 
+View[c] 
+TextView[] F
+TextView[] Friend 1
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 10
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 11
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 12
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 13
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 14
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 15
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 16
+TextView[] Mobile · GP
+View[c] 
+TextView[] Mobile · GP
+View[c] 
+TextView[] F
+TextView[] Friend 18
+TextView[] Mobile · GP
+View[c] 
+View[] Attach
+EditText[cl] আগামীকাল সকাল ১০টায় দেখা হবে, ইনশাআল্লাহ &#128578;
+View[cl] 
+View[] Send

@@ -1,0 +1,5 @@
+total 21792
+drwxr-xr-x 2 runner runner     4096 Jan  1 17:35 .
+drwxr-xr-x 6 runner runner     4096 Jan  1 17:30 ..
+-rw-r--r-- 1 runner runner 10921143 Jan  1 17:35 a.apk
+-rw-r--r-- 1 runner runner 11381314 Jan  1 17:35 b.apk

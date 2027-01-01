@@ -1,0 +1,17 @@
+View[c] 
+View[] Back
+TextView[] Chat wallpaper
+TextView[] Are we still on for tonight? &#127829;
+TextView[] Yes! 8pm
+View[k] 
+View[] None
+TextView[] None
+RadioButton[c] Gradient 1
+RadioButton[c] Gradient 2
+RadioButton[c] Gradient 3
+RadioButton[c] Gradient 4
+View[c] 
+View[] Photo
+TextView[] Photo
+TextView[] Dim
+SeekBar[] Dim

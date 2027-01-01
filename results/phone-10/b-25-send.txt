@@ -1,0 +1,5 @@
+Button[c] Back
+View[] Send from
+Button[c] Same SIM as the conversation
+Button[c] SIM 1 · T-Mobile
+View[] On a dual-SIM phone you can still switch SIM above the message box.

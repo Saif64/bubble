@@ -1,0 +1,5 @@
+View[c] 
+View[] Back
+TextView[] Fees this year
+TextView[] No fees this year
+TextView[] Fees your bank and wallet texts name are added up here.

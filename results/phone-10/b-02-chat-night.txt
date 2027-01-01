@@ -1,0 +1,19 @@
+Button[c] Back
+Button[c] Friend 1, SMS
+Button[c] Call
+ScrollView[r] 
+View[cl] at me the come you free free see did the are you
+View[cl] am ok the the ok let thanks lunch me office you me come today thanks check
+View[cl] file that what get no free time tomorrow please you check at the see the
+View[cl] you me you what you
+View[cl] the when you the see me are on birthday when please when get free of when you no at
+View[cl] টাকা পাঠিয়েছি
+View[cl] send when me see check I happy
+View[cl] কাল দেখা হবে
+View[cl] price it sure at let am
+View[cl] send am I thanks sure the lunch of me sure
+View[cl] you problem thanks tomorrow are problem
+View[cl] you I that me office free ok office time one?
+Button[c] Attach
+EditText[cl] Kal dekha hobe
+Button[cl] Send

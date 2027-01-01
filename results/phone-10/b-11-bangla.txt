@@ -1,0 +1,21 @@
+Button[c] Close
+View[] New Message
+View[] To:
+Button[c] 01711000000
+EditText[cl] 
+Button[c] Add from contacts
+View[] CONTACTS
+ScrollView[r] 
+View[c] Friend 1, Mobile · GP
+View[c] Friend 10, Mobile · GP
+View[c] Friend 11, Mobile · GP
+View[c] Friend 12, Mobile · GP
+View[c] Friend 13, Mobile · GP
+View[c] Friend 14, Mobile · GP
+View[c] Friend 15, Mobile · GP
+View[c] Friend 16, Mobile · GP
+View[c] Friend 17, Mobile · GP
+View[c] Friend 18, Mobile · GP
+Button[c] Attach
+EditText[cl] আগামীকাল সকাল ১০টায় দেখা হবে, ইনশাআল্লাহ &#128578;
+Button[cl] Send

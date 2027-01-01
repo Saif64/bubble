@@ -1,0 +1,17 @@
+Button[c] Back
+Button[c] Filter
+View[] Banking
+ScrollView[r] 
+View[] January so far
+View[] In
+View[] ৳56,065
+View[] Out
+View[] ৳69,344
+View[c] Received, +৳7,746, BRAC BANK · Today 5:33 PM
+View[c] Received, +৳5,400, BRAC BANK · Today 5:26 PM
+View[c] Withdrawal, −৳8,357, BRAC BANK · Today 5:22 PM
+View[c] Received, +৳2,075, BRAC BANK · Today 5:21 PM
+View[c] Withdrawal, −৳1,831, BRAC BANK · Today 4:59 PM
+View[c] Withdrawal, −৳7,272, BRAC BANK · Today 4:51 PM
+View[c] Received, +৳3,162, BRAC BANK · Today 4:41 PM
+View[c] Received, +৳3,895, BRAC BANK · Today 4:30 PM

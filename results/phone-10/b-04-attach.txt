@@ -1,0 +1,5 @@
+Button[c] Photos, MMS
+Button[c] Camera
+Button[c] Share a contact
+Button[c] Quick replies
+Button[c] Send later
