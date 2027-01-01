@@ -62,16 +62,17 @@ class OpeningTest {
         assertTrue(stage.shows(search))
     }
 
-    /** A screen's text field goes with it, and must be made again when the same screen is opened again. */
+    /** A screen's text field goes with it, and is made again, with what was written, when the screen is opened again. */
     @Test
     fun aNewMessageOpenedTwiceCanBeTypedInBothTimes() {
         stage.launch()
         stage.waitFor("Kal dekha hobe")
-        repeat(2) {
+        for (written in listOf("আসছি", "আসছি, রাত ৮টায়")) {
             stage.tap("New")
-            stage.field(app.getString(R.string.chat_field_sms)).append("আসছি")
+            val field = stage.field(app.getString(R.string.chat_field_sms))
+            field.append(written.removePrefix(field.text))
             stage.settle()
-            assertEquals("আসছি", stage.field("আসছি").text.toString())
+            assertEquals(written, stage.field(written).text.toString())
             stage.back()
         }
     }

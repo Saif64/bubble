@@ -2,7 +2,8 @@
 //! put together, as Compose merged them.
 
 use super::App;
-use super::build::{Axis, Kind, NONE, Ui};
+use super::build::{Axis, Kind, NONE, Node, Ui};
+use super::lists::{Listed, Paged};
 use super::style::Role;
 use crate::wire::Answer;
 
@@ -98,14 +99,10 @@ impl Ui {
         let shows = seen[2] > seen[0] && seen[3] > seen[1];
         let touch = n.s.touch.as_deref();
         let (clicks, holds) = touch.map_or((false, false), |t| (t.click.is_some(), t.long_click.is_some()));
-        let scrolls = match &n.kind {
-            Kind::Scroll { axis } => Some((*axis, self.can_scroll(n.id, *axis, -1.0), self.can_scroll(n.id, *axis, 1.0))),
-            Kind::Placed => {
-                let axis = if self.known::<super::lists::Paged>(n.id).is_some() { Axis::X } else { Axis::Y };
-                Some((axis, self.can_scroll(n.id, axis, -1.0), self.can_scroll(n.id, axis, 1.0)))
-            }
-            _ => None,
-        };
+        let scrolls = self.axis_of(n).map(|axis| {
+            let on = self.onward(n.id);
+            (axis, self.can_scroll(n.id, axis, -on), self.can_scroll(n.id, axis, on))
+        });
         let field = if let Kind::Field { id, .. } = &n.kind { Some(*id) } else { None };
         let words = if let Kind::Text { words, .. } = &n.kind { Some(words.text.as_str()) } else { None };
         let named = means.is_some_and(|m| m.label.is_some() || m.role != Role::None || m.range.is_some());
@@ -204,6 +201,21 @@ impl Ui {
             .0
     }
 
+    /// Which way something scrolls, if it does.
+    fn axis_of(&self, n: &Node) -> Option<Axis> {
+        match &n.kind {
+            Kind::Scroll { axis } => Some(*axis),
+            Kind::Placed if self.known::<Paged>(n.id).is_some() => Some(Axis::X),
+            Kind::Placed => Some(Axis::Y),
+            _ => None,
+        }
+    }
+
+    /// Down is on, also in a chat, which counts from its newest text at the bottom.
+    fn onward(&self, id: u64) -> f32 {
+        if self.known::<Listed>(id).is_some_and(|l| l.up) { -1.0 } else { 1.0 }
+    }
+
     fn find_number(&self, which: i32) -> Option<u64> {
         self.nodes.iter().map(|n| n.id).find(|&id| number(id) == which)
     }
@@ -226,12 +238,8 @@ impl Ui {
             Wish::Scroll(on) => {
                 let Some(n) = self.nodes.iter().find(|n| n.id == id) else { return false };
                 let (w, h) = (n.w, n.h);
-                let axis = match &n.kind {
-                    Kind::Scroll { axis } => *axis,
-                    _ if self.known::<super::lists::Paged>(id).is_some() => Axis::X,
-                    _ => Axis::Y,
-                };
-                let sign = if on { 1.0 } else { -1.0 };
+                let Some(axis) = self.axis_of(n) else { return false };
+                let sign = if on { self.onward(id) } else { -self.onward(id) };
                 if !self.can_scroll(id, axis, sign) {
                     return false;
                 }
@@ -240,7 +248,7 @@ impl Ui {
                     let to = (paged.at(now).round() + sign).clamp(0.0, paged.count as f32 - 1.0);
                     paged.go(to as usize, now);
                 } else {
-                    let up = self.known::<super::lists::Listed>(id).is_some_and(|l| l.up);
+                    let up = self.known::<Listed>(id).is_some_and(|l| l.up);
                     let by = if axis == Axis::X { w } else { h } * 0.8 * sign;
                     self.scroll_by(id, if up { -by } else { by }, up);
                 }

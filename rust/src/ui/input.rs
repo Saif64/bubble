@@ -408,6 +408,8 @@ impl Ui {
 
     /// The finger leaves, at so many pixels a second.
     pub fn touch_up(&mut self, app: &mut App, x: f32, y: f32, vx: f32, vy: f32) {
+        // A phone that is busy can skip everything between the finger's first place and its last.
+        self.touch_move(app, x, y);
         let Some(press) = self.fingers.press.take() else { return };
         let now = self.now;
         match press.hold {
