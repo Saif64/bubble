@@ -1,0 +1,155 @@
+name: Rust UI
+
+# Scratch branch only: builds today's Bubble and the one with the Rust screens as release APKs signed with a throwaway
+# key, runs both on one emulator over the same made-up message store, and commits pictures and numbers to this branch.
+on:
+  push:
+    branches: [perf/rust-ui]
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[results]') && !contains(github.event.head_commit.message, '[phone]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kit
+      - name: The ref
+        id: refs
+        run: |
+          cd kit
+          ref=$(sed -n 2p perf/refs)
+          echo "b=$(git ls-remote origin "refs/heads/$ref" | cut -f1 | grep . || echo "$ref")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.b }}
+          path: b
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Rust and the NDK
+        run: |
+          (cd b/rust && rustup toolchain install)
+          version=$(sed -n 's/^ *ndkVersion = "\(.*\)"$/\1/p' b/app/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+      - name: Build, tests, lint
+        working-directory: b
+        run: ./gradlew --continue $(cat ../kit/perf/tasks)
+      - name: What failed
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null 2>&1 || true
+          out="kit/results/tests-$GITHUB_RUN_NUMBER"
+          mkdir -p "$out"
+          python3 kit/perf/failures.py b "$out" | tee "$out/failures.txt" | head -300
+      - name: Keep the results
+        if: always()
+        run: kit/perf/keep.sh
+
+  phone:
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[results]') && !contains(github.event.head_commit.message, '[tests]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kit
+      - name: Read the refs to compare
+        id: refs
+        run: |
+          cd kit
+          for n in a b; do
+            ref=$(sed -n "$([ $n = a ] && echo 1 || echo 2)p" perf/refs)
+            echo "$n=$(git ls-remote origin "refs/heads/$ref" | cut -f1 | grep . || echo "$ref")" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: old
+        with:
+          path: kept
+          key: release-${{ steps.refs.outputs.a }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.old.outputs.cache-hit != 'true'
+        with:
+          ref: ${{ steps.refs.outputs.a }}
+          path: a
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.b }}
+          path: b
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+      - name: Throwaway signing key
+        run: |
+          mkdir -p kept
+          [ -f kept/measure.jks ] || keytool -genkeypair -keystore kept/measure.jks -storepass measure -keypass measure -alias measure \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=measure"
+          {
+            echo "BUBBLE_KEYSTORE_FILE=$PWD/kept/measure.jks"
+            echo "BUBBLE_KEYSTORE_PASSWORD=measure"
+            echo "BUBBLE_KEY_ALIAS=measure"
+            echo "BUBBLE_KEY_PASSWORD=measure"
+          } >> "$GITHUB_ENV"
+      - name: Rust and the NDK
+        run: |
+          (cd b/rust && rustup toolchain install)
+          version=$(sed -n 's/^ *ndkVersion = "\(.*\)"$/\1/p' b/app/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          # The runner's XDG folder would take it elsewhere.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install emulator platform-tools "system-images;android-36;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n phone -k "system-images;android-36;google_apis;x86_64" -d pixel_7
+          {
+            echo "hw.ramSize=4096"
+            echo "hw.cpu.ncore=3"
+            echo "hw.keyboard=no"
+            echo "disk.dataPartition.size=6G"
+          } >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            -camera-back none -camera-front none > emulator.log 2>&1 &
+      - name: Build
+        run: |
+          set -e
+          mkdir -p out
+          if [ ! -f kept/a.apk ]; then
+            (cd a && ./gradlew :app:assembleRelease -q && cp app/build/outputs/apk/release/app-release.apk ../kept/a.apk)
+          fi
+          (cd b && ./gradlew :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../out/b.apk)
+          cp kept/a.apk out/a.apk
+          ls -la out
+          for n in a b; do unzip -lv out/$n.apk | grep -E "libbubble|classes.*dex|resources.arsc|files$"; done
+      - name: Picture tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick > /dev/null
+      - name: Look and measure
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
+          out="kit/results/phone-$GITHUB_RUN_NUMBER"
+          mkdir -p "$out"
+          ls -la out > "$out/sizes.txt"
+          timeout 3600 python3 kit/perf/$(cat kit/perf/mode).py out "$out" 2>&1 | tee "$out/log.txt"
+      - name: Keep the results
+        if: always()
+        run: |
+          tail -20 emulator.log || true
+          kit/perf/keep.sh
