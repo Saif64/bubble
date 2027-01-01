@@ -1,0 +1,95 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+screen 1080 2400 Physical density: 420
+== a round 0
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  a change tab (swipe): {'main': 103.0, 'app': 794.1, 'provider': 0.6, 'frames': 120, 'ui50': 3.1, 'ui90': 27.6, 'ui99': 81.1, 'over16': 20}
+  a scroll a tab (fling): {'main': 57.7, 'app': 475.4, 'provider': 0.6, 'frames': 59, 'ui50': 4.2, 'ui90': 45.2, 'ui99': 63.8, 'over16': 14}
+  a open the 2,500-text chat and go back: {'main': 312.8, 'app': 1707.7, 'provider': 48.3, 'frames': 82, 'ui50': 6.5, 'ui90': 55.6, 'ui99': 119.5, 'over16': 21}
+  a scroll up a long chat (fling): {'main': 21.6, 'app': 215.0, 'provider': 0.5, 'frames': 66, 'ui50': 2.8, 'ui90': 20.0, 'ui99': 89.7, 'over16': 8}
+  a the cursor blinks in a chat for 20 s: {'main': 53.1, 'app': 1270.4, 'provider': 27.5, 'frames': 43, 'ui50': 0.3, 'ui90': 0.5, 'ui99': 0.5, 'over16': 0}
+  a type a letter in a chat: {'main': 8.1, 'app': 69.1, 'provider': 0.5, 'frames': 56, 'ui50': 3.4, 'ui90': 19.9, 'ui99': 106.5, 'over16': 7}
+  a open the filter menu and close it: {'main': 62.9, 'app': 905.8, 'provider': 2.7, 'frames': 47, 'ui50': 1.2, 'ui90': 29.1, 'ui99': 52.0, 'over16': 10}
+  a a text arrives, inbox open: {'main': 30.7, 'app': 366.9, 'provider': 174.2, 'frames': 18, 'ui50': 3.3, 'ui90': 58.2, 'ui99': 85.3, 'over16': 7}
+  a nothing happens for 20 s, inbox open: {'main': 0.0, 'app': 0.0, 'provider': 7.4, 'frames': 0, 'ui50': None, 'ui90': None, 'ui99': None, 'over16': 0}
+  a search a word (8 letters): {'main': 158.6, 'app': 748.0, 'provider': 14.3, 'frames': 25, 'ui50': 1.7, 'ui90': 23.9, 'ui99': 27.8, 'over16': 4}
+  memory 54682
+== b round 0
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=3.0.0
+  b change tab (swipe): {'main': 11.4, 'app': 520.8, 'provider': 0.7, 'frames': 102, 'ui50': 0.9, 'ui90': 2.7, 'ui99': 11.0, 'over16': 0}
+  b scroll a tab (fling): {'main': 6.8, 'app': 259.1, 'provider': 2.9, 'frames': 44, 'ui50': 1.2, 'ui90': 2.2, 'ui99': 3.8, 'over16': 0}
+  b open the 2,500-text chat and go back: {'main': 46.0, 'app': 1004.6, 'provider': 24.4, 'frames': 82, 'ui50': 1.2, 'ui90': 6.9, 'ui99': 43.6, 'over16': 1}
+  b scroll up a long chat (fling): {'main': 6.1, 'app': 165.3, 'provider': 1.9, 'frames': 69, 'ui50': 1.0, 'ui90': 2.6, 'ui99': 8.2, 'over16': 0}
+  b the cursor blinks in a chat for 20 s: {'main': 36.7, 'app': 1144.5, 'provider': 5.0, 'frames': 43, 'ui50': 0.4, 'ui90': 0.5, 'ui99': 0.5, 'over16': 0}
+  b type a letter in a chat: {'main': 2.9, 'app': 35.7, 'provider': 0.8, 'frames': 34, 'ui50': 3.5, 'ui90': 25.8, 'ui99': 44.6, 'over16': 6}
+  b open the filter menu and close it: {'main': 15.7, 'app': 617.7, 'provider': 0.5, 'frames': 39, 'ui50': 0.9, 'ui90': 1.6, 'ui99': 6.5, 'over16': 0}
+  b a text arrives, inbox open: {'main': 5.3, 'app': 258.6, 'provider': 161.8, 'frames': 10, 'ui50': 1.2, 'ui90': 3.3, 'ui99': 3.3, 'over16': 0}
+  b nothing happens for 20 s, inbox open: {'main': 0.0, 'app': 0.0, 'provider': 6.2, 'frames': 0, 'ui50': None, 'ui90': None, 'ui99': None, 'over16': 0}
+  b search a word (8 letters): {'main': 53.0, 'app': 474.1, 'provider': 26.3, 'frames': 23, 'ui50': 1.1, 'ui90': 3.6, 'ui99': 7.3, 'over16': 0}
+  memory 37405
+== a round 1
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  a change tab (swipe): {'main': 102.7, 'app': 806.0, 'provider': 0.8, 'frames': 120, 'ui50': 3.2, 'ui90': 36.9, 'ui99': 75.3, 'over16': 20}
+  a scroll a tab (fling): {'main': 54.9, 'app': 419.9, 'provider': 0.3, 'frames': 52, 'ui50': 6.5, 'ui90': 46.4, 'ui99': 72.6, 'over16': 13}
+  a open the 2,500-text chat and go back: {'main': 298.2, 'app': 1646.8, 'provider': 13.5, 'frames': 81, 'ui50': 7.9, 'ui90': 49.8, 'ui99': 121.3, 'over16': 28}
+  a scroll up a long chat (fling): {'main': 26.5, 'app': 244.5, 'provider': 0.6, 'frames': 71, 'ui50': 2.7, 'ui90': 14.1, 'ui99': 87.2, 'over16': 5}
+  a the cursor blinks in a chat for 20 s: {'main': 50.1, 'app': 1286.7, 'provider': 7.3, 'frames': 43, 'ui50': 0.4, 'ui90': 0.4, 'ui99': 0.5, 'over16': 0}
+  a type a letter in a chat: {'main': 7.1, 'app': 65.1, 'provider': 0.8, 'frames': 54, 'ui50': 7.6, 'ui90': 17.4, 'ui99': 39.8, 'over16': 7}
+  a open the filter menu and close it: {'main': 56.5, 'app': 888.0, 'provider': 0.6, 'frames': 48, 'ui50': 1.2, 'ui90': 25.0, 'ui99': 49.3, 'over16': 10}
+  a a text arrives, inbox open: {'main': 27.4, 'app': 348.0, 'provider': 164.5, 'frames': 18, 'ui50': 2.3, 'ui90': 23.5, 'ui99': 44.7, 'over16': 6}
+  a nothing happens for 20 s, inbox open: {'main': 0.0, 'app': 0.1, 'provider': 20.9, 'frames': 0, 'ui50': None, 'ui90': None, 'ui99': None, 'over16': 0}
+  a search a word (8 letters): {'main': 168.2, 'app': 884.6, 'provider': 35.0, 'frames': 25, 'ui50': 1.8, 'ui90': 22.8, 'ui99': 36.1, 'over16': 4}
+  memory 54189
+== b round 1
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=3.0.0
+  b change tab (swipe): {'main': 12.2, 'app': 542.5, 'provider': 0.8, 'frames': 99, 'ui50': 1.0, 'ui90': 4.3, 'ui99': 37.0, 'over16': 4}
+  b scroll a tab (fling): {'main': 7.4, 'app': 278.9, 'provider': 2.0, 'frames': 44, 'ui50': 1.2, 'ui90': 3.4, 'ui99': 8.1, 'over16': 0}
+  b open the 2,500-text chat and go back: {'main': 44.3, 'app': 1042.5, 'provider': 18.4, 'frames': 83, 'ui50': 1.2, 'ui90': 8.4, 'ui99': 59.9, 'over16': 6}
+  b scroll up a long chat (fling): {'main': 5.8, 'app': 164.2, 'provider': 0.3, 'frames': 68, 'ui50': 1.1, 'ui90': 2.2, 'ui99': 6.0, 'over16': 0}
+  b the cursor blinks in a chat for 20 s: {'main': 41.0, 'app': 1137.7, 'provider': 6.4, 'frames': 43, 'ui50': 0.5, 'ui90': 0.5, 'ui99': 0.8, 'over16': 0}
+  b type a letter in a chat: {'main': 2.6, 'app': 39.2, 'provider': 0.9, 'frames': 35, 'ui50': 3.4, 'ui90': 29.2, 'ui99': 105.6, 'over16': 7}
+  b open the filter menu and close it: {'main': 18.1, 'app': 686.5, 'provider': 1.0, 'frames': 38, 'ui50': 1.1, 'ui90': 1.6, 'ui99': 5.1, 'over16': 0}
+  b a text arrives, inbox open: {'main': 6.7, 'app': 271.7, 'provider': 180.3, 'frames': 10, 'ui50': 1.2, 'ui90': 26.6, 'ui99': 26.6, 'over16': 1}
+  b nothing happens for 20 s, inbox open: {'main': 0.0, 'app': 0.0, 'provider': 6.7, 'frames': 0, 'ui50': None, 'ui90': None, 'ui99': None, 'over16': 0}
+  b search a word (8 letters): {'main': 57.5, 'app': 454.4, 'provider': 37.4, 'frames': 23, 'ui50': 1.3, 'ui90': 3.8, 'ui99': 17.3, 'over16': 1}
+  memory 37432
+| Action | a | b |
+|---|---|---|
+| change tab (swipe) | main 102.8, app 800.0, provider 0.7, frames 120.0, ui50 3.2, ui90 32.2, ui99 78.2, over16 20.0 | main 11.8, app 531.6, provider 0.8, frames 100.5, ui50 0.9, ui90 3.5, ui99 24.0, over16 2.0 |
+| scroll a tab (fling) | main 56.3, app 447.6, provider 0.4, frames 55.5, ui50 5.3, ui90 45.8, ui99 68.2, over16 13.5 | main 7.1, app 269.0, provider 2.5, frames 44.0, ui50 1.2, ui90 2.8, ui99 5.9, over16 0.0 |
+| open the 2,500-text chat and go back | main 305.5, app 1677.2, provider 30.9, frames 81.5, ui50 7.2, ui90 52.7, ui99 120.4, over16 24.5 | main 45.1, app 1023.5, provider 21.4, frames 82.5, ui50 1.2, ui90 7.7, ui99 51.8, over16 3.5 |
+| scroll up a long chat (fling) | main 24.1, app 229.8, provider 0.6, frames 68.5, ui50 2.8, ui90 17.1, ui99 88.5, over16 6.5 | main 5.9, app 164.8, provider 1.1, frames 68.5, ui50 1.1, ui90 2.4, ui99 7.1, over16 0.0 |
+| the cursor blinks in a chat for 20 s | main 51.6, app 1278.6, provider 17.4, frames 43.0, ui50 0.3, ui90 0.5, ui99 0.5, over16 0.0 | main 38.9, app 1141.1, provider 5.7, frames 43.0, ui50 0.5, ui90 0.5, ui99 0.7, over16 0.0 |
+| type a letter in a chat | main 7.6, app 67.1, provider 0.7, frames 55.0, ui50 5.5, ui90 18.6, ui99 73.2, over16 7.0 | main 2.8, app 37.5, provider 0.9, frames 34.5, ui50 3.5, ui90 27.5, ui99 75.1, over16 6.5 |
+| open the filter menu and close it | main 59.7, app 896.9, provider 1.7, frames 47.5, ui50 1.2, ui90 27.1, ui99 50.6, over16 10.0 | main 16.9, app 652.1, provider 0.8, frames 38.5, ui50 1.0, ui90 1.6, ui99 5.8, over16 0.0 |
+| a text arrives, inbox open | main 29.0, app 357.4, provider 169.3, frames 18.0, ui50 2.8, ui90 40.9, ui99 65.0, over16 6.5 | main 6.0, app 265.1, provider 171.1, frames 10.0, ui50 1.2, ui90 15.0, ui99 15.0, over16 0.5 |
+| nothing happens for 20 s, inbox open | main 0.0, app 0.1, provider 14.1, frames 0.0, ui50 -, ui90 -, ui99 -, over16 0.0 | main 0.0, app 0.0, provider 6.5, frames 0.0, ui50 -, ui90 -, ui99 -, over16 0.0 |
+| search a word (8 letters) | main 163.4, app 816.3, provider 24.6, frames 25.0, ui50 1.8, ui90 23.4, ui99 32.0, over16 4.0 | main 55.2, app 464.2, provider 31.9, frames 23.0, ui50 1.2, ui90 3.7, ui99 12.3, over16 0.5 |
+| memory after a chat, PSS in kB | pss 54435.5 | pss 37418.5 |
+went wrong: nothing

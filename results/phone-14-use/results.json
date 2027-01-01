@@ -1,0 +1,480 @@
+{
+ "change tab (swipe)": {
+  "a": [
+   {
+    "main": 103.0,
+    "app": 794.1,
+    "provider": 0.6,
+    "frames": 120,
+    "ui50": 3.1,
+    "ui90": 27.6,
+    "ui99": 81.1,
+    "over16": 20
+   },
+   {
+    "main": 102.7,
+    "app": 806.0,
+    "provider": 0.8,
+    "frames": 120,
+    "ui50": 3.2,
+    "ui90": 36.9,
+    "ui99": 75.3,
+    "over16": 20
+   }
+  ],
+  "b": [
+   {
+    "main": 11.4,
+    "app": 520.8,
+    "provider": 0.7,
+    "frames": 102,
+    "ui50": 0.9,
+    "ui90": 2.7,
+    "ui99": 11.0,
+    "over16": 0
+   },
+   {
+    "main": 12.2,
+    "app": 542.5,
+    "provider": 0.8,
+    "frames": 99,
+    "ui50": 1.0,
+    "ui90": 4.3,
+    "ui99": 37.0,
+    "over16": 4
+   }
+  ]
+ },
+ "scroll a tab (fling)": {
+  "a": [
+   {
+    "main": 57.7,
+    "app": 475.4,
+    "provider": 0.6,
+    "frames": 59,
+    "ui50": 4.2,
+    "ui90": 45.2,
+    "ui99": 63.8,
+    "over16": 14
+   },
+   {
+    "main": 54.9,
+    "app": 419.9,
+    "provider": 0.3,
+    "frames": 52,
+    "ui50": 6.5,
+    "ui90": 46.4,
+    "ui99": 72.6,
+    "over16": 13
+   }
+  ],
+  "b": [
+   {
+    "main": 6.8,
+    "app": 259.1,
+    "provider": 2.9,
+    "frames": 44,
+    "ui50": 1.2,
+    "ui90": 2.2,
+    "ui99": 3.8,
+    "over16": 0
+   },
+   {
+    "main": 7.4,
+    "app": 278.9,
+    "provider": 2.0,
+    "frames": 44,
+    "ui50": 1.2,
+    "ui90": 3.4,
+    "ui99": 8.1,
+    "over16": 0
+   }
+  ]
+ },
+ "open the 2,500-text chat and go back": {
+  "a": [
+   {
+    "main": 312.8,
+    "app": 1707.7,
+    "provider": 48.3,
+    "frames": 82,
+    "ui50": 6.5,
+    "ui90": 55.6,
+    "ui99": 119.5,
+    "over16": 21
+   },
+   {
+    "main": 298.2,
+    "app": 1646.8,
+    "provider": 13.5,
+    "frames": 81,
+    "ui50": 7.9,
+    "ui90": 49.8,
+    "ui99": 121.3,
+    "over16": 28
+   }
+  ],
+  "b": [
+   {
+    "main": 46.0,
+    "app": 1004.6,
+    "provider": 24.4,
+    "frames": 82,
+    "ui50": 1.2,
+    "ui90": 6.9,
+    "ui99": 43.6,
+    "over16": 1
+   },
+   {
+    "main": 44.3,
+    "app": 1042.5,
+    "provider": 18.4,
+    "frames": 83,
+    "ui50": 1.2,
+    "ui90": 8.4,
+    "ui99": 59.9,
+    "over16": 6
+   }
+  ]
+ },
+ "scroll up a long chat (fling)": {
+  "a": [
+   {
+    "main": 21.6,
+    "app": 215.0,
+    "provider": 0.5,
+    "frames": 66,
+    "ui50": 2.8,
+    "ui90": 20.0,
+    "ui99": 89.7,
+    "over16": 8
+   },
+   {
+    "main": 26.5,
+    "app": 244.5,
+    "provider": 0.6,
+    "frames": 71,
+    "ui50": 2.7,
+    "ui90": 14.1,
+    "ui99": 87.2,
+    "over16": 5
+   }
+  ],
+  "b": [
+   {
+    "main": 6.1,
+    "app": 165.3,
+    "provider": 1.9,
+    "frames": 69,
+    "ui50": 1.0,
+    "ui90": 2.6,
+    "ui99": 8.2,
+    "over16": 0
+   },
+   {
+    "main": 5.8,
+    "app": 164.2,
+    "provider": 0.3,
+    "frames": 68,
+    "ui50": 1.1,
+    "ui90": 2.2,
+    "ui99": 6.0,
+    "over16": 0
+   }
+  ]
+ },
+ "the cursor blinks in a chat for 20 s": {
+  "a": [
+   {
+    "main": 53.1,
+    "app": 1270.4,
+    "provider": 27.5,
+    "frames": 43,
+    "ui50": 0.3,
+    "ui90": 0.5,
+    "ui99": 0.5,
+    "over16": 0
+   },
+   {
+    "main": 50.1,
+    "app": 1286.7,
+    "provider": 7.3,
+    "frames": 43,
+    "ui50": 0.4,
+    "ui90": 0.4,
+    "ui99": 0.5,
+    "over16": 0
+   }
+  ],
+  "b": [
+   {
+    "main": 36.7,
+    "app": 1144.5,
+    "provider": 5.0,
+    "frames": 43,
+    "ui50": 0.4,
+    "ui90": 0.5,
+    "ui99": 0.5,
+    "over16": 0
+   },
+   {
+    "main": 41.0,
+    "app": 1137.7,
+    "provider": 6.4,
+    "frames": 43,
+    "ui50": 0.5,
+    "ui90": 0.5,
+    "ui99": 0.8,
+    "over16": 0
+   }
+  ]
+ },
+ "type a letter in a chat": {
+  "a": [
+   {
+    "main": 8.1,
+    "app": 69.1,
+    "provider": 0.5,
+    "frames": 56,
+    "ui50": 3.4,
+    "ui90": 19.9,
+    "ui99": 106.5,
+    "over16": 7
+   },
+   {
+    "main": 7.1,
+    "app": 65.1,
+    "provider": 0.8,
+    "frames": 54,
+    "ui50": 7.6,
+    "ui90": 17.4,
+    "ui99": 39.8,
+    "over16": 7
+   }
+  ],
+  "b": [
+   {
+    "main": 2.9,
+    "app": 35.7,
+    "provider": 0.8,
+    "frames": 34,
+    "ui50": 3.5,
+    "ui90": 25.8,
+    "ui99": 44.6,
+    "over16": 6
+   },
+   {
+    "main": 2.6,
+    "app": 39.2,
+    "provider": 0.9,
+    "frames": 35,
+    "ui50": 3.4,
+    "ui90": 29.2,
+    "ui99": 105.6,
+    "over16": 7
+   }
+  ]
+ },
+ "open the filter menu and close it": {
+  "a": [
+   {
+    "main": 62.9,
+    "app": 905.8,
+    "provider": 2.7,
+    "frames": 47,
+    "ui50": 1.2,
+    "ui90": 29.1,
+    "ui99": 52.0,
+    "over16": 10
+   },
+   {
+    "main": 56.5,
+    "app": 888.0,
+    "provider": 0.6,
+    "frames": 48,
+    "ui50": 1.2,
+    "ui90": 25.0,
+    "ui99": 49.3,
+    "over16": 10
+   }
+  ],
+  "b": [
+   {
+    "main": 15.7,
+    "app": 617.7,
+    "provider": 0.5,
+    "frames": 39,
+    "ui50": 0.9,
+    "ui90": 1.6,
+    "ui99": 6.5,
+    "over16": 0
+   },
+   {
+    "main": 18.1,
+    "app": 686.5,
+    "provider": 1.0,
+    "frames": 38,
+    "ui50": 1.1,
+    "ui90": 1.6,
+    "ui99": 5.1,
+    "over16": 0
+   }
+  ]
+ },
+ "a text arrives, inbox open": {
+  "a": [
+   {
+    "main": 30.7,
+    "app": 366.9,
+    "provider": 174.2,
+    "frames": 18,
+    "ui50": 3.3,
+    "ui90": 58.2,
+    "ui99": 85.3,
+    "over16": 7
+   },
+   {
+    "main": 27.4,
+    "app": 348.0,
+    "provider": 164.5,
+    "frames": 18,
+    "ui50": 2.3,
+    "ui90": 23.5,
+    "ui99": 44.7,
+    "over16": 6
+   }
+  ],
+  "b": [
+   {
+    "main": 5.3,
+    "app": 258.6,
+    "provider": 161.8,
+    "frames": 10,
+    "ui50": 1.2,
+    "ui90": 3.3,
+    "ui99": 3.3,
+    "over16": 0
+   },
+   {
+    "main": 6.7,
+    "app": 271.7,
+    "provider": 180.3,
+    "frames": 10,
+    "ui50": 1.2,
+    "ui90": 26.6,
+    "ui99": 26.6,
+    "over16": 1
+   }
+  ]
+ },
+ "nothing happens for 20 s, inbox open": {
+  "a": [
+   {
+    "main": 0.0,
+    "app": 0.0,
+    "provider": 7.4,
+    "frames": 0,
+    "ui50": null,
+    "ui90": null,
+    "ui99": null,
+    "over16": 0
+   },
+   {
+    "main": 0.0,
+    "app": 0.1,
+    "provider": 20.9,
+    "frames": 0,
+    "ui50": null,
+    "ui90": null,
+    "ui99": null,
+    "over16": 0
+   }
+  ],
+  "b": [
+   {
+    "main": 0.0,
+    "app": 0.0,
+    "provider": 6.2,
+    "frames": 0,
+    "ui50": null,
+    "ui90": null,
+    "ui99": null,
+    "over16": 0
+   },
+   {
+    "main": 0.0,
+    "app": 0.0,
+    "provider": 6.7,
+    "frames": 0,
+    "ui50": null,
+    "ui90": null,
+    "ui99": null,
+    "over16": 0
+   }
+  ]
+ },
+ "search a word (8 letters)": {
+  "a": [
+   {
+    "main": 158.6,
+    "app": 748.0,
+    "provider": 14.3,
+    "frames": 25,
+    "ui50": 1.7,
+    "ui90": 23.9,
+    "ui99": 27.8,
+    "over16": 4
+   },
+   {
+    "main": 168.2,
+    "app": 884.6,
+    "provider": 35.0,
+    "frames": 25,
+    "ui50": 1.8,
+    "ui90": 22.8,
+    "ui99": 36.1,
+    "over16": 4
+   }
+  ],
+  "b": [
+   {
+    "main": 53.0,
+    "app": 474.1,
+    "provider": 26.3,
+    "frames": 23,
+    "ui50": 1.1,
+    "ui90": 3.6,
+    "ui99": 7.3,
+    "over16": 0
+   },
+   {
+    "main": 57.5,
+    "app": 454.4,
+    "provider": 37.4,
+    "frames": 23,
+    "ui50": 1.3,
+    "ui90": 3.8,
+    "ui99": 17.3,
+    "over16": 1
+   }
+  ]
+ },
+ "memory after a chat, PSS in kB": {
+  "a": [
+   {
+    "pss": 54682
+   },
+   {
+    "pss": 54189
+   }
+  ],
+  "b": [
+   {
+    "pss": 37405
+   },
+   {
+    "pss": 37432
+   }
+  ]
+ }
+}

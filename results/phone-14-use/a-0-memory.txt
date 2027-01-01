@@ -1,0 +1,68 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 918326 Realtime: 918326
+
+** MEMINFO in pid 12752 [io.github.saif64.bubble] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    25766    25720        0        0    29484    39056    33326     1966
+  Dalvik Heap    12438    12316        0        0    20020    24611    12306    12305
+ Dalvik Other     1780     1080        0        0     3312                           
+        Stack      956      956        0        0      960                           
+       Ashmem       11        0        0        0      608                           
+    Other dev       13        0       12        0      260                           
+     .so mmap     2324      292        0        0    41840                           
+    .jar mmap     1325        0        0        0    38364                           
+    .apk mmap     5273      176     4920        0     6784                           
+    .ttf mmap      446        0        0        0     1348                           
+    .dex mmap      128        0      116        0     1060                           
+    .oat mmap      434        0        0        0    11908                           
+    .art mmap     2656     2148       12        0    33568                           
+   Other mmap      528        4      112        0     2380                           
+      Unknown      604      600        0        0     1528                           
+        TOTAL    54682    43292     5172        0   193424    63667    45632    14271
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    14476                          53588
+         Native Heap:    25720                          29484
+                Code:     5524                         102708
+               Stack:      956                            960
+            Graphics:        0                              0
+       Private Other:     1788
+              System:     6218
+             Unknown:                                    6684
+ 
+           TOTAL PSS:    54682            TOTAL RSS:   193424      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:       11         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       33        Proxy Binders:       58
+       Parcel memory:       12         Parcel count:       50
+    Death Recipients:        3             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     2385                            226
+ Other (nonmalloced):       96                             67
+   Bitmap (malloced):       32                           1149
+ 
+ SQL
+         MEMORY_USED:     4169
+  PAGECACHE_OVERFLOW:     3854          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4     6364             53     9    89    10  /data/user/0/io.github.saif64.bubble/databases/bubble.db
+         4       16                    0     0     0    (attached) temp
+         4     6364            112    32    33     7  /data/user/0/io.github.saif64.bubble/databases/bubble.db (3)
+         4     6364            102    47    39     9  /data/user/0/io.github.saif64.bubble/databases/bubble.db (2)
+         4     6364            123    52    50    16  /data/user/0/io.github.saif64.bubble/databases/bubble.db (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             90           172           262  /data/user/0/io.github.saif64.bubble/databases/bubble.db
