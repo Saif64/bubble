@@ -57,15 +57,18 @@ class NotificationViewsScreenshotTest {
         val context = ContextThemeWrapper(app, R.style.Theme_Bubble)
         val metrics = app.resources.displayMetrics
         val (edge, apart) = (EDGE * metrics.density).roundToInt() to (APART * metrics.density).roundToInt()
+        // What no longer fits the phone is left out, as in a list that doesn't scroll.
+        var left = metrics.heightPixels - 2 * edge
         val rows =
             all().map { views ->
                 FrameLayout(context).apply {
                     addView(views.apply(context, this))
                     measure(
                         View.MeasureSpec.makeMeasureSpec(metrics.widthPixels - 2 * edge, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(maxOf(left, 0), View.MeasureSpec.AT_MOST),
                     )
                     layout(0, 0, measuredWidth, measuredHeight)
+                    left -= measuredHeight + apart
                 }
             }
         val high = 2 * edge + rows.sumOf { it.height } + (rows.size - 1) * apart
