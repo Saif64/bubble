@@ -79,6 +79,14 @@ class Tour:
             self.left()
             self.keep("01-people" + n)
 
+        def again():
+            """Left for another app and come back to: Android has thrown the drawings away meanwhile."""
+            m.sh("input keyevent HOME")
+            time.sleep(8)
+            m.sh(f"am start -W -n {m.ACT} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
+            time.sleep(3)
+            self.keep("01b-again" + n)
+
         def chat():
             self.tap("Friend 1", wait=2.5)
             self.keep("02-chat" + n)
@@ -168,7 +176,7 @@ class Tour:
             self.keep("28-icon" + n)
             self.back(3)
 
-        for go in (people, chat, held, attach, typing, profile, media, search, new, bangla, filters, money, settings):
+        for go in (people, again, chat, held, attach, typing, profile, media, search, new, bangla, filters, money, settings):
             self.step(go.__name__ + n, go)
 
 
