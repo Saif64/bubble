@@ -119,9 +119,10 @@ pub fn is_digit(c: char) -> bool {
 patterns! {
     LETTER = exact(r"\p{L}");
 
-    // "Tk. 500", "A/C No. 12" and "incl. VAT" go on, and "Reason: SMS charge" belongs to the debit before it.
+    // "Tk. 500", "A/C No. 12" and "incl. VAT" go on, and "Reason: SMS charge" belongs to the debit before it. Beginning at
+    // the full stop keeps the fast scan off blank lines: a text of nothing else took it seconds.
     SENTENCE_END = any_case(
-        r"(?<=[.!?।])(?<!(?<![a-z])(?:tk|bdt|taka|no|a/c|incl)\.)\s+(?!(?:reason|purpose|details?|narration|remarks?|particulars)(?![a-z]))",
+        r"[.!?।](?<!(?<![a-z])(?:tk|bdt|taka|no|a/c|incl)\.)\K\s+(?!(?:reason|purpose|details?|narration|remarks?|particulars)(?![a-z]))",
     );
 }
 

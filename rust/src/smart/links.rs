@@ -22,8 +22,9 @@ const TLDS: &str = "com|net|org|info|biz|io|co|app|dev|me|ly|gl|link|shop|store|
 
 patterns! {
     EMAIL = exact(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}");
+    // Beginning before the address keeps the fast scan off the rest of an address already passed over.
     WEB = any_case(&format!(
-        r#"(?<![A-Za-z0-9@.-])(?:https?://[^\s<>"]+|(?:[a-z0-9-]+\.)+(?:{TLDS})(?![a-z0-9-]|\.[a-z])(?:[/?][^\s<>"]*)?)"#,
+        r#"(?:^|[^A-Za-z0-9@.-])\K(?:https?://[^\s<>"]+|(?:[a-z0-9-]+\.)+(?:{TLDS})(?![a-z0-9-]|\.[a-z])(?:[/?][^\s<>"]*)?)"#,
     ));
     /// Bangladeshi mobiles and landlines, and full international numbers. Never a USSD string, an amount or an ID.
     PHONE = exact(concat!(
