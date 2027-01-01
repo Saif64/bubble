@@ -1,0 +1,1038 @@
+{
+ "open: cold": {
+  "a": [
+   {
+    "first_frame": 1498,
+    "chats_shown": 1498,
+    "main6s": 303.6,
+    "app6s": 2611.6,
+    "messages_provider": 200.0,
+    "contacts_provider": 3.3,
+    "frames": 6,
+    "longest": 86.1,
+    "over50": 3
+   },
+   {
+    "first_frame": 1515,
+    "chats_shown": 1515,
+    "main6s": 299.7,
+    "app6s": 2631.0,
+    "messages_provider": 193.6,
+    "contacts_provider": 2.6,
+    "frames": 6,
+    "longest": 78.1,
+    "over50": 2
+   },
+   {
+    "first_frame": 1400,
+    "chats_shown": 1407,
+    "main6s": 296.5,
+    "app6s": 2256.1,
+    "messages_provider": 191.3,
+    "contacts_provider": 1.4,
+    "frames": 6,
+    "longest": 174.6,
+    "over50": 2
+   },
+   {
+    "first_frame": 1450,
+    "chats_shown": 1463,
+    "main6s": 276.0,
+    "app6s": 2538.7,
+    "messages_provider": 190.3,
+    "contacts_provider": 2.8,
+    "frames": 6,
+    "longest": 99.1,
+    "over50": 2
+   },
+   {
+    "first_frame": 1562,
+    "chats_shown": 1612,
+    "main6s": 297.3,
+    "app6s": 2453.5,
+    "messages_provider": 189.7,
+    "contacts_provider": 1.5,
+    "frames": 6,
+    "longest": 126.4,
+    "over50": 2
+   },
+   {
+    "first_frame": 1594,
+    "chats_shown": 1594,
+    "main6s": 331.6,
+    "app6s": 2610.4,
+    "messages_provider": 195.4,
+    "contacts_provider": 1.5,
+    "frames": 6,
+    "longest": 103.6,
+    "over50": 2
+   },
+   {
+    "first_frame": 1602,
+    "chats_shown": 1602,
+    "main6s": 284.3,
+    "app6s": 2492.3,
+    "messages_provider": 188.8,
+    "contacts_provider": 2.2,
+    "frames": 6,
+    "longest": 92.1,
+    "over50": 2
+   },
+   {
+    "first_frame": 1544,
+    "chats_shown": 1561,
+    "main6s": 285.1,
+    "app6s": 2298.9,
+    "messages_provider": 203.3,
+    "contacts_provider": 2.0,
+    "frames": 6,
+    "longest": 123.1,
+    "over50": 2
+   },
+   {
+    "first_frame": 1627,
+    "chats_shown": 1627,
+    "main6s": 300.2,
+    "app6s": 2612.9,
+    "messages_provider": 215.2,
+    "contacts_provider": 5.1,
+    "frames": 6,
+    "longest": 68.8,
+    "over50": 2
+   },
+   {
+    "first_frame": 1603,
+    "chats_shown": 1630,
+    "main6s": 284.6,
+    "app6s": 2493.4,
+    "messages_provider": 189.7,
+    "contacts_provider": 1.0,
+    "frames": 6,
+    "longest": 163.5,
+    "over50": 2
+   },
+   {
+    "first_frame": 1503,
+    "chats_shown": 1510,
+    "main6s": 276.3,
+    "app6s": 2478.2,
+    "messages_provider": 205.6,
+    "contacts_provider": 1.6,
+    "frames": 6,
+    "longest": 144.8,
+    "over50": 2
+   },
+   {
+    "first_frame": 1484,
+    "chats_shown": 1484,
+    "main6s": 287.1,
+    "app6s": 2585.7,
+    "messages_provider": 181.0,
+    "contacts_provider": 0.9,
+    "frames": 6,
+    "longest": 107.7,
+    "over50": 2
+   },
+   {
+    "first_frame": 1668,
+    "chats_shown": 1668,
+    "main6s": 295.7,
+    "app6s": 2610.1,
+    "messages_provider": 217.0,
+    "contacts_provider": 2.2,
+    "frames": 6,
+    "longest": 77.9,
+    "over50": 2
+   },
+   {
+    "first_frame": 1588,
+    "chats_shown": 1599,
+    "main6s": 287.1,
+    "app6s": 2434.0,
+    "messages_provider": 210.7,
+    "contacts_provider": 0.9,
+    "frames": 6,
+    "longest": 108.7,
+    "over50": 2
+   },
+   {
+    "first_frame": 1437,
+    "chats_shown": 1453,
+    "main6s": 264.0,
+    "app6s": 2322.1,
+    "messages_provider": 165.0,
+    "contacts_provider": 0.8,
+    "frames": 6,
+    "longest": 130.0,
+    "over50": 2
+   },
+   {
+    "first_frame": 1638,
+    "chats_shown": 1638,
+    "main6s": 297.9,
+    "app6s": 2470.7,
+    "messages_provider": 198.1,
+    "contacts_provider": 1.5,
+    "frames": 6,
+    "longest": 104.9,
+    "over50": 2
+   }
+  ],
+  "b": [
+   {
+    "first_frame": 1548,
+    "chats_shown": 1548,
+    "main6s": 88.0,
+    "app6s": 1665.6,
+    "messages_provider": 190.9,
+    "contacts_provider": 0.8,
+    "frames": 3,
+    "longest": 14.3,
+    "over50": 0
+   },
+   {
+    "first_frame": 1772,
+    "chats_shown": 1795,
+    "main6s": 93.0,
+    "app6s": 1879.5,
+    "messages_provider": 210.6,
+    "contacts_provider": 1.3,
+    "frames": 4,
+    "longest": 20.5,
+    "over50": 0
+   },
+   {
+    "first_frame": 1608,
+    "chats_shown": 1746,
+    "main6s": 104.0,
+    "app6s": 1901.7,
+    "messages_provider": 204.5,
+    "contacts_provider": 1.1,
+    "frames": 5,
+    "longest": 48.4,
+    "over50": 0
+   },
+   {
+    "first_frame": 1618,
+    "chats_shown": 1691,
+    "main6s": 99.3,
+    "app6s": 1911.5,
+    "messages_provider": 200.2,
+    "contacts_provider": 1.5,
+    "frames": 5,
+    "longest": 68.9,
+    "over50": 1
+   },
+   {
+    "first_frame": 1552,
+    "chats_shown": 1600,
+    "main6s": 93.2,
+    "app6s": 1851.5,
+    "messages_provider": 195.6,
+    "contacts_provider": 1.1,
+    "frames": 5,
+    "longest": 40.6,
+    "over50": 0
+   },
+   {
+    "first_frame": 1701,
+    "chats_shown": 1721,
+    "main6s": 97.1,
+    "app6s": 1978.4,
+    "messages_provider": 186.4,
+    "contacts_provider": 0.7,
+    "frames": 5,
+    "longest": 14.7,
+    "over50": 0
+   },
+   {
+    "first_frame": 1515,
+    "chats_shown": 1542,
+    "main6s": 103.1,
+    "app6s": 1885.2,
+    "messages_provider": 172.6,
+    "contacts_provider": 1.0,
+    "frames": 4,
+    "longest": 11.1,
+    "over50": 0
+   },
+   {
+    "first_frame": 1607,
+    "chats_shown": 1722,
+    "main6s": 85.1,
+    "app6s": 1988.9,
+    "messages_provider": 205.1,
+    "contacts_provider": 0.4,
+    "frames": 5,
+    "longest": 35.8,
+    "over50": 0
+   },
+   {
+    "first_frame": 1491,
+    "chats_shown": 1535,
+    "main6s": 109.4,
+    "app6s": 1864.4,
+    "messages_provider": 207.2,
+    "contacts_provider": 3.2,
+    "frames": 5,
+    "longest": 29.2,
+    "over50": 0
+   },
+   {
+    "first_frame": 1701,
+    "chats_shown": 1722,
+    "main6s": 91.8,
+    "app6s": 1806.0,
+    "messages_provider": 196.1,
+    "contacts_provider": 0.4,
+    "frames": 4,
+    "longest": 17.8,
+    "over50": 0
+   },
+   {
+    "first_frame": 1603,
+    "chats_shown": 1623,
+    "main6s": 101.3,
+    "app6s": 1950.0,
+    "messages_provider": 200.5,
+    "contacts_provider": 1.6,
+    "frames": 4,
+    "longest": 20.7,
+    "over50": 0
+   },
+   {
+    "first_frame": 1542,
+    "chats_shown": 1542,
+    "main6s": 93.5,
+    "app6s": 1785.6,
+    "messages_provider": 186.9,
+    "contacts_provider": 1.5,
+    "frames": 4,
+    "longest": 6.8,
+    "over50": 0
+   },
+   {
+    "first_frame": 1539,
+    "chats_shown": 1539,
+    "main6s": 95.0,
+    "app6s": 1756.7,
+    "messages_provider": 193.4,
+    "contacts_provider": 1.5,
+    "frames": 4,
+    "longest": 23.1,
+    "over50": 0
+   },
+   {
+    "first_frame": 1541,
+    "chats_shown": 1595,
+    "main6s": 93.3,
+    "app6s": 1819.9,
+    "messages_provider": 176.0,
+    "contacts_provider": 1.4,
+    "frames": 5,
+    "longest": 47.6,
+    "over50": 0
+   },
+   {
+    "first_frame": 1496,
+    "chats_shown": 1567,
+    "main6s": 94.1,
+    "app6s": 1847.9,
+    "messages_provider": 186.2,
+    "contacts_provider": 1.4,
+    "frames": 5,
+    "longest": 39.0,
+    "over50": 0
+   },
+   {
+    "first_frame": 1536,
+    "chats_shown": 1643,
+    "main6s": 113.6,
+    "app6s": 1871.0,
+    "messages_provider": 194.6,
+    "contacts_provider": 1.6,
+    "frames": 5,
+    "longest": 28.9,
+    "over50": 0
+   }
+  ]
+ },
+ "open: killed": {
+  "a": [
+   {
+    "first_frame": 2149,
+    "chats_shown": 2149,
+    "main6s": 267.7,
+    "app6s": 2401.3,
+    "messages_provider": 185.1,
+    "contacts_provider": 1.3,
+    "frames": 7,
+    "longest": 44.1,
+    "over50": 0
+   },
+   {
+    "first_frame": 2095,
+    "chats_shown": 2095,
+    "main6s": 293.9,
+    "app6s": 2326.7,
+    "messages_provider": 192.3,
+    "contacts_provider": 1.1,
+    "frames": 8,
+    "longest": 85.8,
+    "over50": 1
+   },
+   {
+    "first_frame": 2131,
+    "chats_shown": 2131,
+    "main6s": 278.0,
+    "app6s": 2421.4,
+    "messages_provider": 207.1,
+    "contacts_provider": -5.3,
+    "frames": 9,
+    "longest": 76.0,
+    "over50": 1
+   },
+   {
+    "first_frame": 1995,
+    "chats_shown": 1995,
+    "main6s": 273.1,
+    "app6s": 2360.7,
+    "messages_provider": 193.6,
+    "contacts_provider": 0.1,
+    "frames": 8,
+    "longest": 58.7,
+    "over50": 1
+   },
+   {
+    "first_frame": 2103,
+    "chats_shown": 2103,
+    "main6s": 272.4,
+    "app6s": 2197.0,
+    "messages_provider": 202.3,
+    "contacts_provider": 0.4,
+    "frames": 7,
+    "longest": 180.7,
+    "over50": 1
+   },
+   {
+    "first_frame": 1484,
+    "chats_shown": 1547,
+    "main6s": 285.2,
+    "app6s": 2269.1,
+    "messages_provider": 195.1,
+    "contacts_provider": 1.2,
+    "frames": 7,
+    "longest": 172.3,
+    "over50": 2
+   },
+   {
+    "first_frame": 2078,
+    "chats_shown": 2078,
+    "main6s": 295.2,
+    "app6s": 2305.9,
+    "messages_provider": 202.4,
+    "contacts_provider": -13.4,
+    "frames": 8,
+    "longest": 162.5,
+    "over50": 1
+   },
+   {
+    "first_frame": 2102,
+    "chats_shown": 2102,
+    "main6s": 273.3,
+    "app6s": 2366.0,
+    "messages_provider": 185.1,
+    "contacts_provider": 0.7,
+    "frames": 9,
+    "longest": 90.4,
+    "over50": 2
+   }
+  ],
+  "b": [
+   {
+    "first_frame": 1453,
+    "chats_shown": 1492,
+    "main6s": 100.4,
+    "app6s": 1799.6,
+    "messages_provider": 185.3,
+    "contacts_provider": 0.9,
+    "frames": 5,
+    "longest": 25.3,
+    "over50": 0
+   },
+   {
+    "first_frame": 1579,
+    "chats_shown": 1579,
+    "main6s": 98.4,
+    "app6s": 1785.7,
+    "messages_provider": 181.0,
+    "contacts_provider": 0.3,
+    "frames": 4,
+    "longest": 11.4,
+    "over50": 0
+   },
+   {
+    "first_frame": 1529,
+    "chats_shown": 1598,
+    "main6s": 115.3,
+    "app6s": 1874.5,
+    "messages_provider": 179.9,
+    "contacts_provider": 1.0,
+    "frames": 5,
+    "longest": 21.8,
+    "over50": 0
+   },
+   {
+    "first_frame": 1548,
+    "chats_shown": 1606,
+    "main6s": 88.4,
+    "app6s": 1832.9,
+    "messages_provider": 207.6,
+    "contacts_provider": 1.1,
+    "frames": 5,
+    "longest": 41.7,
+    "over50": 0
+   },
+   {
+    "first_frame": 1680,
+    "chats_shown": 1771,
+    "main6s": 106.8,
+    "app6s": 1881.1,
+    "messages_provider": 192.4,
+    "contacts_provider": 3.4,
+    "frames": 5,
+    "longest": 16.4,
+    "over50": 0
+   },
+   {
+    "first_frame": 1649,
+    "chats_shown": 1660,
+    "main6s": 108.5,
+    "app6s": 2024.5,
+    "messages_provider": 189.7,
+    "contacts_provider": 0.1,
+    "frames": 4,
+    "longest": 8.2,
+    "over50": 0
+   },
+   {
+    "first_frame": 1646,
+    "chats_shown": 1646,
+    "main6s": 108.1,
+    "app6s": 1576.0,
+    "messages_provider": 209.8,
+    "contacts_provider": 2.4,
+    "frames": 3,
+    "longest": 18.6,
+    "over50": 0
+   },
+   {
+    "first_frame": 1525,
+    "chats_shown": 1525,
+    "main6s": 101.2,
+    "app6s": 1601.2,
+    "messages_provider": 186.3,
+    "contacts_provider": 1.1,
+    "frames": 3,
+    "longest": 35.9,
+    "over50": 0
+   }
+  ]
+ },
+ "open: warm": {
+  "a": [
+   {
+    "first_frame": 453,
+    "chats_shown": null,
+    "main6s": 9.7,
+    "app6s": 156.1,
+    "messages_provider": 8.0,
+    "contacts_provider": 0.0,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 357,
+    "chats_shown": null,
+    "main6s": 10.5,
+    "app6s": 140.7,
+    "messages_provider": 19.0,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 191,
+    "chats_shown": null,
+    "main6s": 9.3,
+    "app6s": 72.6,
+    "messages_provider": 8.7,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 434,
+    "chats_shown": null,
+    "main6s": 9.4,
+    "app6s": 129.0,
+    "messages_provider": 20.7,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 162,
+    "chats_shown": null,
+    "main6s": 7.6,
+    "app6s": 78.3,
+    "messages_provider": 10.3,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 242,
+    "chats_shown": null,
+    "main6s": 7.4,
+    "app6s": 59.5,
+    "messages_provider": 22.0,
+    "contacts_provider": 0.0,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 209,
+    "chats_shown": null,
+    "main6s": 7.6,
+    "app6s": 73.6,
+    "messages_provider": 7.4,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 529,
+    "chats_shown": null,
+    "main6s": 11.1,
+    "app6s": 102.4,
+    "messages_provider": 18.0,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 432,
+    "chats_shown": null,
+    "main6s": 7.5,
+    "app6s": 105.0,
+    "messages_provider": 5.9,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 306,
+    "chats_shown": null,
+    "main6s": 9.9,
+    "app6s": 113.5,
+    "messages_provider": 18.8,
+    "contacts_provider": 0.3,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   }
+  ],
+  "b": [
+   {
+    "first_frame": 163,
+    "chats_shown": null,
+    "main6s": 6.0,
+    "app6s": 45.3,
+    "messages_provider": 7.9,
+    "contacts_provider": 0.0,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 480,
+    "chats_shown": null,
+    "main6s": 8.5,
+    "app6s": 188.5,
+    "messages_provider": 20.4,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 440,
+    "chats_shown": null,
+    "main6s": 8.6,
+    "app6s": 204.1,
+    "messages_provider": 7.9,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 302,
+    "chats_shown": null,
+    "main6s": 10.1,
+    "app6s": 153.9,
+    "messages_provider": 18.5,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 162,
+    "chats_shown": null,
+    "main6s": 6.4,
+    "app6s": 90.7,
+    "messages_provider": 9.2,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 330,
+    "chats_shown": null,
+    "main6s": 7.3,
+    "app6s": 127.8,
+    "messages_provider": 19.3,
+    "contacts_provider": 0.0,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 277,
+    "chats_shown": null,
+    "main6s": 10.1,
+    "app6s": 101.5,
+    "messages_provider": 7.3,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 225,
+    "chats_shown": null,
+    "main6s": 6.7,
+    "app6s": 97.2,
+    "messages_provider": 17.6,
+    "contacts_provider": 0.1,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 182,
+    "chats_shown": null,
+    "main6s": 5.8,
+    "app6s": 91.2,
+    "messages_provider": 6.1,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   },
+   {
+    "first_frame": 258,
+    "chats_shown": null,
+    "main6s": 4.2,
+    "app6s": 42.0,
+    "messages_provider": 21.3,
+    "contacts_provider": 0.2,
+    "frames": 0,
+    "longest": null,
+    "over50": 0
+   }
+  ]
+ },
+ "open: cold, just installed": {
+  "a": [
+   {
+    "first_frame": 1655,
+    "chats_shown": 1655,
+    "main6s": 324.9,
+    "app6s": 2808.8,
+    "messages_provider": 194.8,
+    "contacts_provider": 1.7,
+    "frames": 6,
+    "longest": 88.6,
+    "over50": 2
+   },
+   {
+    "first_frame": 1538,
+    "chats_shown": 1538,
+    "main6s": 305.6,
+    "app6s": 2500.2,
+    "messages_provider": 197.9,
+    "contacts_provider": 1.8,
+    "frames": 6,
+    "longest": 85.4,
+    "over50": 2
+   },
+   {
+    "first_frame": 1560,
+    "chats_shown": 1560,
+    "main6s": 301.1,
+    "app6s": 2523.1,
+    "messages_provider": 191.3,
+    "contacts_provider": 1.6,
+    "frames": 6,
+    "longest": 87.7,
+    "over50": 2
+   },
+   {
+    "first_frame": 1688,
+    "chats_shown": 1688,
+    "main6s": 328.5,
+    "app6s": 2660.6,
+    "messages_provider": 220.1,
+    "contacts_provider": 2.0,
+    "frames": 6,
+    "longest": 129.2,
+    "over50": 2
+   },
+   {
+    "first_frame": 1521,
+    "chats_shown": 1535,
+    "main6s": 291.4,
+    "app6s": 2382.0,
+    "messages_provider": 168.1,
+    "contacts_provider": 0.9,
+    "frames": 6,
+    "longest": 169.8,
+    "over50": 2
+   },
+   {
+    "first_frame": 1686,
+    "chats_shown": 1686,
+    "main6s": 317.3,
+    "app6s": 2465.1,
+    "messages_provider": 178.6,
+    "contacts_provider": 0.8,
+    "frames": 6,
+    "longest": 93.8,
+    "over50": 2
+   },
+   {
+    "first_frame": 1669,
+    "chats_shown": 1669,
+    "main6s": 330.1,
+    "app6s": 2650.8,
+    "messages_provider": 190.8,
+    "contacts_provider": 0.9,
+    "frames": 6,
+    "longest": 125.4,
+    "over50": 2
+   },
+   {
+    "first_frame": 1512,
+    "chats_shown": 1519,
+    "main6s": 308.5,
+    "app6s": 2402.4,
+    "messages_provider": 190.3,
+    "contacts_provider": 1.2,
+    "frames": 6,
+    "longest": 208.5,
+    "over50": 2
+   },
+   {
+    "first_frame": 1477,
+    "chats_shown": 1477,
+    "main6s": 308.6,
+    "app6s": 2522.7,
+    "messages_provider": 200.8,
+    "contacts_provider": 1.7,
+    "frames": 6,
+    "longest": 115.5,
+    "over50": 2
+   },
+   {
+    "first_frame": 1597,
+    "chats_shown": 1597,
+    "main6s": 337.7,
+    "app6s": 2422.2,
+    "messages_provider": 211.7,
+    "contacts_provider": 0.9,
+    "frames": 6,
+    "longest": 72.1,
+    "over50": 2
+   },
+   {
+    "first_frame": 1645,
+    "chats_shown": 1645,
+    "main6s": 299.3,
+    "app6s": 2504.0,
+    "messages_provider": 187.4,
+    "contacts_provider": 0.8,
+    "frames": 6,
+    "longest": 84.5,
+    "over50": 2
+   },
+   {
+    "first_frame": 1500,
+    "chats_shown": 1510,
+    "main6s": 291.6,
+    "app6s": 2244.0,
+    "messages_provider": 213.2,
+    "contacts_provider": 1.9,
+    "frames": 6,
+    "longest": 91.1,
+    "over50": 2
+   }
+  ],
+  "b": [
+   {
+    "first_frame": 1568,
+    "chats_shown": 1602,
+    "main6s": 119.3,
+    "app6s": 2151.5,
+    "messages_provider": 196.4,
+    "contacts_provider": 2.5,
+    "frames": 5,
+    "longest": 26.7,
+    "over50": 0
+   },
+   {
+    "first_frame": 1730,
+    "chats_shown": 1753,
+    "main6s": 146.0,
+    "app6s": 2076.9,
+    "messages_provider": 213.3,
+    "contacts_provider": 1.6,
+    "frames": 4,
+    "longest": 20.1,
+    "over50": 0
+   },
+   {
+    "first_frame": 1681,
+    "chats_shown": 1728,
+    "main6s": 90.1,
+    "app6s": 1963.2,
+    "messages_provider": 186.9,
+    "contacts_provider": 1.9,
+    "frames": 5,
+    "longest": 59.4,
+    "over50": 1
+   },
+   {
+    "first_frame": 1638,
+    "chats_shown": 1730,
+    "main6s": 101.7,
+    "app6s": 1848.7,
+    "messages_provider": 219.7,
+    "contacts_provider": 1.6,
+    "frames": 5,
+    "longest": 71.4,
+    "over50": 1
+   },
+   {
+    "first_frame": 1627,
+    "chats_shown": 1773,
+    "main6s": 104.3,
+    "app6s": 1721.3,
+    "messages_provider": 184.2,
+    "contacts_provider": 1.0,
+    "frames": 4,
+    "longest": 132.5,
+    "over50": 1
+   },
+   {
+    "first_frame": 1716,
+    "chats_shown": 1800,
+    "main6s": 121.3,
+    "app6s": 2046.5,
+    "messages_provider": 189.6,
+    "contacts_provider": 0.8,
+    "frames": 5,
+    "longest": 40.8,
+    "over50": 0
+   },
+   {
+    "first_frame": 1543,
+    "chats_shown": 1562,
+    "main6s": 114.8,
+    "app6s": 1670.5,
+    "messages_provider": 208.9,
+    "contacts_provider": 0.8,
+    "frames": 4,
+    "longest": 13.3,
+    "over50": 0
+   },
+   {
+    "first_frame": 1625,
+    "chats_shown": 1625,
+    "main6s": 89.4,
+    "app6s": 1680.9,
+    "messages_provider": 197.3,
+    "contacts_provider": 0.9,
+    "frames": 3,
+    "longest": 12.6,
+    "over50": 0
+   },
+   {
+    "first_frame": 1544,
+    "chats_shown": 1555,
+    "main6s": 110.6,
+    "app6s": 1679.8,
+    "messages_provider": 199.3,
+    "contacts_provider": 1.8,
+    "frames": 4,
+    "longest": 10.7,
+    "over50": 0
+   },
+   {
+    "first_frame": 1682,
+    "chats_shown": 1682,
+    "main6s": 109.3,
+    "app6s": 1700.6,
+    "messages_provider": 227.0,
+    "contacts_provider": 1.5,
+    "frames": 4,
+    "longest": 15.6,
+    "over50": 0
+   },
+   {
+    "first_frame": 1486,
+    "chats_shown": 1547,
+    "main6s": 90.8,
+    "app6s": 1719.3,
+    "messages_provider": 181.3,
+    "contacts_provider": 1.3,
+    "frames": 5,
+    "longest": 38.0,
+    "over50": 0
+   },
+   {
+    "first_frame": 1468,
+    "chats_shown": 1573,
+    "main6s": 101.5,
+    "app6s": 1891.0,
+    "messages_provider": 201.8,
+    "contacts_provider": 1.8,
+    "frames": 5,
+    "longest": 88.3,
+    "over50": 1
+   }
+  ]
+ }
+}

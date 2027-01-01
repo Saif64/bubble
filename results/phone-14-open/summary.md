@@ -1,0 +1,6 @@
+| Action | a | b |
+|---|---|---|
+| open: cold | first_frame 1553.0, chats_shown 1577.5, main6s 291.4, app6s 2492.9, messages_provider 194.5, contacts_provider 1.6, frames 6.0, longest 106.3, over50 2.0 | first_frame 1550.0, chats_shown 1611.5, main6s 94.5, app6s 1867.7, messages_provider 195.1, contacts_provider 1.4, frames 5.0, longest 26.0, over50 0.0 |
+| open: killed | first_frame 2098.5, chats_shown 2098.5, main6s 275.6, app6s 2343.7, messages_provider 194.3, contacts_provider 0.6, frames 8.0, longest 88.1, over50 1.0 | first_frame 1563.5, chats_shown 1602.0, main6s 104.0, app6s 1816.2, messages_provider 188.0, contacts_provider 1.1, frames 4.5, longest 20.2, over50 0.0 |
+| open: warm | first_frame 331.5, chats_shown -, main6s 9.4, app6s 103.7, messages_provider 14.2, contacts_provider 0.2, frames 0.0, longest -, over50 0.0 | first_frame 267.5, chats_shown -, main6s 7.0, app6s 99.3, messages_provider 13.4, contacts_provider 0.1, frames 0.0, longest -, over50 0.0 |
+| open: cold, just installed | first_frame 1578.5, chats_shown 1578.5, main6s 308.6, app6s 2502.1, messages_provider 193.1, contacts_provider 1.4, frames 6.0, longest 92.4, over50 2.0 | first_frame 1626.0, chats_shown 1653.5, main6s 106.8, app6s 1785.0, messages_provider 198.3, contacts_provider 1.6, frames 4.5, longest 32.4, over50 0.0 |
