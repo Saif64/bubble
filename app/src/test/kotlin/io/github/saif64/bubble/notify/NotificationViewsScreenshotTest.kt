@@ -56,7 +56,7 @@ class NotificationViewsScreenshotTest {
         val app = RuntimeEnvironment.getApplication()
         val context = ContextThemeWrapper(app, R.style.Theme_Bubble)
         val metrics = app.resources.displayMetrics
-        val (edge, apart) = (12 * metrics.density).roundToInt() to (10 * metrics.density).roundToInt()
+        val (edge, apart) = (EDGE * metrics.density).roundToInt() to (APART * metrics.density).roundToInt()
         val rows =
             all().map { views ->
                 FrameLayout(context).apply {
@@ -91,4 +91,10 @@ class NotificationViewsScreenshotTest {
     @Test
     @Config(qualifiers = "w412dp-h1400dp-night-xxhdpi")
     fun notifications_night_font200() = show(0xFF1A1B21.toInt(), fontScale = 2f)
+
+    private companion object {
+        /** Room round them and between them, in dp. */
+        const val EDGE = 15.6f
+        const val APART = 13f
+    }
 }

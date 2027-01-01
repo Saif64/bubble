@@ -1,6 +1,6 @@
 # ADR-005: Lucide icons via compose-icons' Android vector drawables
 
-**Status:** Accepted
+**Status:** Accepted; the icons are unchanged, but since ADR-018 their outlines are in `rust/src/ui/icons.rs` and compose-icons is gone
 **Date:** 2026-12-06
 **Feature:** bubble-sms-app
 **Author:** 10x-Team (Architect + Staff Engineer)

@@ -1,6 +1,6 @@
 # ADR-017: The text reading and the MMS codec are in Rust
 
-**Status:** Accepted
+**Status:** Accepted; "The UI stays in Compose" superseded by ADR-018
 **Date:** 2026-12-30
 **Feature:** v3
 **Supersedes:** "no Rust/JNI" in ADR-001, and the language of ADR-006
