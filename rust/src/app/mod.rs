@@ -4,6 +4,7 @@ pub mod chat;
 pub mod composer;
 pub mod hidden;
 pub mod inbox;
+pub mod kept;
 pub mod kit;
 pub mod look;
 pub mod media;
@@ -82,11 +83,22 @@ pub struct App {
     pub look: Look,
     /// What Kotlin is told, oldest first.
     pub said: Vec<Vec<u8>>,
+    /// What screens that aren't there yet remembered before (`kept.rs`).
+    kept: Vec<(u64, Vec<u8>)>,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { stack: Vec::new(), leaving: None, change: None, choices: Choices::default(), night: false, look: LIGHT, said: Vec::new() }
+        App {
+            stack: Vec::new(),
+            leaving: None,
+            change: None,
+            choices: Choices::default(),
+            night: false,
+            look: LIGHT,
+            said: Vec::new(),
+            kept: Vec::new(),
+        }
     }
 }
 
@@ -113,10 +125,12 @@ pub enum Tell {
     Picture,
     /// A tab to open, by its place.
     Tab,
+    /// What was kept while Android had thrown Bubble out of memory.
+    Kept,
 }
 
 impl Tell {
-    const ALL: [Tell; 10] = [
+    const ALL: [Tell; 11] = [
         Tell::Window,
         Tell::Choices,
         Tell::Stack,
@@ -127,6 +141,7 @@ impl Tell {
         Tell::Focused,
         Tell::Picture,
         Tell::Tab,
+        Tell::Kept,
     ];
 
     pub fn number(n: i32) -> Option<Tell> {
@@ -209,6 +224,7 @@ impl App {
                 let route = self.stack.first()?.id;
                 ui.paged_or_new(hash::add(route, inbox::PAGES), route).jump(tab);
             }
+            Tell::Kept => kept::again(self, ui, a)?,
         }
         Some(())
     }
@@ -219,7 +235,15 @@ impl App {
         for (key, kind) in keys {
             let open = match old.iter().position(|o| o.key == key) {
                 Some(at) if old[at].kind == kind => old.remove(at),
-                _ => Open { id: hash::text(hash::start(), &key), key, kind, page: Page::new(kind) },
+                _ => {
+                    let (id, mut page) = (hash::text(hash::start(), &key), Page::new(kind));
+                    if let Some(at) = self.kept.iter().position(|(of, _)| *of == id)
+                        && let Page::Chat(chat) = &mut page
+                    {
+                        chat.again(&mut Args(&self.kept.remove(at).1));
+                    }
+                    Open { id, key, kind, page }
+                }
             };
             self.stack.push(open);
         }

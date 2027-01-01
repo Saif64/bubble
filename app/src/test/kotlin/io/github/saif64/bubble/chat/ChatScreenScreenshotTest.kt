@@ -1,16 +1,16 @@
 package io.github.saif64.bubble.chat
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.data.MessageStatus
-import io.github.saif64.bubble.data.ThemeMode
 import io.github.saif64.bubble.design.taka
+import io.github.saif64.bubble.screen.Kind
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.SmsParts
+import io.github.saif64.bubble.testing.DARK
+import io.github.saif64.bubble.testing.LIGHT
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,44 +116,48 @@ object ChatFixtures {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChatScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
+
+    private fun snap(
+        state: ChatUiState,
+        draft: String = "",
+        fontScale: Float = 1f,
+        settings: AppSettings = DARK,
+        replies: List<String> = emptyList(),
+    ) = stage.snap(Kind.Chat, *stage.chat(state, draft, replies), fontScale = fontScale, settings = settings)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915() = compose.snap { ChatScreen(ChatFixtures.mockup, TextFieldState(), {}) }
+    fun chat_412x915() = snap(ChatFixtures.mockup)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun chat_360x800_font130() = compose.snap(fontScale = 1.3f) { ChatScreen(ChatFixtures.mockup, TextFieldState(), {}) }
+    fun chat_360x800_font130() = snap(ChatFixtures.mockup, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_bangla() = compose.snap { ChatScreen(ChatFixtures.bangla, TextFieldState(), {}) }
+    fun chat_412x915_bangla() = snap(ChatFixtures.bangla)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_states() = compose.snap { ChatScreen(ChatFixtures.states, TextFieldState(), {}) }
+    fun chat_412x915_states() = snap(ChatFixtures.states)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_composing() = compose.snap { ChatScreen(ChatFixtures.composing, TextFieldState(ChatFixtures.COMPOSING_DRAFT), {}) }
+    fun chat_412x915_composing() = snap(ChatFixtures.composing, ChatFixtures.COMPOSING_DRAFT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_longPress() = compose.snap { ChatScreen(ChatFixtures.longPress, TextFieldState(), {}) }
+    fun chat_412x915_longPress() = snap(ChatFixtures.longPress)
 
     @Test
     @Config(qualifiers = PHONE)
     fun chat_412x915_longPressCode() =
-        compose.snap {
-            ChatScreen(
-                ChatFixtures.longPress.copy(
-                    menu = MessageMenu(3, "Your code is 482913", outgoing = false, code = "482913", amount = "2500"),
-                ),
-                TextFieldState(),
-                {},
-            )
-        }
+        snap(
+            ChatFixtures.longPress.copy(
+                menu = MessageMenu(3, "Your code is 482913", outgoing = false, code = "482913", amount = "2500"),
+            ),
+        )
 
     private val amounts =
         ChatFixtures.mockup.copy(
@@ -172,14 +176,11 @@ class ChatScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_lightAmountAndReplies() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
-            ChatScreen(amounts, TextFieldState(), {}, quickReplies = listOf("On it", "How much each?", "Sent!"))
-        }
+    fun chat_412x915_lightAmountAndReplies() = snap(amounts, settings = LIGHT, replies = listOf("On it", "How much each?", "Sent!"))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun chat_412x915_deleteMessage() = compose.snap { ChatScreen(ChatFixtures.mockup.copy(deleting = 3), TextFieldState(), {}) }
+    fun chat_412x915_deleteMessage() = snap(ChatFixtures.mockup.copy(deleting = 3))
 
     @Test fun amounts_copyAsPlainDigits() {
         org.junit.Assert.assertEquals("2500", plainAmount(250_000))
@@ -320,43 +321,49 @@ class ChatScreenScreenshotTest {
 
     private val bank = ChatUiState(title = "BRAC BANK", receipts = brac, money = bracMoney)
 
-    @Test
-    @Config(qualifiers = PHONE)
-    fun receipts_bank_412x915() = compose.snap { ChatScreen(bank, TextFieldState(), {}) }
+    /** The page that a tap on [what] opens. */
+    private fun snapPage(
+        what: String,
+        state: ChatUiState,
+        settings: AppSettings,
+    ) {
+        stage.open(Kind.Chat, *stage.chat(state), settings = settings)
+        stage.tap(what)
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_bank_412x915_light() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { ChatScreen(bank, TextFieldState(), {}) }
+    fun receipts_bank_412x915() = snap(bank)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_trail_412x915_light() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
-            val gap = BalanceGap(5, "Sunday", 846_170, 674_920, 66_850)
-            ReceiptPage(ReceiptPages.TRAIL, brac, bracMoney.copy(gaps = listOf(gap)), "BRAC BANK", {}, {}, {})
-        }
+    fun receipts_bank_412x915_light() = snap(bank, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_places_412x915() = compose.snap { ReceiptPage(ReceiptPages.PLACES, brac, bracMoney, "BRAC BANK", {}, {}, {}) }
+    fun receipts_trail_412x915_light() {
+        val gap = BalanceGap(5, "Sunday", 846_170, 674_920, 66_850)
+        snapPage("Balance now", bank.copy(money = bracMoney.copy(gaps = listOf(gap))), LIGHT)
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_share_412x915_light() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) {
-            ReceiptPage(ReceiptPages.share(8), brac, bracMoney, "BRAC BANK", {}, {}, {})
-        }
+    fun receipts_places_412x915() = snapPage("Spent this month", bank, DARK)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_412x915() = compose.snap { ChatScreen(bkash, TextFieldState(), {}) }
+    fun receipts_share_412x915_light() = snapPage("Share receipt", bank, LIGHT)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun receipts_412x915_light() = compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { ChatScreen(bkash, TextFieldState(), {}) }
+    fun receipts_412x915() = snap(bkash)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun receipts_412x915_light() = snap(bkash, settings = LIGHT)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun receipts_360x800_font130() = compose.snap(fontScale = 1.3f) { ChatScreen(bkash, TextFieldState(), {}) }
+    fun receipts_360x800_font130() = snap(bkash, fontScale = 1.3f)
 }

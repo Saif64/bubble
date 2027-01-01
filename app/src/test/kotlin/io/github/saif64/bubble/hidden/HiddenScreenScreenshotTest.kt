@@ -1,9 +1,10 @@
 package io.github.saif64.bubble.hidden
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import io.github.saif64.bubble.rust.record
+import io.github.saif64.bubble.screen.Kind
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HiddenScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     private val state =
         HiddenUiState(
@@ -28,9 +29,9 @@ class HiddenScreenScreenshotTest {
         )
 
     private fun show(
-        state: HiddenUiState,
+        state: HiddenUiState?,
         fontScale: Float = 1f,
-    ) = compose.snap(fontScale) { HiddenScreen(state, {}, {}, {}) }
+    ) = stage.snap(Kind.Hidden, state.packed(), fontScale = fontScale)
 
     @Test
     @Config(qualifiers = PHONE)
@@ -46,9 +47,9 @@ class HiddenScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun locked_412x915() = compose.snap { UnlockScreen(secure = true, {}, {}) }
+    fun locked_412x915() = stage.snap(Kind.Locked, record(true))
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun locked_360x800_font130_noScreenLock() = compose.snap(fontScale = 1.3f) { UnlockScreen(secure = false, {}, {}) }
+    fun locked_360x800_font130_noScreenLock() = stage.snap(Kind.Locked, record(false), fontScale = 1.3f)
 }

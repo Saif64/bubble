@@ -25,7 +25,7 @@ pub enum Open {
 
 /// The lines a balance can be called low under, in taka.
 const LOW_LINES: [i64; 5] = [500, 1_000, 2_000, 5_000, 10_000];
-const RANGES: [i64; 3] = [7, 30, 90];
+pub const RANGES: [i64; 3] = [7, 30, 90];
 
 /// The card to share, which the host makes a picture of.
 pub const SHARED: u64 = hash::name("share.card");
@@ -199,7 +199,7 @@ fn trail(ui: &mut Ui, s: &Summary, range: usize) {
             ui.row(st().wide().mid(), |ui| {
                 ui.col(st().grow(), |ui| {
                     ui.text(words::TRAIL_LOW_TITLE, ty(sp(15.0), c.text).bold(), st());
-                    ui.text(words::trail_low_note(&taka(s.low_line)), ty(sp(13.0), c.second), st());
+                    ui.text(words::trail_low_note(taka(s.low_line)), ty(sp(13.0), c.second), st());
                 });
                 let route = ui.route;
                 let turn = move |app: &mut crate::app::App, _: &mut Ui, on: bool| {
@@ -263,7 +263,7 @@ fn places(ui: &mut Ui, s: &Summary) {
                             ui.col(st().cross(Cross::End), |ui| {
                                 ui.text(taka(p.total), ty(sp(15.0), c.text).bold().figures(), st());
                                 if let Some(before) = p.before {
-                                    ui.text(words::places_was(&taka(before)), ty(sp(12.0), c.third), st());
+                                    ui.text(words::places_was(taka(before)), ty(sp(12.0), c.third), st());
                                 }
                             });
                         });

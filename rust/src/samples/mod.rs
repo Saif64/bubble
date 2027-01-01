@@ -8,6 +8,7 @@ use crate::wire::Answer;
 
 pub mod chat;
 pub mod more;
+pub mod pages;
 
 /// What crosses from Kotlin, in the order it is written.
 pub enum To {
@@ -102,6 +103,12 @@ pub const PHONE_SMALL: Phone = Phone { w: 360.0, h: 800.0, density: 2.0, font_sc
 /// The screens on [phone], with one page on them, told each of [states].
 pub fn open(host: Box<dyn Host>, phone: Phone, kind: i64, states: Vec<To>) -> Screens {
     let mut screens = Screens::new(host);
+    start(&mut screens, phone, kind, states);
+    screens
+}
+
+/// Tells new screens of the phone they are on, and of their page.
+pub fn start(screens: &mut Screens, phone: Phone, kind: i64, states: Vec<To>) {
     let t = |v: f32| To::N((v * 1000.0) as i64);
     let scale = (phone.w.min(phone.h) / 300.0).clamp(1.0, 1.3);
     let (w, h) = (phone.w * phone.density, phone.h * phone.density);
@@ -114,7 +121,6 @@ pub fn open(host: Box<dyn Host>, phone: Phone, kind: i64, states: Vec<To>) -> Sc
     for state in states {
         assert!(screens.tell(Tell::State as i32, &all!["page", state].bytes()), "the page can't be read");
     }
-    screens
 }
 
 fn item(thread: i64, title: &str, snippet: &str, time: &str, unread: bool) -> To {
@@ -328,4 +334,73 @@ impl Host for Paper {
 pub fn tap(screens: &mut Screens, now: f64, x: f32, y: f32) {
     screens.touch(now, Touched::Down, x, y);
     screens.touch(now, Touched::Up(0.0, 0.0), x, y);
+}
+
+/// Every screen with something on it: its name, its kind and what it is told.
+pub fn every() -> Vec<(&'static str, i64, Vec<To>)> {
+    let inbox = |page: Inbox| (1, vec![page.state()]);
+    let chat = |page: chat::Chat| (5, page.states());
+    let person = |p: more::Person| (8, more::profile(&p));
+    let set = |page: i64| (10, pages::settings(&pages::Set { page, ..Default::default() }));
+    let replies = vec!["On my way", "Call you later"];
+    let all = [
+        ("the inbox", inbox(Inbox::default())),
+        ("the inbox in Bangla", inbox(Inbox { bangla: true, ..Default::default() })),
+        ("cards on the inbox", inbox(Inbox { stacked: true, ticket: true, balances: true, ..Default::default() })),
+        ("a quiet inbox", inbox(Inbox { quiet: true, questions: true, ahead: true, ..Default::default() })),
+        ("an empty inbox", inbox(Inbox { empty: true, ..Default::default() })),
+        ("the filters", inbox(Inbox { filters: true, ..Default::default() })),
+        ("a chat's menu", inbox(Inbox { menu: true, ..Default::default() })),
+        ("selecting", inbox(Inbox { selecting: true, deleting: 2, ..Default::default() })),
+        ("moving", inbox(Inbox { selecting: true, moving: true, ..Default::default() })),
+        ("cleaning up", inbox(Inbox { cleaning: true, ..Default::default() })),
+        ("cleaned up", inbox(Inbox { undo: true, unknown: 3, ..Default::default() })),
+        ("no lock to hide with", inbox(Inbox { asking: true, copied: true, ..Default::default() })),
+        ("a chat", chat(chat::rafi())),
+        ("a chat in Bangla", chat(chat::bangla())),
+        ("a chat's states", chat(chat::states())),
+        ("a message being written", chat(chat::Chat { attached: true, replies, ..chat::composing() })),
+        ("a message held", chat(chat::held("Your code is 482913", true))),
+        ("an amount", chat(chat::Chat { paper: 3, ..chat::amounts() })),
+        ("a wallet", chat(chat::bkash())),
+        ("a bank", chat(chat::bank(true))),
+        ("a new message", (6, more::new_message())),
+        ("a new message in Bangla", (6, more::new_message_bangla())),
+        ("search", (7, more::search())),
+        ("search in Banglish", (7, more::search_banglish())),
+        ("search for nothing", (7, more::search_empty())),
+        ("a profile", person(more::Person::default())),
+        ("money between you", person(more::Person { money: true, title: Some("Mitu"), ..Default::default() })),
+        ("blocking", person(more::Person { blocking: true, ..Default::default() })),
+        ("deleting", person(more::Person { deleting: true, ..Default::default() })),
+        ("photos and links", (9, more::media())),
+        ("codes", (11, pages::codes())),
+        ("no codes", (11, pages::no_codes())),
+        ("money", (12, pages::money())),
+        ("fees", (15, pages::fees())),
+        ("no fees", (15, pages::no_fees())),
+        ("paid services", (16, pages::services())),
+        ("no paid services", (16, pages::no_services())),
+        ("the money file", (17, pages::file(true))),
+        ("an empty money file", (17, pages::file(false))),
+        ("scheduled", (13, pages::scheduled(true))),
+        ("nothing scheduled", (13, pages::none_scheduled())),
+        ("send later", (13, pages::later(true))),
+        ("hidden", (14, pages::hidden(true))),
+        ("nothing hidden", (14, pages::hidden(false))),
+        ("locked", (2, pages::flag(true))),
+        ("the welcome", (3, pages::flag(true))),
+        ("no longer the SMS app", (4, Vec::new())),
+        ("settings", set(0)),
+        ("appearance", set(1)),
+        ("notifications", set(2)),
+        ("swipes", set(3)),
+        ("reactions", set(4)),
+        ("send from", set(5)),
+        ("the smart inbox", set(6)),
+        ("the wallpaper", set(7)),
+        ("the icon", set(8)),
+        ("quick replies", set(9)),
+    ];
+    all.into_iter().map(|(name, (kind, states))| (name, kind, states)).collect()
 }

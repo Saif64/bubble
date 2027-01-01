@@ -103,7 +103,6 @@ internal class Fields(
     ) {
         val many = if (lines == 1) 0 else InputType.TYPE_TEXT_FLAG_MULTI_LINE
         edit.inputType = KINDS[kind] or if (KINDS[kind] and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT) many else 0
-        // Setting the kind of a password changes its typeface.
         if (lines == 1) edit.isSingleLine = true else edit.maxLines = lines.takeIf { it > 0 } ?: Int.MAX_VALUE
         edit.imeOptions = ACTIONS[action] or EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         if (fixed) {
@@ -218,15 +217,12 @@ internal class Fields(
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT,
                 InputType.TYPE_CLASS_TEXT,
                 InputType.TYPE_CLASS_PHONE,
-                InputType.TYPE_CLASS_NUMBER,
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             )
         val ACTIONS =
             listOf(
                 EditorInfo.IME_ACTION_UNSPECIFIED,
                 EditorInfo.IME_ACTION_SEARCH,
                 EditorInfo.IME_ACTION_DONE,
-                EditorInfo.IME_ACTION_NEXT,
             )
     }
 }

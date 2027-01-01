@@ -9,7 +9,6 @@ import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.BackStack
 import io.github.saif64.bubble.Route
 import io.github.saif64.bubble.chat.ChatPage
-import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.hidden.Access
 import io.github.saif64.bubble.hidden.Gate
 import io.github.saif64.bubble.hidden.HiddenPage
@@ -40,7 +39,7 @@ internal class Screens(
     private val kept: Bundle? = null,
     val role: SmsRoleAsk,
 ) {
-    val view = ScreenView(activity) { key, what, with -> said(key, what, with) }
+    val view = ScreenView(activity, kept?.getByteArray(PLACES)) { key, what, with -> said(key, what, with) }
     val stack = BackStack(routes, ::changed)
     private val pages = LinkedHashMap<String, Page>()
     private val started = HashSet<Page>()
@@ -76,23 +75,6 @@ internal class Screens(
         view.onWantsBack = { back.isEnabled = it }
         view.onDrawn = { pages[stack.top.key]?.drawn(it) }
         gate.watch()
-    }
-
-    /** Shows the screens in the user's theme; [settings] may change at any time. */
-    fun dress(
-        settings: AppSettings,
-        night: Boolean,
-    ) {
-        view.textScale = settings.textScale
-        view.tell(
-            Tell.Choices,
-            night,
-            settings.theme.ordinal,
-            settings.accent,
-            settings.theirBubble,
-            settings.highContrast,
-            (settings.textScale * 1000).toLong(),
-        )
     }
 
     /** The back stack changed: the screens that are new start, the ones that are gone stop. */
@@ -139,6 +121,7 @@ internal class Screens(
     fun save() =
         Bundle().also { all ->
             pages.forEach { (key, page) -> page.save()?.let { all.putBundle(key, it) } }
+            all.putByteArray(PLACES, view.keep())
         }
 
     private fun page(route: Route): Page =
@@ -180,5 +163,8 @@ internal class Screens(
     private companion object {
         /** Back was pressed, and the screen had no use for it. */
         const val BACK = -1
+
+        /** Where the view keeps its own, beside the screens' keys. */
+        const val PLACES = ":places"
     }
 }

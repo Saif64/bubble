@@ -9,6 +9,9 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityNodeProvider
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE
 import io.github.saif64.bubble.rust.Answer
 import io.github.saif64.bubble.rust.RustScreens
 
@@ -44,7 +47,7 @@ internal class Said(
     /** What a screen reader says. */
     val words get() = label ?: text
 
-    enum class Role { None, Button, Tab, Switch, Radio, Checkbox, Image, Slider, Input }
+    enum class Role { None, Button, Tab, Switch, Radio, Checkbox, Image, Slider }
 }
 
 /** Shows screen readers, and the tests, what is on the screens: each [Said] is a part of the view to them. */
@@ -122,17 +125,14 @@ internal class Reader(
         info.isSelected = said.selected == true
         if (said.checked != null) {
             info.isCheckable = true
-            @Suppress("DEPRECATION")
-            info.isChecked = said.checked
+            AccessibilityNodeInfoCompat.wrap(info).setChecked(if (said.checked) CHECKED_STATE_TRUE else CHECKED_STATE_FALSE)
         }
         info.liveRegion = if (said.live) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
         info.isFocusable = said.clicks
         info.isScreenReaderFocusable = said.scrolls == null
         info.isAccessibilityFocused = focused == said.id
         info.addAction(
-            if (focused ==
-                said.id
-            ) {
+            if (focused == said.id) {
                 AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
             } else {
                 AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS

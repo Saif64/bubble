@@ -260,7 +260,18 @@ mod tests {
         let look = |accent| Choices { accent: Some(accent), ..Choices::default() }.look(false);
         assert_eq!(look(rgb(0xFFD60A)).on_accent, Color::BLACK);
         assert_eq!(look(rgb(0x1D3CFF)).on_accent, Color::WHITE);
-        assert!(readable_under_white(GREEN).contrast_with_white() >= 4.5);
+    }
+
+    #[test]
+    fn a_bubbles_words_stay_white_on_the_approved_green_and_turn_black_when_unreadable() {
+        assert_eq!([GREEN, rgb(0x0A60D0), rgb(0xFFD60A)].map(words_on_bubble), [Color::WHITE, Color::WHITE, Color::BLACK]);
+    }
+
+    #[test]
+    fn high_contrast_reaches_four_and_a_half_to_one_under_white() {
+        for color in [GREEN, rgb(0xFFFF00), Color::WHITE] {
+            assert!(readable_under_white(color).contrast_with_white() >= 4.5);
+        }
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::ui::color::Color;
 use crate::ui::hash;
 use crate::ui::icons::Icon;
 use crate::ui::input::{Drag, Phase};
-use crate::ui::style::{Cross, Moved, st};
+use crate::ui::style::{Cross, Moved, Style, st};
 use crate::ui::text::ty;
 
 /// A swipe action's colours, icon and word.
@@ -36,9 +36,9 @@ pub fn look(ui: &Ui, action: i64) -> Option<Look> {
     Some(Look { fill, ink, icon, label })
 }
 
-/// The coloured block a swipe uncovers: an icon over a word.
-pub fn block(ui: &mut Ui, look: Look) {
-    ui.col(st().afloat().gap(3.0).mid(), |ui| {
+/// What is on the coloured block a swipe uncovers: an icon over a word.
+pub fn sign(ui: &mut Ui, look: Look, s: Style) {
+    ui.col(s.gap(3.0).mid(), |ui| {
         ui.icon(look.icon, 18.0, look.ink, st());
         ui.text(look.label, ty(11.0, look.ink).bold().one(), st());
     });
@@ -89,7 +89,7 @@ pub fn row(ui: &mut Ui, right: Option<(Look, Act)>, left: Option<(Look, Act)>, i
             // The word stays in the middle of what is uncovered.
             let s = st().over().tall().px_w(x.abs()).at(side, Cross::Start).bg(look.fill).clip().silent();
             ui.stack(s, |ui| {
-                ui.col(st().full().center(), |ui| block(ui, *look));
+                ui.col(st().full().center(), |ui| sign(ui, *look, st().afloat()));
             });
         }
         ui.stack(st().wide().kept().moved(Moved { x, ..Moved::default() }), inside);

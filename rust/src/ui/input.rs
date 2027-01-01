@@ -150,15 +150,19 @@ impl Fingers {
     pub fn holds_a_list(&self) -> bool {
         self.press.as_ref().is_some_and(|p| matches!(p.hold, Hold::Scrolling { .. }))
     }
+}
 
-    pub fn down(&self) -> bool {
-        self.press.is_some()
-    }
+/// Where a finger is in the window, and how wide the smallest thing is that it finds.
+#[derive(Clone, Copy)]
+struct Finger {
+    at: (f32, f32),
+    near: f32,
 }
 
 impl Ui {
     /// Everything that does something under a point, the innermost first.
-    fn under(&self, ix: u32, x: f32, y: f32, scale: f32, near: f32, out: &mut Vec<Under>, at: (f32, f32)) -> bool {
+    fn under(&self, ix: u32, x: f32, y: f32, scale: f32, finger: Finger, out: &mut Vec<Under>) -> bool {
+        let Finger { at, near } = finger;
         let n = &self.nodes[ix as usize];
         if n.s.hero.is_some_and(|h| self.painter.flying(h)) {
             return false;
@@ -183,7 +187,7 @@ impl Ui {
             pieces.push(piece);
             piece = self.nodes[piece as usize].next;
         }
-        let mut hit = pieces.iter().rev().any(|&p| self.under(p, x, y, scale, near, out, at));
+        let mut hit = pieces.iter().rev().any(|&p| self.under(p, x, y, scale, finger, out));
         let touch = n.s.touch.as_ref();
         let taps = touch.is_some_and(|t| t.click.is_some() || t.long_click.is_some() || t.click_at.is_some());
         // Small buttons can be tapped a little beside them.
@@ -230,12 +234,12 @@ impl Ui {
             under.iter().any(|u| u.field.is_some() || u.touch.as_ref().is_some_and(|t| t.click.is_some() || t.long_click.is_some()))
         };
         let mut exact = Vec::new();
-        self.under(0, x, y, 1.0, 0.0, &mut exact, (x, y));
+        self.under(0, x, y, 1.0, Finger { at: (x, y), near: 0.0 }, &mut exact);
         if taps(&exact) {
             return exact;
         }
         let mut near = Vec::new();
-        self.under(0, x, y, 1.0, 48.0 * self.env.density, &mut near, (x, y));
+        self.under(0, x, y, 1.0, Finger { at: (x, y), near: 48.0 * self.env.density }, &mut near);
         // Not through something that covers it.
         let covered =
             exact.first().is_some_and(|u| u.touch.as_ref().is_some_and(|t| t.solid) && near.first().is_some_and(|n| n.id != u.id))

@@ -1,14 +1,12 @@
 package io.github.saif64.bubble.welcome
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
-import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.rust.record
+import io.github.saif64.bubble.screen.Kind
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -17,16 +15,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WelcomeScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     private fun capture(
         fontScale: Float = 1f,
         blocked: Boolean = false,
-    ) {
-        RuntimeEnvironment.setFontScale(fontScale)
-        compose.setContent { BubbleTheme { WelcomeScreen(onSetDefault = {}, blocked = blocked) } }
-        compose.onRoot().captureRoboImage()
-    }
+    ) = stage.snap(Kind.Welcome, record(blocked), fontScale = fontScale)
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-night-xxhdpi")

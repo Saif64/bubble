@@ -95,7 +95,8 @@ fn swatches(ui: &mut Ui, all: &[(Color, String)], chosen: Option<usize>, pick: i
 
 /// Two bubbles: how chats will look.
 fn preview(ui: &mut Ui, reply: &str) {
-    let room = ui.env.w;
+    // The card's own room.
+    let room = ui.env.w - ui.env.px(52.0);
     ui.stack(st().own(Cross::Start), |ui| {
         thread::bubble(ui, Spoken { text: words::PREVIEW_IN, room, ..Spoken::default() }, vec![], st());
     });

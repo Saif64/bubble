@@ -45,6 +45,9 @@ internal object RustScreens {
         vy: Float,
     ): Long
 
+    /** Where every list and page was left, for new screens to be told once Android has thrown Bubble out of memory. */
+    external fun keep(screens: Long): ByteArray?
+
     /** Everything on screen that says or does something, for screen readers. */
     external fun said(screens: Long): ByteArray?
 

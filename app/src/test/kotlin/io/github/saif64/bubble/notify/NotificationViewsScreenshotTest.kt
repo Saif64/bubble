@@ -1,37 +1,29 @@
 package io.github.saif64.bubble.notify
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.ContextThemeWrapper
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.saif64.bubble.R
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartResult
 import io.github.saif64.bubble.testing.PHONE
-import io.github.saif64.bubble.testing.snap
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.ui.graphics.Color as ComposeColor
+import kotlin.math.roundToInt
 
 /** Bubble's own part of the code and bank notifications, inflated as Android does, on the shade's colour (ADR-016). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NotificationViewsScreenshotTest {
-    @get:Rule
-    val compose = createComposeRule()
-
     private fun all(): List<RemoteViews> {
         val artist = NotificationArtist(RuntimeEnvironment.getApplication())
         val code = SmartResult(SmartCategory.Codes, code = "482913")
@@ -55,29 +47,42 @@ class NotificationViewsScreenshotTest {
         return drawn.flatMap { listOf(it.small, it.big) }
     }
 
+    /** All of them under one another on the shade's colour, as wide as the phone. */
     private fun show(
-        shade: ComposeColor,
+        shade: Int,
         fontScale: Float = 1f,
-    ) = compose.snap(fontScale) {
-        Column(
-            Modifier.fillMaxWidth().background(shade).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            all().forEach { views ->
-                AndroidView({ context -> FrameLayout(context).apply { addView(views.apply(context, this)) } }, Modifier.fillMaxWidth())
-            }
+    ) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        val app = RuntimeEnvironment.getApplication()
+        val context = ContextThemeWrapper(app, R.style.Theme_Bubble)
+        val metrics = app.resources.displayMetrics
+        val (edge, apart) = (12 * metrics.density).roundToInt() to (10 * metrics.density).roundToInt()
+        val picture = Bitmap.createBitmap(metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        canvas.drawColor(shade)
+        canvas.translate(edge.toFloat(), edge.toFloat())
+        all().forEach { views ->
+            val view = views.apply(context, FrameLayout(context))
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(metrics.widthPixels - 2 * edge, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            view.draw(canvas)
+            canvas.translate(0f, (view.height + apart).toFloat())
         }
+        picture.captureRoboImage()
     }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun notifications_night() = show(ComposeColor(0xFF1A1B21))
+    fun notifications_night() = show(0xFF1A1B21.toInt())
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-xxhdpi")
-    fun notifications_day() = show(ComposeColor(0xFFEFEDF6))
+    fun notifications_day() = show(0xFFEFEDF6.toInt())
 
     @Test
     @Config(qualifiers = "w412dp-h1400dp-night-xxhdpi")
-    fun notifications_night_font200() = show(ComposeColor(0xFF1A1B21), fontScale = 2f)
+    fun notifications_night_font200() = show(0xFF1A1B21.toInt(), fontScale = 2f)
 }

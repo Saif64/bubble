@@ -95,7 +95,7 @@ impl Search {
         ui.row(s.grows(hash::name("search")), |ui| {
             ui.icon(Icon::Search, 16.0, c.second, st());
             let route = ui.route;
-            let on_text: kit::OnText = Rc::new(move |app: &mut App, _: &mut Ui, text: &str| {
+            let on_text: crate::ui::OnText = Rc::new(move |app: &mut App, _: &mut Ui, text: &str| {
                 if let Some(Page::Search(page)) = app.page_mut(route) {
                     text.clone_into(&mut page.query.text);
                 }

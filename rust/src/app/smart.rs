@@ -1,7 +1,7 @@
 //! Codes and money, and the pages Money opens: this year's fees, the services that charge, and the texts as a file.
 
 use super::kit::{self, Line, face, taka_color};
-use super::{App, Page, Val, tells, words};
+use super::{Val, tells, words};
 use crate::ui::Act;
 use crate::ui::build::Ui;
 use crate::ui::color::Color;
@@ -132,10 +132,10 @@ fn page(ui: &mut Ui, title: &str, filter: bool, count: usize, key: impl Fn(usize
     ui.col(st().full().bg(c.background).p(env.dp(env.left), env.dp(env.top), env.dp(env.right), 0.0), |ui| {
         ui.row(st().wide().m(14.0, 10.0, 14.0, 0.0).h(39.0).main(Main::Between).mid(), |ui| {
             let back = act(ui, Said::Back, vec![]);
-            kit::small_button(ui, c.accent, Icon::Back, words::CHAT_BACK, 38.0, 20.0, st(), back);
+            kit::small_button(ui, c.accent, (Icon::Back, 20.0), words::CHAT_BACK, 38.0, st(), back);
             if filter {
                 let filter = act(ui, Said::Filter, vec![]);
-                kit::small_button(ui, c.accent, Icon::Filter, words::INBOX_FILTER, 38.0, 18.0, st(), filter);
+                kit::small_button(ui, c.accent, (Icon::Filter, 18.0), words::INBOX_FILTER, 38.0, st(), filter);
             }
         });
         ui.text(title, ty(30.0, c.text).extra().spacing(-0.5), st().m(16.0, 4.0, 0.0, 8.0).heading());
@@ -349,7 +349,8 @@ impl Service {
         ui.row(st().wide().px2(14.0, 8.0).gap(10.0).mid().click(open), |ui| {
             face(ui, &self.sender, None, 40.0, st());
             ui.col(st().grow(), |ui| {
-                ui.row(st().wide().gap(8.0).mid(), |ui| {
+                // Room for a finger on Stop.
+                ui.row(st().wide().min_h(if self.stops { 48.0 } else { 0.0 }).gap(8.0).mid(), |ui| {
                     ui.col(st().grow().pb(8.0), |ui| {
                         ui.text(self.name.as_str(), ty(15.0, c.text).bold().one(), st());
                         // Large text on a narrow phone needs a second line for the date, which stays in one piece.

@@ -19,7 +19,7 @@ use crate::ui::icons::Icon;
 use crate::ui::lists::{Lay, Listed};
 use crate::ui::style::{Cross, Fill, Gradient, GradientKind, Moved, Role, pt, st};
 use crate::ui::text::ty;
-use crate::wire::{Args, maybe};
+use crate::wire::{Answer, Args, maybe};
 use data::{Head, Keyed, Over, Paper, Row};
 use money::Money;
 use receipts::Filter;
@@ -70,7 +70,6 @@ pub enum Said {
     KnowGap,
     LowBalance,
     LowAlert,
-    ShareImage,
 }
 
 pub const LIST: u64 = hash::name("chat.list");
@@ -144,6 +143,44 @@ impl Chat {
             OVER => self.over = Over::read(a)?,
             _ => return None,
         }
+        Some(())
+    }
+
+    /// What it remembers itself, for [Self::again].
+    pub fn keep(&self) -> Vec<u8> {
+        let (filter, place) = match &self.filter {
+            Filter::All => (0, None),
+            Filter::Out => (1, None),
+            Filter::In => (2, None),
+            Filter::Place(name) => (3, Some(name.as_str())),
+        };
+        let out = Answer::default().flag(self.original).long(filter).text(place).long(self.opened);
+        let out = match self.page {
+            None => out.long(None),
+            Some(pages::Open::Trail { range }) => out.long(0).long(range as i64),
+            Some(pages::Open::Places) => out.long(1),
+            Some(pages::Open::Share { id, balance, account, reference }) => {
+                out.long(2).long(id).flag(balance).flag(account).flag(reference)
+            }
+        };
+        out.0
+    }
+
+    pub fn again(&mut self, a: &mut Args) -> Option<()> {
+        self.original = a.flag()?;
+        let (filter, place) = (a.long()?, a.bytes());
+        self.filter = match filter {
+            1 => Filter::Out,
+            2 => Filter::In,
+            3 => Filter::Place(String::from_utf8_lossy(place?).into_owned()),
+            _ => Filter::All,
+        };
+        self.opened = a.long();
+        self.page = Some(match a.long()? {
+            0 => pages::Open::Trail { range: (a.long()? as usize).min(pages::RANGES.len() - 1) },
+            1 => pages::Open::Places,
+            _ => pages::Open::Share { id: a.long()?, balance: a.flag()?, account: a.flag()?, reference: a.flag()? },
+        });
         Some(())
     }
 
@@ -223,7 +260,7 @@ impl Chat {
             let (side, over) = (pt(12.0), pt(6.0));
             ui.row(st().wide().p(side + left, over + top, side + right, over).gap(pt(10.0)).mid(), |ui| {
                 let back = act(ui, Said::Back, vec![]);
-                kit::round_button_in(ui, c.text, Icon::Back, words::CHAT_BACK, pt(44.0), pt(20.0), st(), back);
+                kit::round_button_in(ui, c.text, (Icon::Back, pt(20.0)), words::CHAT_BACK, pt(44.0), st(), back);
                 let profile = act(ui, Said::Profile, vec![]);
                 let s = st().grow().gap(pt(10.0)).mid().click(profile).click_label(words::CHAT_OPEN_PROFILE).role(Role::Button);
                 ui.row(s, |ui| {
@@ -241,7 +278,7 @@ impl Chat {
                 });
                 if h.callable {
                     let call = act(ui, Said::Call, vec![]);
-                    kit::round_button_in(ui, c.text, Icon::Call, words::CHAT_CALL, pt(44.0), pt(19.0), st(), call);
+                    kit::round_button_in(ui, c.text, (Icon::Call, pt(19.0)), words::CHAT_CALL, pt(44.0), st(), call);
                 }
             });
             if self.money.is_some() {

@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
     private fun dress() {
         val settings = settings ?: return
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        screens.dress(settings, night)
+        screens.view.dress(settings, night)
         val light = settings.theme == ThemeMode.Light || (settings.theme == ThemeMode.Auto && !night)
         val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)

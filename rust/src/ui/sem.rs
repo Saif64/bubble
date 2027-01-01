@@ -1,10 +1,9 @@
 //! What a screen reader, a keyboard and the tests see: the pieces that say or do something, with the words inside them
 //! put together, as Compose merged them.
 
+use super::App;
 use super::build::{Axis, Kind, NONE, Ui};
-use super::hash::Keys;
 use super::style::Role;
-use super::{App, hash};
 use crate::wire::Answer;
 
 /// One thing a screen reader can stop at.
@@ -230,12 +229,6 @@ impl Ui {
                 true
             }
         }
-    }
-
-    /// Two pieces with the same number would share a screen reader's focus.
-    pub fn numbers_are_unique(&self) -> bool {
-        let mut seen = Keys::default();
-        self.said().iter().all(|s| seen.insert(hash::add(0, s.number() as u64)))
     }
 }
 

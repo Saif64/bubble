@@ -5,14 +5,10 @@ use super::{Inbox, Said, act, menu, open};
 use crate::app::kit::{self, face_key, name_key, sp};
 use crate::app::look::RED;
 use crate::app::{Val, swipe, words};
-use crate::ui::Act;
-use crate::ui::anim::Spec;
-use crate::ui::build::{Axis, Ui};
+use crate::ui::build::Ui;
 use crate::ui::color::Color;
-use crate::ui::hash;
 use crate::ui::icons::Icon;
-use crate::ui::input::{Drag, Phase};
-use crate::ui::style::{Cross, Main, Moved, Role, Shape, pt, st};
+use crate::ui::style::{Cross, Main, Role, Shape, pt, st};
 use crate::ui::text::{Cut, Span, Words, ty};
 
 /// Rows, widgets and tiles all round to this.

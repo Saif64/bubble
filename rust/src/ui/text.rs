@@ -25,7 +25,6 @@ pub enum Cut {
     #[default]
     End,
     Middle,
-    Start,
     /// Nothing is marked as missing.
     Clip,
 }

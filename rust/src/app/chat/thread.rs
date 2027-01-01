@@ -121,7 +121,7 @@ impl Chat {
             }
             Row::Bubble(b) => self.message(ui, b),
             Row::Delivered { sim } => {
-                let text = sim.map_or(words::CHAT_DELIVERED.to_owned(), |slot| words::chat_delivered_sim(slot));
+                let text = sim.map_or(words::CHAT_DELIVERED.to_owned(), words::chat_delivered_sim);
                 meta(ui, &text, c.second, Some(Icon::Delivered), st());
             }
             Row::Failed { id } => {

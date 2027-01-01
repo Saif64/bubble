@@ -2,7 +2,7 @@
 //! inside the piece. Pieces are told apart by where in the code they are made, as in Compose, or by a key.
 
 use super::anim::{Motion, Spec, Time};
-use super::color::{Color, mix};
+use super::color::Color;
 use super::hash::{self, Map};
 use super::icons::Icon;
 use super::input::Fingers;
@@ -48,9 +48,9 @@ pub struct Field {
     pub action: Action,
     /// Only to select and copy from.
     pub fixed: bool,
-    pub on_text: std::rc::Rc<dyn Fn(&mut super::App, &mut Ui, &str)>,
+    pub on_text: super::OnText,
     pub on_action: Option<Act>,
-    pub on_focus: Option<std::rc::Rc<dyn Fn(&mut super::App, &mut Ui, bool)>>,
+    pub on_focus: Option<super::OnFocus>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -60,8 +60,6 @@ pub enum FieldKind {
     /// Names and searches.
     Plain,
     Phone,
-    Number,
-    Password,
 }
 
 /// The key at the bottom right of the keyboard.
@@ -70,7 +68,6 @@ pub enum Action {
     None,
     Search,
     Done,
-    Next,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -249,7 +246,6 @@ pub enum Order {
 pub mod buzz {
     pub const LONG_PRESS: i32 = 0;
     pub const CONFIRM: i32 = 16;
-    pub const GESTURE: i32 = 13;
     pub const TOGGLE_ON: i32 = 21;
     pub const TOGGLE_OFF: i32 = 22;
 }
@@ -618,12 +614,6 @@ impl Ui {
     /// Where the pager called [name] on this screen is.
     pub fn page_at(&self, name: u64) -> f32 {
         self.known::<super::lists::Paged>(hash::add(self.route, name)).map_or(0.0, |p| p.at(self.now))
-    }
-
-    /// A colour on its way to [target].
-    pub fn color_to(&mut self, key: u64, from: Color, to: Color, on: bool, spec: Spec) -> Color {
-        let share = self.to(key, if on { 1.0 } else { 0.0 }, spec);
-        mix(from, to, share)
     }
 
     /// What the open screen remembers under [key] for as long as it is there.

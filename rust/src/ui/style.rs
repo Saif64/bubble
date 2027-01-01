@@ -174,7 +174,6 @@ pub enum Role {
     Checkbox,
     Image,
     Slider,
-    Input,
 }
 
 pub type OnSeek = Rc<dyn Fn(&mut App, &mut Ui, f32)>;

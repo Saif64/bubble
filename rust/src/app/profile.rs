@@ -115,7 +115,7 @@ impl Profile {
                 // The 48dp touch targets overflow the bar, so 9dp puts the back button's circle 14dp in.
                 ui.row(st().wide().m(9.0, 10.0, 14.0, 0.0).h(39.0).main(Main::Between).mid(), |ui| {
                     let back = act(ui, Said::Back);
-                    kit::small_button(ui, c.accent, Icon::Back, words::CHAT_BACK, 38.0, 20.0, st().ml(5.0), back);
+                    kit::small_button(ui, c.accent, (Icon::Back, 20.0), words::CHAT_BACK, 38.0, st().ml(5.0), back);
                     // A group has no one contact to edit.
                     if self.single {
                         kit::pill(ui, words::PROFILE_EDIT, ty(15.0, c.accent).semi(), st(), act(ui, Said::Edit));
@@ -210,7 +210,7 @@ impl Profile {
         let close = act(ui, Said::DismissSheet);
         if self.blocking {
             let route = ui.route;
-            let typed: kit::OnText = Rc::new(move |app: &mut App, _: &mut Ui, text: &str| {
+            let typed: crate::ui::OnText = Rc::new(move |app: &mut App, _: &mut Ui, text: &str| {
                 if let Some(Page::Profile(page)) = app.page_mut(route) {
                     text.clone_into(&mut page.block.text);
                 }
@@ -245,7 +245,7 @@ fn this_year(ui: &mut Ui, money: &Money) {
                 Some(false) => words::PROFILE_MONEY_RECEIVED,
                 None => &asked,
             };
-            let settled = line.paid.as_ref().map_or(words::PROFILE_MONEY_UNPAID.to_owned(), |day| words::profile_money_paid(day));
+            let settled = line.paid.as_ref().map_or(words::PROFILE_MONEY_UNPAID.to_owned(), words::profile_money_paid);
             let detail = if line.out.is_some() { line.date.clone() } else { format!("{} · {settled}", line.date) };
             let open = tells(ui, Said::OpenChat as i64, vec![Val::N(line.thread)]);
             let value = line.out.map(|_| line.amount.as_str());

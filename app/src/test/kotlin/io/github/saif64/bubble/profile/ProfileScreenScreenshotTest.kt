@@ -1,21 +1,18 @@
 package io.github.saif64.bubble.profile
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import io.github.saif64.bubble.data.AppSettings
-import io.github.saif64.bubble.data.ThemeMode
-import io.github.saif64.bubble.design.BubbleColors
-import io.github.saif64.bubble.design.BubbleTheme
-import io.github.saif64.bubble.design.textOnBubble
+import io.github.saif64.bubble.rust.Answer
+import io.github.saif64.bubble.screen.Kind
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.smart.MoneyDirection
+import io.github.saif64.bubble.testing.DARK
+import io.github.saif64.bubble.testing.LIGHT
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +30,7 @@ object ProfileFixtures {
             callNumber = "01711000456",
             address = "01711000456",
             pinned = true,
-            bubbleColor = Color(0xFF0A84FF),
+            bubbleColor = 0xFF0A84FF.toInt(),
             sound = "Pop",
         )
 
@@ -66,69 +63,77 @@ object ProfileFixtures {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProfileScreenScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
+
+    private fun open(
+        state: ProfileUiState,
+        block: String = "",
+        fontScale: Float = 1f,
+        settings: AppSettings = DARK,
+        heard: (Int, Answer) -> Unit = { _, _ -> },
+    ) = stage.open(Kind.Profile, state.packed(1, Typed.Words(block, 1)), fontScale = fontScale, settings = settings, heard = heard)
+
+    private fun snap(
+        state: ProfileUiState,
+        block: String = "",
+        fontScale: Float = 1f,
+        settings: AppSettings = DARK,
+    ) {
+        open(state, block, fontScale, settings)
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun profile_412x915() = compose.snap { ProfileScreen(ProfileFixtures.mockup, TextFieldState(), {}) }
+    fun profile_412x915() = snap(ProfileFixtures.mockup)
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun profile_360x800_font130() = compose.snap(fontScale = 1.3f) { ProfileScreen(ProfileFixtures.mockup, TextFieldState(), {}) }
+    fun profile_360x800_font130() = snap(ProfileFixtures.mockup, fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
-    fun profile_412x915_money() =
-        compose.snap { ProfileScreen(ProfileFixtures.money.copy(title = "Mohammad Abdullah Al Mamun Chowdhury"), TextFieldState(), {}) }
+    fun profile_412x915_money() = snap(ProfileFixtures.money.copy(title = "Mohammad Abdullah Al Mamun Chowdhury"))
 
     @Test
     @Config(qualifiers = PHONE)
-    fun profile_412x915_lightMoney() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { ProfileScreen(ProfileFixtures.money, TextFieldState(), {}) }
+    fun profile_412x915_lightMoney() = snap(ProfileFixtures.money, settings = LIGHT)
 
     // Tall, so the whole section shows at this text size.
     @Test
     @Config(qualifiers = "w360dp-h1300dp-night-xxhdpi")
-    fun profile_360x1300_font130_money() =
-        compose.snap(fontScale = 1.3f) {
-            ProfileScreen(ProfileFixtures.money.copy(title = "মোহাম্মদ আব্দুল্লাহ আল মামুন চৌধুরী"), TextFieldState(), {})
-        }
+    fun profile_360x1300_font130_money() = snap(ProfileFixtures.money.copy(title = "মোহাম্মদ আব্দুল্লাহ আল মামুন চৌধুরী"), fontScale = 1.3f)
 
     @Test
     @Config(qualifiers = PHONE)
     fun aMoneyLineOpensItsTextsChat() {
-        val events = mutableListOf<ProfileEvent>()
-        compose.setContent { BubbleTheme { ProfileScreen(ProfileFixtures.money, TextFieldState(), events::add) } }
-        compose.onNodeWithText("12 Dec · Paid 14 Dec").performScrollTo().performClick()
-        assertEquals(listOf(ProfileEvent.OpenChat(2)), events)
+        val opened = mutableListOf<Pair<Int, Long?>>()
+        open(ProfileFixtures.money) { what, with -> opened += what to with.long() }
+        stage.swipe("Bubble colour", down = -900f)
+        stage.tap("12 Dec · Paid 14 Dec")
+        assertEquals(listOf<Pair<Int, Long?>>(OPEN_CHAT to 2), opened)
     }
 
     /** Both used to be there and do nothing: they work on one sender's contact and sound. */
     @Test
     @Config(qualifiers = PHONE)
     fun aGroupHasNoEditAndNoSound() {
-        val group = ProfileFixtures.mockup.copy(title = "Rafi, Nadia", address = null, callNumber = null, maskedNumber = null)
-        compose.setContent { BubbleTheme { ProfileScreen(group, TextFieldState(), {}) } }
-        compose.onNodeWithText("Bubble colour").assertExists()
-        compose.onNodeWithText("Edit").assertDoesNotExist()
-        compose.onNodeWithText("Notification sound").assertDoesNotExist()
+        open(ProfileFixtures.mockup.copy(title = "Rafi, Nadia", address = null, callNumber = null, maskedNumber = null))
+        assertTrue(stage.shows("Bubble colour"))
+        assertFalse(stage.shows("Edit"))
+        assertFalse(stage.shows("Notification sound"))
     }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun profile_412x915_blockSheet() =
-        compose.snap { ProfileScreen(ProfileFixtures.mockup.copy(sheet = ProfileSheet.Block), TextFieldState("+880 1"), {}) }
+    fun profile_412x915_blockSheet() = snap(ProfileFixtures.mockup.copy(sheet = ProfileSheet.Block), block = "+880 1")
 
     @Test
     @Config(qualifiers = PHONE)
-    fun profile_412x915_deleteSheet() =
-        compose.snap {
-            ProfileScreen(ProfileFixtures.mockup.copy(sheet = ProfileSheet.Delete), TextFieldState(), {})
-        }
+    fun profile_412x915_deleteSheet() = snap(ProfileFixtures.mockup.copy(sheet = ProfileSheet.Delete))
 
-    @Test fun bubbleText_staysWhiteOnTheApprovedGreen_andFlipsWhenUnreadable() {
-        assertEquals(Color.White, textOnBubble(BubbleColors.Green))
-        assertEquals(Color.White, textOnBubble(Color(0xFF0A60D0)))
-        assertEquals(Color.Black, textOnBubble(Color(0xFFFFD60A)))
+    private companion object {
+        /** As in `Said` in `rust/src/app/profile.rs`. */
+        const val OPEN_CHAT = 5
     }
 }

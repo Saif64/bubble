@@ -221,7 +221,7 @@ internal class TextLayouts(
 
     private companion object {
         /** As `Cut` and `Align` in `rust/src/ui/text.rs`. */
-        val ELLIPSES = listOf(TextUtils.TruncateAt.END, TextUtils.TruncateAt.MIDDLE, TextUtils.TruncateAt.START, null)
+        val ELLIPSES = listOf(TextUtils.TruncateAt.END, TextUtils.TruncateAt.MIDDLE, null)
         val SIDES = listOf(Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_CENTER, Layout.Alignment.ALIGN_OPPOSITE)
     }
 }

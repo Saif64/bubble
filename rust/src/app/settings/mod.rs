@@ -259,7 +259,7 @@ impl Settings {
             ui.row(st().wide().m(12.0, 18.0, 12.0, 14.0).round(14.0).clip().bg(c.surface).cross(Cross::Stretch), |ui| {
                 let block = |ui: &mut Ui, action: i64| {
                     if let Some(look) = swipe::look(ui, action) {
-                        ui.stack(st().w(64.0).bg(look.fill).center(), |ui| swipe::block(ui, look));
+                        ui.stack(st().w(64.0).bg(look.fill).center(), |ui| swipe::sign(ui, look, st()));
                     }
                 };
                 block(ui, self.swipe_right);

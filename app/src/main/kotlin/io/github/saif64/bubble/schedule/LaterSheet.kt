@@ -59,17 +59,14 @@ internal class LaterSheet(
 internal fun SendLater.packed(
     res: Resources,
     times: List<Long> = quickTimes(),
-): Record {
-    val words = scheduleWords(res)
-
-    fun label(at: Long) = scheduleLabel(at, Repeat.None, words)
-    return record(
+    label: (Long) -> String = { scheduleLabel(it, Repeat.None, scheduleWords(res)) },
+): Record =
+    record(
         times.map { record(it, label(it)) },
         sendAt,
-        sendAt?.takeIf { it !in times }?.let(::label),
+        sendAt?.takeIf { it !in times }?.let(label),
         repeat.ordinal,
         editing != null,
     )
-}
 
 internal const val HOUR_MS = 3_600_000L

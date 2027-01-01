@@ -3,8 +3,9 @@
 
 use super::chat::data::Attached;
 use super::kit::{self, Typed, floating, sp};
-use super::{App, sheets, words};
+use super::{sheets, words};
 use crate::ui::Act;
+use crate::ui::OnText;
 use crate::ui::anim::Spec;
 use crate::ui::build::{Action, Axis, Field, FieldKind, Fit, Ui};
 use crate::ui::color::Color;
@@ -40,9 +41,12 @@ pub struct Does {
     pub later: Option<Act>,
     pub switch_sim: Act,
     pub remove: Act,
-    pub typed: Rc<dyn Fn(&mut App, &mut Ui, &str)>,
-    pub reply: Rc<dyn Fn(&Ui, &str) -> Act>,
+    pub typed: OnText,
+    pub reply: Use,
 }
+
+/// What puts a quick reply in the message.
+type Use = Rc<dyn Fn(&Ui, &str) -> Act>;
 
 /// The name of the composer's own piece: how tall it is decides how far the list goes on under it.
 pub fn named(ui: &Ui) -> u64 {

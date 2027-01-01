@@ -1,6 +1,5 @@
 package io.github.saif64.bubble.schedule
 
-import android.content.res.Resources
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.Route
 import io.github.saif64.bubble.data.Repeat
@@ -67,7 +66,7 @@ internal class ScheduledPage(
 
     override fun start() {
         show(combine(items, later.chosen, cancelling, ::Triple)) { (items, later, cancelling) ->
-            scheduledRecord(activity.resources, items, later, cancelling != null)
+            scheduledRecord(items, later?.packed(activity.resources), cancelling != null)
         }
     }
 
@@ -118,13 +117,12 @@ internal class ScheduledPage(
 
 /** As `Scheduled::read` in `rust/src/app/scheduled.rs` reads it. */
 internal fun scheduledRecord(
-    res: Resources,
     items: List<ScheduledItem>?,
-    later: SendLater? = null,
+    later: Record? = null,
     cancelling: Boolean = false,
 ): Record =
     record(
         maybe(items?.let { all -> record(all.map { record(it.id, it.name, it.time, it.body, it.failed) }) }),
-        maybe(later?.packed(res)),
+        maybe(later),
         cancelling,
     )

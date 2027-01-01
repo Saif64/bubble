@@ -119,11 +119,9 @@ fn plural(out: &mut String, name: &str, one: &str, other: &str) {
     let count = a.max(b);
     // A form may leave a value out: "a minute".
     let used = (1..=count).map(|i| format!("let _ = &a{i};")).collect::<String>();
-    writeln!(
-        out,
-        "pub fn {name}(count: i64{}{}) -> String {{ {used} if count == 1 {{ format!({one:?}) }} else {{ format!({other:?}) }} }}",
-        if count > 0 { ", " } else { "" },
-        values(count)
-    )
-    .expect("a string");
+    let made = |form: &str, values: usize| if values == 0 { format!("{form:?}.to_owned()") } else { format!("format!({form:?})") };
+    let (one, other) = (made(&one, a), made(&other, b));
+    let body = if one == other { format!("let _ = count; {one}") } else { format!("if count == 1 {{ {one} }} else {{ {other} }}") };
+    writeln!(out, "pub fn {name}(count: i64{}{}) -> String {{ {used} {body} }}", if count > 0 { ", " } else { "" }, values(count))
+        .expect("a string");
 }

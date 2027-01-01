@@ -120,7 +120,9 @@ impl Locked {
         let Some(secure) = self.0 else { return ui.bit(s) };
         ui.col(s.main(Main::Between), |ui| {
             ui.col(st().wide(), |ui| {
-                kit::page_bar(ui, None, leave);
+                ui.stack(st().m(9.0, 10.0, 0.0, 0.0), |ui| {
+                    kit::round_button(ui, Icon::Back, words::CHAT_BACK, 38.0, 20.0, st(), leave);
+                });
                 let body = if secure { words::HIDDEN_LOCKED_BODY } else { words::HIDDEN_NEEDS_LOCK };
                 kit::empty(ui, Icon::Lock, words::HIDDEN_LOCKED_TITLE, body);
             });

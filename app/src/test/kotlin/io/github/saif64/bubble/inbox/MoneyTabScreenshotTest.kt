@@ -1,15 +1,10 @@
 package io.github.saif64.bubble.inbox
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.performClick
 import io.github.saif64.bubble.Route
-import io.github.saif64.bubble.data.AppSettings
-import io.github.saif64.bubble.data.ThemeMode
-import io.github.saif64.bubble.design.BubbleTheme
+import io.github.saif64.bubble.testing.LIGHT
 import io.github.saif64.bubble.testing.PHONE
 import io.github.saif64.bubble.testing.PHONE_SMALL
-import io.github.saif64.bubble.testing.onShownNodeWithText
-import io.github.saif64.bubble.testing.snap
+import io.github.saif64.bubble.testing.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MoneyTabScreenshotTest {
     @get:Rule
-    val compose = createComposeRule()
+    val stage = Stage()
 
     private val chats =
         listOf(
@@ -55,23 +50,31 @@ class MoneyTabScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun moneyTab_412x915() = compose.snap { InboxScreen(money, {}, openTab = InboxTab.Money) }
+    fun moneyTab_412x915() {
+        stage.inbox(money, InboxTab.Money)
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun moneyTab_412x915_light() =
-        compose.snap(settings = AppSettings(theme = ThemeMode.Light)) { InboxScreen(money, {}, openTab = InboxTab.Money) }
+    fun moneyTab_412x915_light() {
+        stage.inbox(money, InboxTab.Money, settings = LIGHT)
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
-    fun moneyTab_360x800_font130() = compose.snap(fontScale = 1.3f) { InboxScreen(money, {}, openTab = InboxTab.Money) }
+    fun moneyTab_360x800_font130() {
+        stage.inbox(money, InboxTab.Money, fontScale = 1.3f)
+        stage.snap()
+    }
 
     @Test
     @Config(qualifiers = PHONE)
     fun eachRowOpensItsPage() {
         val events = mutableListOf<InboxEvent>()
-        compose.setContent { BubbleTheme { InboxScreen(money, events::add, openTab = InboxTab.Money) } }
-        listOf("Fees this year", "Paid services", "Save as a file").forEach { compose.onShownNodeWithText(it).performClick() }
+        stage.inbox(money, InboxTab.Money, events = events::add)
+        listOf("Fees this year", "Paid services", "Save as a file").forEach(stage::tap)
         assertEquals(listOf(Route.Fees, Route.PaidServices, Route.MoneyFile).map(InboxEvent::OpenPage), events)
     }
 }

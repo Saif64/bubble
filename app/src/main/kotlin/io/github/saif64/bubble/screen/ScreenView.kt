@@ -13,13 +13,14 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.rust.Answer
 import io.github.saif64.bubble.rust.RustScreens
 import io.github.saif64.bubble.rust.ScreenHost
 import io.github.saif64.bubble.rust.pack
 
 /** What the screens are told. The order is that of `Tell` in `rust/src/app/mod.rs`. */
-internal enum class Tell { Window, Choices, Stack, State, Back, Typed, Entered, Focused, Picture, Tab }
+internal enum class Tell { Window, Choices, Stack, State, Back, Typed, Entered, Focused, Picture, Tab, Kept }
 
 /**
  * Bubble's screens, all of them in one view (ADR-018). Rust decides what is on them and how it moves; this gives it
@@ -28,6 +29,8 @@ internal enum class Tell { Window, Choices, Stack, State, Back, Typed, Entered, 
 @SuppressLint("ViewConstructor")
 internal class ScreenView(
     context: Context,
+    /** What [keep] gave when Android threw Bubble out of memory. */
+    kept: ByteArray? = null,
     /** Told what was tapped: the screen's key, what happened there, and its values. */
     private val onSaid: (String, Int, Answer) -> Unit,
 ) : ViewGroup(context) {
@@ -95,6 +98,8 @@ internal class ScreenView(
 
     init {
         setWillNotDraw(false)
+        // Made sense of in Rust, where anything unknown is left out.
+        kept?.let { RustScreens.tell(screens, Tell.Kept.ordinal, it) }
         isFocusableInTouchMode = true
         // The ring Android draws round a focused view would be round the whole screen.
         defaultFocusHighlightEnabled = false
@@ -130,6 +135,23 @@ internal class ScreenView(
         if (screens == 0L) return
         check(RustScreens.tell(screens, what.ordinal, pack(*values))) { "$what makes no sense" }
         request()
+    }
+
+    /** Shows the screens in the user's theme; [settings] may change at any time. [night] is the phone's own. */
+    fun dress(
+        settings: AppSettings,
+        night: Boolean,
+    ) {
+        textScale = settings.textScale
+        tell(
+            Tell.Choices,
+            night,
+            settings.theme.ordinal,
+            settings.accent,
+            settings.theirBubble,
+            settings.highContrast,
+            (settings.textScale * 1000).toLong(),
+        )
     }
 
     /** Asks for a frame, unless one is coming. */
@@ -282,6 +304,9 @@ internal class ScreenView(
         removeCallbacks(wake)
         posted = false
     }
+
+    /** Where every list and page is now, for the next view to start from. */
+    fun keep(): ByteArray? = RustScreens.keep(screens)
 
     /** The screens are gone for good. */
     fun close() {

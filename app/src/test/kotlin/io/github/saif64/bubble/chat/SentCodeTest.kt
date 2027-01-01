@@ -4,7 +4,6 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Looper
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import io.github.saif64.bubble.BubbleApp
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.BlockType
@@ -139,13 +138,13 @@ class SentCodeTest {
         val chat = chat()
         val photo = Attachment("content://media/1", "image/jpeg")
         chat.attach(photo)
-        chat.draft.setTextAndPlaceCursorAtEnd("It's 482913 ")
+        chat.draft.text = "It's 482913 "
         chat.onEvent(ChatEvent.Send)
         until { chat.codes.asking.value != null }
         chat.codes.cancel()
         settle()
         assertNull(chat.codes.asking.value)
-        assertEquals("It's 482913 ", chat.draft.text.toString())
+        assertEquals("It's 482913 ", chat.draft.text)
         assertEquals(photo, chat.state.value.attachment)
         assertEquals(emptyList<String>(), sentTexts())
 
@@ -157,7 +156,7 @@ class SentCodeTest {
         until { sentTexts().isNotEmpty() }
         settle()
         assertEquals(listOf("It's 482913"), sentTexts())
-        assertEquals("", chat.draft.text.toString())
+        assertEquals("", chat.draft.text)
     }
 
     @Test
@@ -165,7 +164,7 @@ class SentCodeTest {
         store.sms("CITY BANK", body, now)
         val chat = chat()
         for (text in listOf("On my way", "Call 01898765432")) {
-            chat.draft.setTextAndPlaceCursorAtEnd(text)
+            chat.draft.text = text
             chat.onEvent(ChatEvent.Send)
             until { text in sentTexts() }
         }
@@ -195,7 +194,7 @@ class SentCodeTest {
         until { message.state.value.canSend }
         message.send {}
         until { message.codes.asking.value != null }
-        assertEquals("482913", message.draft.text.toString())
+        assertEquals("482913", message.draft.text)
         assertEquals(emptyList<String>(), sentTexts())
         message.sendAnyway {}
         until { sentTexts().isNotEmpty() }

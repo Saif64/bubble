@@ -81,7 +81,7 @@ fn change(ui: &Ui, how: impl Fn(&mut NewMessage) + 'static) -> Act {
 }
 
 /// A field's words are kept here too, and told.
-fn typed(ui: &Ui, what: Said, of: fn(&mut NewMessage) -> &mut Typed) -> kit::OnText {
+fn typed(ui: &Ui, what: Said, of: fn(&mut NewMessage) -> &mut Typed) -> crate::ui::OnText {
     let route = ui.route;
     Rc::new(move |app, _, text| {
         if let Some(Page::NewMessage(page)) = app.page_mut(route) {
@@ -123,7 +123,7 @@ impl NewMessage {
                 ui.bit(st().w(36.0).h(5.0).my(0.0).m(0.0, 7.0, 0.0, 5.0).round(3.0).bg(c.muted).own(Cross::Center));
                 ui.row(st().wide().px2(9.0, 0.0).mid(), |ui| {
                     let close = act(ui, Said::Close, vec![]);
-                    kit::round_button_in(ui, c.soft, Icon::Close, words::NEW_CLOSE, 38.0, 16.0, st(), close);
+                    kit::round_button_in(ui, c.soft, (Icon::Close, 16.0), words::NEW_CLOSE, 38.0, st(), close);
                     ui.text(words::NEW_TITLE, ty(16.0, c.text).bold().center(), st().grow().heading());
                     ui.bit(st().size(48.0));
                 });
@@ -146,7 +146,7 @@ impl NewMessage {
                 ui.text(words::NEW_TO, ty(14.0, c.second), st());
                 for (name, number) in &self.to {
                     let remove = act(ui, Said::Remove, vec![Val::T(number.clone())]);
-                    let s = st().round(14.0).bg(c.chip).click(remove).role(Role::Button).click_label(&words::new_remove(name));
+                    let s = st().round(14.0).bg(c.chip).click(remove).role(Role::Button).click_label(words::new_remove(name));
                     ui.stack(s.px2(10.0, 5.0), |ui| {
                         ui.text(name.as_str(), ty(13.0, c.accent).semi().one(), st());
                     });

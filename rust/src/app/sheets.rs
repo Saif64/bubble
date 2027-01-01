@@ -203,7 +203,7 @@ fn wheel_marks(ui: &Ui, wheel: &Wheel, color: Color, side: f32) -> Vec<Mark> {
 }
 
 /// Blocks a number, typed or picked from the contacts. [typed] is told the words, [block] that it is to be blocked.
-pub fn block(ui: &mut Ui, value: &Typed, typed: kit::OnText, pick: Act, block: Act, close: Act) {
+pub fn block(ui: &mut Ui, value: &Typed, typed: crate::ui::OnText, pick: Act, block: Act, close: Act) {
     let c = ui.look;
     kit::sheet(ui, Some(words::BLOCK_TITLE), 28.0, close, |ui| {
         let s = st().wide().m(12.0, 2.0, 12.0, 12.0).min_h(52.0).round(22.0).p(14.0, 4.0, 4.0, 4.0).gap(8.0).mid();

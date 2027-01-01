@@ -272,7 +272,8 @@ impl Ui {
         let pieces = self.pieces(ix);
         let (most, least) = (inner.max_w, self.env.px(LEAST).min(inner.max_w));
         // The lines: their pieces with where each starts, and how high each line is.
-        let mut lines: Vec<(Vec<(u32, f32, f32)>, f32)> = vec![(Vec::new(), 0.0)];
+        type Line = (Vec<(u32, f32, f32)>, f32);
+        let mut lines: Vec<Line> = vec![(Vec::new(), 0.0)];
         let mut at = 0.0f32;
         for p in pieces {
             let fills = self.n(p).s.weight > 0.0;

@@ -5,21 +5,15 @@ use std::f32::consts::E;
 /// Seconds since the app started.
 pub type Time = f64;
 
-/// How something gets from one value to another.
+/// How something gets from one value to another: as on a spring, which can be caught at any moment.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Spec {
-    Spring {
-        damping: f32,
-        stiffness: f32,
-    },
-    /// The same speed all the way, in seconds.
-    Linear(f32),
-    /// Quick first, easing in to the end, in seconds.
-    EaseOut(f32),
+pub struct Spec {
+    damping: f32,
+    stiffness: f32,
 }
 
 const fn spring(damping: f32, stiffness: f32) -> Spec {
-    Spec::Spring { damping, stiffness }
+    Spec { damping, stiffness }
 }
 
 impl Spec {
@@ -37,6 +31,8 @@ impl Spec {
     pub const RETURN: Spec = spring(1.0, 1500.0);
     pub const PAGE: Spec = spring(1.0, 400.0);
     pub const LOW_BOUNCE: Spec = spring(0.75, 1500.0);
+    /// Android's own, for a list pulled past its end.
+    pub const STRETCH: Spec = spring(0.98, 608.0);
 }
 
 /// One number on its way to another. It can be caught and sent elsewhere at any moment without a jump in speed.
@@ -92,10 +88,7 @@ impl Motion {
     pub fn tick(&mut self, now: Time) -> bool {
         if !self.done {
             let (value, speed) = self.solve(now);
-            let arrived = match self.spec {
-                Spec::Linear(length) | Spec::EaseOut(length) => now - self.since >= f64::from(length),
-                Spec::Spring { .. } => (value - self.target).abs() < self.near && speed.abs() < self.near * 60.0,
-            };
+            let arrived = (value - self.target).abs() < self.near && speed.abs() < self.near * 60.0;
             if arrived {
                 self.snap(self.target);
             }
@@ -106,30 +99,19 @@ impl Motion {
     fn solve(&self, now: Time) -> (f32, f32) {
         let t = (now - self.since).max(0.0) as f32;
         let gap = self.from - self.target;
-        match self.spec {
-            Spec::Linear(length) => {
-                let share = (t / length).min(1.0);
-                (self.from - gap * share, -gap / length)
-            }
-            Spec::EaseOut(length) => {
-                let left = 1.0 - (t / length).min(1.0);
-                (self.target + gap * left.powi(3), -3.0 * gap * left.powi(2) / length)
-            }
-            Spec::Spring { damping, stiffness } => {
-                let pace = stiffness.sqrt();
-                let decay = E.powf(-damping * pace * t);
-                if damping >= 1.0 {
-                    let b = self.speed + pace * gap;
-                    let value = (gap + b * t) * decay;
-                    (self.target + value, b * decay - pace * value)
-                } else {
-                    let swing = pace * (1.0 - damping * damping).sqrt();
-                    let b = (self.speed + damping * pace * gap) / swing;
-                    let (sin, cos) = (swing * t).sin_cos();
-                    let value = decay * (gap * cos + b * sin);
-                    (self.target + value, decay * swing * (b * cos - gap * sin) - damping * pace * value)
-                }
-            }
+        let Spec { damping, stiffness } = self.spec;
+        let pace = stiffness.sqrt();
+        let decay = E.powf(-damping * pace * t);
+        if damping >= 1.0 {
+            let b = self.speed + pace * gap;
+            let value = (gap + b * t) * decay;
+            (self.target + value, b * decay - pace * value)
+        } else {
+            let swing = pace * (1.0 - damping * damping).sqrt();
+            let b = (self.speed + damping * pace * gap) / swing;
+            let (sin, cos) = (swing * t).sin_cos();
+            let value = decay * (gap * cos + b * sin);
+            (self.target + value, decay * swing * (b * cos - gap * sin) - damping * pace * value)
         }
     }
 }
@@ -195,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_spring_arrives_and_then_rests() {
-        for spec in [Spec::FAST, Spec::DEFAULT, Spec::SLOW, Spec::SCREEN, Spec::FADE, Spec::Linear(0.4), Spec::EaseOut(0.2)] {
+        for spec in [Spec::FAST, Spec::DEFAULT, Spec::SLOW, Spec::SCREEN, Spec::FADE] {
             let mut m = Motion::at(0.0);
             m.go(1.0, spec, 0.0);
             let mut t = 0.0;

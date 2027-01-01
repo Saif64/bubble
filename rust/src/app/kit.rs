@@ -11,7 +11,7 @@ use crate::ui::hash;
 use crate::ui::icons::Icon;
 use crate::ui::input::{Drag, Phase};
 use crate::ui::lists::Lay;
-use crate::ui::style::{Cross, Main, Moved, Role, Shape, Style, pt, round, st};
+use crate::ui::style::{Cross, Main, Moved, OnSeek, Role, Shape, Style, pt, round, st};
 use crate::ui::text::{Cut, Type, ty};
 use crate::wire::Args;
 use std::ops::Range;
@@ -38,20 +38,19 @@ pub fn glass(ui: &Ui, s: Style, radius: f32) -> Style {
 
 /// A round floating button [size] big, in the middle of a 48dp one.
 pub fn round_button(ui: &mut Ui, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
-    round_button_in(ui, ui.look.accent, icon, label, size, icon_size, s, act);
+    round_button_in(ui, ui.look.accent, (icon, icon_size), label, size, s, act);
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn round_button_in(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
+/// [icon] comes with its size.
+pub fn round_button_in(ui: &mut Ui, color: Color, icon: (Icon, f32), label: &str, size: f32, s: Style, act: impl Into<Act>) {
     let around = ((48.0 - size) / 2.0).max(0.0);
-    small_button(ui, color, icon, label, size, icon_size, s.m(around, around, around, around), act);
+    small_button(ui, color, icon, label, size, s.m(around, around, around, around), act);
 }
 
 /// The button alone: a finger beside it still finds it.
-#[allow(clippy::too_many_arguments)]
-pub fn small_button(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
+pub fn small_button(ui: &mut Ui, color: Color, (icon, big): (Icon, f32), label: &str, size: f32, s: Style, act: impl Into<Act>) {
     let s = floating(ui, s.size(size).circle()).click(act).role(Role::Button).label(label).click_label(label).center();
-    ui.stack(s, |ui| ui.icon(icon, icon_size, color, st()));
+    ui.stack(s, |ui| ui.icon(icon, big, color, st()));
 }
 
 /// The floating pill with words on it, 38dp high.
@@ -350,7 +349,7 @@ pub fn toggle(ui: &mut Ui, on: bool, label: &str, turn: OnSwitch) {
 }
 
 /// A slider: a 4dp track, accent up to a 22dp white knob. [turn] is told its place as it moves, and [done] once it is let go.
-pub fn slider(ui: &mut Ui, value: f32, ends: (f32, f32), label: &str, turn: Rc<dyn Fn(&mut App, &mut Ui, f32)>, done: Act) {
+pub fn slider(ui: &mut Ui, value: f32, ends: (f32, f32), label: &str, turn: OnSeek, done: Act) {
     let c = ui.look;
     let (from, to) = ends;
     let share = ((value - from) / (to - from)).clamp(0.0, 1.0);
@@ -451,12 +450,10 @@ pub struct Box1<'a> {
     pub action: Action,
     /// The keyboard opens with it.
     pub focus: bool,
-    pub on_text: OnText,
+    pub on_text: crate::ui::OnText,
     /// The key at the bottom right of the keyboard.
     pub on_action: Option<Act>,
 }
-
-pub type OnText = Rc<dyn Fn(&mut App, &mut Ui, &str)>;
 
 /// A field of one line, its cursor in the accent colour.
 #[track_caller]
@@ -558,7 +555,7 @@ pub fn page_bar(ui: &mut Ui, title: Option<&str>, back: Act) {
             ui.text(title, ty(16.0, c.text).bold().one(), st().mx(48.0).heading());
         }
         let s = st().ml(5.0).at(Cross::Start, Cross::Center);
-        small_button(ui, c.accent, Icon::Back, words::CHAT_BACK, 38.0, 20.0, s, back);
+        small_button(ui, c.accent, (Icon::Back, 20.0), words::CHAT_BACK, 38.0, s, back);
     });
 }
 

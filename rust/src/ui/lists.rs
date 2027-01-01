@@ -50,7 +50,7 @@ impl Stretch {
     }
 
     fn let_go(&mut self, speed: f32, now: Time) {
-        self.pull.throw(0.0, speed, Spec::Spring { damping: 0.98, stiffness: 608.0 }, now);
+        self.pull.throw(0.0, speed, Spec::STRETCH, now);
     }
 
     /// How much taller it is drawn: Android's own curve, 3% at most.
@@ -79,20 +79,6 @@ impl Scrolled {
         let used = to - self.at;
         self.at = to;
         by - used
-    }
-
-    /// Glides so that [from]..[to] of its length is in view.
-    pub fn show(&mut self, from: f32, to: f32, now: Time) {
-        let target = if from < self.at {
-            from
-        } else if to > self.at + self.seen {
-            to - self.seen
-        } else {
-            return;
-        };
-        let mut glide = Motion::pixels(self.at);
-        glide.go(target.clamp(0.0, self.most), Spec::DEFAULT, now);
-        self.glide = Some(glide);
     }
 }
 
@@ -123,6 +109,8 @@ pub struct Listed {
     rows: Map<Row>,
     ghosts: Vec<Ghost>,
     shown: bool,
+    /// Where it was left before it was ever shown, and the frame that first shows it there.
+    left: Option<(u64, f32, Option<u64>)>,
 }
 
 impl Default for Listed {
@@ -148,6 +136,7 @@ impl Default for Listed {
             rows: Map::default(),
             ghosts: Vec::new(),
             shown: false,
+            left: None,
         }
     }
 }
@@ -204,6 +193,48 @@ impl Ui {
     }
 }
 
+/// Where something that scrolls was left.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Left {
+    /// The first row in view, by its key, and how far it had gone.
+    List {
+        key: u64,
+        off: f32,
+    },
+    Page(f32),
+    Tab(usize),
+}
+
+impl Ui {
+    /// Whatever isn't at its start, with the screen it is on.
+    pub fn left(&self) -> Vec<(u64, u64, Left)> {
+        let left = |any: &dyn std::any::Any| {
+            if let Some(l) = any.downcast_ref::<Listed>() {
+                (l.first > 0 || l.off < 0.0).then_some(Left::List { key: l.key, off: l.off })
+            } else if let Some(s) = any.downcast_ref::<Scrolled>() {
+                (s.at > 0.0).then_some(Left::Page(s.at))
+            } else {
+                any.downcast_ref::<Paged>().filter(|p| p.settled > 0).map(|p| Left::Tab(p.settled))
+            }
+        };
+        self.lasting.iter().filter_map(|(&id, (route, any))| Some((id, *route, left(&**any)?))).collect()
+    }
+
+    /// Opens what is called [id] on screen [route] where it was left.
+    pub fn leave(&mut self, id: u64, route: u64, at: Left) {
+        let any: Box<dyn std::any::Any> = match at {
+            Left::List { key, off } => Box::new(Listed { left: Some((key, off, None)), ..Listed::default() }),
+            Left::Page(at) => Box::new(Scrolled { at, ..Scrolled::default() }),
+            Left::Tab(tab) => {
+                let mut paged = Paged::default();
+                paged.jump(tab);
+                Box::new(paged)
+            }
+        };
+        self.lasting.insert(id, (route, any));
+    }
+}
+
 /// How a list is set out. Lengths are in pixels.
 pub struct Lay {
     pub count: usize,
@@ -255,6 +286,14 @@ impl Ui {
         let mut order = Vec::new();
         let mut moved = 0.0;
         if lay.count > 0 {
+            // Every time that frame is made: what is over the list may not have had its size yet.
+            if let Some((key, off, frame)) = state.left.take()
+                && frame.is_none_or(|f| f == self.frame)
+            {
+                // Not the very first row, which would stay first whatever its key is.
+                (state.first, state.key, state.off) = (1, key, off);
+                state.left = Some((key, off, Some(self.frame)));
+            }
             // The same row stays first when others come and go above it, except at the very start.
             let at_top = state.first == 0 && state.off >= 0.0;
             if state.first >= lay.count || key(state.first) != state.key {
@@ -266,7 +305,7 @@ impl Ui {
             }
             let mut make = |ui: &mut Ui, i: usize| {
                 let k = key(i);
-                let row_ix = ui.make_row(ix, k, lay.lively, |ui| row(ui, i));
+                let row_ix = ui.make_row(ix, k, |ui| row(ui, i));
                 let (_, h) = ui.measure(row_ix, Room { min_w: w, max_w: w, min_h: 0.0, max_h: f32::INFINITY });
                 Made { ix: row_ix, at: i, key: k, y: 0.0, h }
             };
@@ -356,7 +395,7 @@ impl Ui {
         } else {
             (state.first, state.off, state.at_start, state.at_end) = (0, 0.0, true, true);
         }
-        self.reorder(ix, order);
+        self.reorder(ix, order, lay.up);
         self.enliven(&mut state, &lay, &made, moved, &key);
         for one in &made {
             let node = &mut self.nodes[one.ix as usize];
@@ -384,7 +423,7 @@ impl Ui {
     }
 
     /// One row, drawn once and then only moved.
-    fn make_row(&mut self, list: u32, key: u64, _lively: bool, inside: impl FnOnce(&mut Ui)) -> u32 {
+    fn make_row(&mut self, list: u32, key: u64, inside: impl FnOnce(&mut Ui)) -> u32 {
         let mut row = NONE;
         self.fill(list, |ui| {
             ui.key(key);
@@ -401,9 +440,12 @@ impl Ui {
         (node.first, node.last) = (NONE, NONE);
     }
 
-    /// Rows were made from the middle out; a screen reader wants them in order.
-    fn reorder(&mut self, list: u32, mut order: Vec<(usize, u32)>) {
+    /// Rows were made from the middle out; a screen reader wants them from the top down.
+    fn reorder(&mut self, list: u32, mut order: Vec<(usize, u32)>, up: bool) {
         order.sort_unstable();
+        if up {
+            order.reverse();
+        }
         for pair in order.windows(2) {
             self.nodes[pair[0].1 as usize].next = pair[1].1;
         }

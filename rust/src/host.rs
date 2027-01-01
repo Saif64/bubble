@@ -300,6 +300,11 @@ door!(touch(env, handle: jlong, nanos: jlong, what: jint, x: jfloat, y: jfloat, 
     with(env, handle, |s| s.touch(nanos as f64 / 1e9, what, x, y)).flatten().map_or(jlong::MIN, jlong::from)
 });
 
+// Where everything was left, to be told to the next screens.
+door!(keep(env, handle: jlong) -> jbyteArray {
+    with(env, handle, |s| s.keep()).map_or(null_mut(), |bytes| unsafe { crate::array_of(env, &bytes) })
+});
+
 door!(said(env, handle: jlong) -> jbyteArray {
     with(env, handle, |s| s.ui.tell()).map_or(null_mut(), |bytes| unsafe { crate::array_of(env, &bytes) })
 });

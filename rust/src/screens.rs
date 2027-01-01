@@ -71,6 +71,11 @@ impl Screens {
         None
     }
 
+    /// Where everything was left, for [Tell::Kept].
+    pub fn keep(&self) -> Vec<u8> {
+        crate::app::kept::keep(&self.app, &self.ui)
+    }
+
     /// What a screen reader or a keyboard asks for.
     pub fn wish(&mut self, which: i32, wish: Wish) -> bool {
         let Screens { app, ui } = self;
@@ -80,8 +85,11 @@ impl Screens {
 
 #[cfg(test)]
 mod tests {
-    use crate::samples::{Inbox, PHONE, PHONE_SMALL, Paper, Phone, open, tap};
-    use crate::screens::Screens;
+    use super::*;
+    use crate::app::words;
+    use crate::samples::{Inbox, PHONE, PHONE_SMALL, Paper, Phone, chat, every, open, start, tap};
+    use crate::ui::sem::{Said, number};
+    use std::collections::HashSet;
 
     fn said(screens: &Screens) -> String {
         screens.ui.said().iter().map(|s| format!("{}{}\n", s.label.as_deref().unwrap_or_default(), s.text)).collect()
@@ -120,9 +128,67 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_reader_can_tell_every_piece_apart() {
-        for page in [Inbox::default(), Inbox { selecting: true, ..Inbox::default() }, Inbox { menu: true, ..Inbox::default() }] {
-            assert!(inbox(PHONE, &page).ui.numbers_are_unique());
+    fn every_screen_opens_says_something_and_lies_still() {
+        for phone in [PHONE, PHONE_SMALL, Phone { night: false, ..PHONE }] {
+            for (name, kind, states) in every() {
+                let mut screens = open(Box::new(Paper), phone, kind, states);
+                for second in 0..3 {
+                    screens.frame(f64::from(second));
+                }
+                assert!(!screens.ui.said().is_empty(), "{name} says nothing");
+                // A screen reader keeps its place by these.
+                let all = screens.ui.said();
+                let numbers: HashSet<i32> = all.iter().map(Said::number).collect();
+                assert_eq!(numbers.len(), all.len(), "two pieces of {name} have one number");
+                let quiet = screens.ui.painter.out.len();
+                assert!(quiet < 30, "{name} still changes: {quiet} numbers");
+            }
         }
+    }
+
+    /// The pages either side wait until the first one has landed, so the app opens with less to do (v2.5.1).
+    #[test]
+    fn the_page_beside_is_made_once_the_first_one_has_landed() {
+        let moving = Phone { pace: 1.0, ..PHONE };
+        let mut screens = open(Box::new(Paper), moving, 1, vec![Inbox::default().state()]);
+        let beside = |s: &Screens| s.ui.nodes.iter().filter(|n| n.x.abs() == s.ui.env.w).count();
+        for frame in 0..3 {
+            screens.frame(f64::from(frame) / 60.0);
+        }
+        assert_eq!(beside(&screens), 0);
+        for frame in 3..180 {
+            screens.frame(f64::from(frame) / 60.0);
+        }
+        assert_eq!(beside(&screens), 1);
+    }
+
+    #[test]
+    fn a_receipt_and_the_place_in_a_list_are_there_again_after_android_closed_bubble() {
+        let states = || chat::bank(false).states();
+        let mut before = open(Box::new(Paper), PHONE, 5, states());
+        before.frame(0.0);
+        let opened = before.ui.said().into_iter().rfind(|s| s.click.as_deref() == Some(words::RECEIPT_OPEN)).expect("an older receipt");
+        let Screens { app, ui } = &mut before;
+        assert!(ui.tap(app, opened.id, false));
+        before.frame(1.0);
+        let list = before.ui.said().into_iter().find(|s| s.scrolls.is_some()).expect("the list").id;
+        assert!(before.wish(number(list), Wish::Scroll(true)));
+        before.frame(2.0);
+        before.frame(3.0);
+
+        let mut after = Screens::new(Box::new(Paper));
+        assert!(after.tell(Tell::Kept as i32, &before.keep()));
+        start(&mut after, PHONE, 5, states());
+        after.frame(0.0);
+        after.frame(1.0);
+        assert_eq!(said(&after), said(&before));
+    }
+
+    #[test]
+    fn what_makes_no_sense_is_not_brought_back() {
+        let mut screens = Screens::new(Box::new(Paper));
+        assert!(!screens.tell(Tell::Kept as i32, &[1, 2, 3]));
+        start(&mut screens, PHONE, 5, chat::rafi().states());
+        screens.frame(0.0);
     }
 }

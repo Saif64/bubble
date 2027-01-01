@@ -8,7 +8,7 @@ use crate::app::look::RED;
 use crate::app::{Val, composer, sheets, words};
 use crate::ui::Act;
 use crate::ui::anim::Spec;
-use crate::ui::build::{Action, Axis, Field, FieldKind, Order, Ui};
+use crate::ui::build::{Action, Axis, Field, FieldKind, Ui};
 use crate::ui::color::Color;
 use crate::ui::hash;
 use crate::ui::icons::Icon;

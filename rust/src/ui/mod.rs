@@ -21,9 +21,17 @@ pub use crate::app::App;
 pub use build::Ui;
 use std::rc::Rc;
 
+/// What the words of a text field do.
+pub type OnText = Rc<dyn Fn(&mut App, &mut Ui, &str)>;
+
+/// What a text field does when it gets the cursor or loses it.
+pub type OnFocus = Rc<dyn Fn(&mut App, &mut Ui, bool)>;
+
 /// What a touch does.
 #[derive(Clone)]
-pub struct Act(pub Rc<dyn Fn(&mut App, &mut Ui)>);
+pub struct Act(pub Rc<Doing>);
+
+type Doing = dyn Fn(&mut App, &mut Ui);
 
 impl<F: Fn(&mut App, &mut Ui) + 'static> From<F> for Act {
     fn from(act: F) -> Act {
