@@ -169,7 +169,8 @@ def find(text, exact=True):
         s = m.group(0)
         t = re.search(r' text="([^"]*)"', s).group(1)
         d = re.search(r'content-desc="([^"]*)"', s).group(1)
-        if (t == text or d == text) if exact else (text in t or text in d):
+        # The Rust screens say a row's words together, as TalkBack reads them: "Friend 1, 8:47, ...".
+        if (t == text or d == text or t.startswith(text + ",")) if exact else (text in t or text in d):
             b = list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', s).groups()))
             if b[2] > b[0] and b[3] > b[1] and b[0] >= 0:
                 return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
