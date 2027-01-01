@@ -154,7 +154,7 @@ impl Inbox {
         let accent = ui.look.accent;
         ui.row(st().wide().p(14.0, 5.0, 9.0, 0.0).main(Main::Between).mid(), |ui| {
             let edit = act(ui, Said::Edit, vec![]);
-            kit::pill(ui, words::INBOX_EDIT, ty(15.0, accent).semi(), edit);
+            kit::pill(ui, words::INBOX_EDIT, ty(15.0, accent).semi(), st().my(5.0), edit);
             ui.row(st().gap(2.0), |ui| {
                 let (filter, settings) = (act(ui, Said::Filter, vec![]), act(ui, Said::Settings, vec![]));
                 kit::round_button(ui, Icon::Filter, words::INBOX_FILTER, 38.0, 18.0, st(), filter);
@@ -168,9 +168,9 @@ impl Inbox {
         let count = self.shown.selected.len() as i64;
         ui.row(st().wide().p(14.0, 5.0, 14.0, 0.0).mid(), |ui| {
             let (done, all) = (act(ui, Said::Done, vec![]), act(ui, Said::SelectAll, vec![]));
-            kit::pill(ui, words::SELECT_DONE, ty(15.0, c.accent).semi(), done);
+            kit::pill(ui, words::SELECT_DONE, ty(15.0, c.accent).semi(), st().my(5.0), done);
             ui.text(words::select_count(count, count), ty(16.0, c.text).bold().center(), st().grow());
-            kit::pill(ui, words::SELECT_ALL, ty(13.0, c.accent).semi(), all);
+            kit::pill(ui, words::SELECT_ALL, ty(13.0, c.accent).semi(), st().my(5.0), all);
         });
     }
 

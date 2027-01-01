@@ -1,17 +1,20 @@
 //! What opens over more than one screen: when to send, what to attach, a photo in full.
 
-use super::kit::{self, Lead, Line};
+use super::chat::thread::{self, Spoken};
+use super::kit::{self, Box1, Lead, Line, Typed};
 use super::look::{BLUE, GREEN, ORANGE, PURPLE, RED};
 use super::{App, Val, tells, words};
 use crate::ui::Act;
 use crate::ui::anim::Spec;
-use crate::ui::build::{Fit, Ui};
+use crate::ui::build::{Action, FieldKind, Fit, Mark, Ui};
 use crate::ui::color::Color;
 use crate::ui::hash;
 use crate::ui::icons::Icon;
-use crate::ui::style::{Cross, Moved, st};
-
+use crate::ui::input::Drag;
+use crate::ui::style::{Cross, Gradient, GradientKind, Main, Moved, Role, Style, st};
+use crate::ui::text::ty;
 use crate::wire::Args;
+use std::rc::Rc;
 
 /// What happened on them, above every screen's own numbers (`Shared` in `Page.kt`, in its order).
 #[derive(Clone, Copy)]
@@ -27,6 +30,8 @@ pub enum Shared {
     Camera,
     Contact,
     EditReplies,
+    Coloured,
+    Uncoloured,
 }
 
 pub fn act(ui: &Ui, what: Shared, values: Vec<Val>) -> Act {
@@ -90,6 +95,145 @@ pub fn later(ui: &mut Ui, l: &Later) {
                 kit::line(ui, Line { title: words::SCHEDULE_DELETE, act: Some(delete), color, last: true, ..Line::default() });
             });
         }
+    });
+}
+
+/// The colour sheet, while it is open: what is chosen on the wheel. A screen has one (`Ui::lasting`).
+#[derive(Clone, Copy, Default)]
+struct Wheel {
+    open: bool,
+    hue: f32,
+    saturation: f32,
+    brightness: f32,
+}
+
+const WHEEL: u64 = hash::name("wheel");
+
+/// Opens the colour sheet on [from].
+pub fn open_colour(ui: &Ui, from: Color) -> Act {
+    let (route, key) = (ui.route, ui.own(WHEEL));
+    (move |_: &mut App, ui: &mut Ui| {
+        let [hue, saturation, brightness] = from.to_hsv();
+        // It is remembered with its screen, and forgotten with it.
+        ui.route = route;
+        *ui.lasting::<Wheel>(key) = Wheel { open: true, hue, saturation, brightness };
+        ui.route = 0;
+    })
+    .into()
+}
+
+/// A wheel of colours (hue around, saturation outwards), brightness, the code and a live bubble. [what] tells the
+/// colours of a screen apart; [default] offers going back to the app's.
+pub fn colour(ui: &mut Ui, title: &str, what: i64, default: bool) {
+    let key = ui.own(WHEEL);
+    let wheel = *ui.lasting::<Wheel>(key);
+    if !wheel.open {
+        return;
+    }
+    let c = ui.look;
+    let color = Color::hsv(wheel.hue, wheel.saturation, wheel.brightness);
+    let change = move |how: &dyn Fn(&mut Wheel), ui: &mut Ui| how(ui.lasting::<Wheel>(key));
+    let close: Act = (move |_: &mut App, ui: &mut Ui| change(&|w| w.open = false, ui)).into();
+    kit::sheet(ui, None, 24.0, close.clone(), |ui| {
+        ui.row(st().wide().m(16.0, 0.0, 16.0, 12.0).main(Main::Between).mid(), |ui| {
+            kit::round_button(ui, Icon::Close, words::COLOUR_CLOSE, 34.0, 16.0, st(), close.clone());
+            ui.text(title, ty(14.0, c.text).bold(), st().heading());
+            let done = then(act(ui, Shared::Coloured, vec![Val::N(what), Val::N(i64::from(color.0 as i32))]), close.clone());
+            ui.stack(st().click(done).role(Role::Button).pad(8.0), |ui| {
+                ui.text(words::COLOUR_DONE, ty(14.0, c.accent).bold(), st());
+            });
+        });
+        let pick = move |ui: &mut Ui, x: f32, y: f32, w: f32| {
+            let (dx, dy) = (x - w / 2.0, y - w / 2.0);
+            let (hue, saturation) = (dy.atan2(dx).to_degrees().rem_euclid(360.0), (dx.hypot(dy) / (w / 2.0)).min(1.0));
+            change(&|w| (w.hue, w.saturation) = (hue, saturation), ui);
+        };
+        let side = ui.px(170.0);
+        let mut s = st().size(170.0).own(Cross::Center).plain();
+        s = s.drag(Drag::new(None, move |_, ui, p| pick(ui, p.x, p.y, p.w)));
+        s.touch().click_at = Some(Rc::new(move |_, ui, x, y| {
+            pick(ui, x, y, side);
+            true
+        }));
+        ui.draw(s, wheel_marks(ui, &wheel, color, side));
+        ui.col(st().wide().m(16.0, 16.0, 16.0, 0.0), |ui| {
+            kit::control_label(ui, words::COLOUR_BRIGHTNESS, st());
+            // Never fully dark: a black bubble would vanish into the black theme.
+            let turn = Rc::new(move |_: &mut App, ui: &mut Ui, at: f32| change(&|w| w.brightness = at, ui));
+            kit::slider(ui, wheel.brightness, (0.25, 1.0), words::COLOUR_BRIGHTNESS, turn, (|_: &mut App, _: &mut Ui| {}).into());
+        });
+        ui.row(st().wide().px2(16.0, 0.0).mid(), |ui| {
+            let (room, own) = (ui.env.w, Some(color));
+            ui.stack(st().grow(), |ui| {
+                thread::bubble(ui, Spoken { text: words::COLOUR_PREVIEW, out: true, own, room, ..Spoken::default() }, vec![], st());
+            });
+            ui.text(format!("#{:06X}", color.0 & 0xFF_FFFF), ty(14.0, c.second).mono(), st());
+        });
+        kit::note(ui, words::COLOUR_NOTE, st().mt(10.0));
+        if default {
+            let back = then(act(ui, Shared::Uncoloured, vec![Val::N(what)]), close.clone());
+            ui.stack(st().own(Cross::Center).click(back).role(Role::Button).pad(8.0), |ui| {
+                ui.text(words::COLOUR_DEFAULT, ty(13.0, c.accent).bold(), st());
+            });
+        }
+    });
+}
+
+/// The wheel, and a ring on the colour that is chosen.
+fn wheel_marks(ui: &Ui, wheel: &Wheel, color: Color, side: f32) -> Vec<Mark> {
+    let r = side / 2.0;
+    let disc = |kind: GradientKind, stops: Vec<(f32, Color)>| Mark::Gradient {
+        x: 0.0,
+        y: 0.0,
+        w: side,
+        h: side,
+        radius: r,
+        fill: Gradient { kind, stops },
+    };
+    let (angle, reach) = (wheel.hue.to_radians(), wheel.saturation * r);
+    let (x, y, knob) = (r + angle.cos() * reach, r + angle.sin() * reach, ui.env.raw(11.0));
+    let ring =
+        |color: Color, width: f32| Mark::Round { x: x - knob, y: y - knob, w: 2.0 * knob, h: 2.0 * knob, radius: knob, color, width };
+    vec![
+        disc(GradientKind::Sweep, kit::rainbow()),
+        disc(GradientKind::Radial { center: (0.5, 0.5), radius: 0.5 }, vec![(0.0, Color::WHITE), (1.0, Color::WHITE.with_alpha(0.0))]),
+        ring(color, 0.0),
+        ring(Color::WHITE, ui.env.raw(3.0)),
+    ]
+}
+
+/// Blocks a number, typed or picked from the contacts. [typed] is told the words, [block] that it is to be blocked.
+pub fn block(ui: &mut Ui, value: &Typed, typed: kit::OnText, pick: Act, block: Act, close: Act) {
+    let c = ui.look;
+    kit::sheet(ui, Some(words::BLOCK_TITLE), 28.0, close, |ui| {
+        let s = st().wide().m(12.0, 2.0, 12.0, 12.0).min_h(52.0).round(22.0).p(14.0, 4.0, 4.0, 4.0).gap(8.0).mid();
+        ui.row(kit::floating(ui, s), |ui| {
+            let field = Box1 {
+                name: hash::name("block"),
+                look: ty(14.0, c.text).one(),
+                hint: words::BLOCK_NUMBER_HINT,
+                kind: FieldKind::Phone,
+                action: Action::None,
+                focus: false,
+                on_text: typed,
+                on_action: None,
+            };
+            kit::one_line(ui, value, field, st().grow());
+            let s = st().size(34.0).circle().bg(c.surface2).click(pick).role(Role::Button).center();
+            ui.stack(s.label(words::BLOCK_PICK_CONTACT).click_label(words::BLOCK_PICK_CONTACT), |ui| {
+                ui.icon(Icon::Contact, 16.0, c.accent, st());
+            });
+        });
+        ui.text(words::BLOCK_NUMBER_NOTE, ty(12.0, c.second).line(16.8), st().m(24.0, 0.0, 24.0, 14.0));
+        let mut s = st().wide().m(16.0, 0.0, 16.0, 0.0).h(48.0).round(24.0).bg(RED).role(Role::Button).center();
+        if value.text.trim().is_empty() {
+            s.means().disabled = true;
+        } else {
+            s = s.click(block);
+        }
+        ui.stack(s, |ui| {
+            ui.text(words::BLOCK_NUMBER_ACTION, ty(14.0, Color::WHITE).extra(), st());
+        });
     });
 }
 
@@ -157,9 +301,9 @@ pub fn attach(ui: &mut Ui, step: Attach, replies: &[String], send_later: Option<
 }
 
 /// A photo about [px] wide, and a grey tile while there is none.
-pub fn photo(ui: &mut Ui, from: &str, px: f32, fit: Fit, s: crate::ui::style::Style) {
+pub fn photo(ui: &mut Ui, from: &str, px: f32, fit: Fit, s: Style) {
     let (ground, ink) = (ui.look.surface2, ui.look.second);
-    let s = s.role(crate::ui::style::Role::Image).label(words::PHOTO);
+    let s = s.role(Role::Image).label(words::PHOTO);
     match ui.picture(from, px) {
         Some(picture) => ui.show(picture, fit, s),
         None => {

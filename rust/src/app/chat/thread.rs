@@ -21,8 +21,9 @@ fn threaded(size: f32, color: Color) -> Type {
 }
 
 /// How a bubble is drawn.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Look {
+    #[default]
     Normal,
     /// On its way, or not delivered.
     Dimmed,
@@ -31,6 +32,7 @@ pub enum Look {
 }
 
 /// A bubble's words and what is on them.
+#[derive(Default)]
 pub struct Spoken<'a> {
     pub text: &'a str,
     pub out: bool,

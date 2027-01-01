@@ -1,9 +1,6 @@
 package io.github.saif64.bubble.profile
 
 import android.net.Uri
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubble.data.BlockRepository
@@ -18,6 +15,7 @@ import io.github.saif64.bubble.data.isBlocked
 import io.github.saif64.bubble.design.maskedNumber
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.notify.Notifier
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.search.SearchIndex
 import io.github.saif64.bubble.smart.MoneyDirection
 import io.github.saif64.bubble.smart.PersonLine
@@ -52,7 +50,7 @@ class ProfileViewModel(
     private val moneyWith: suspend (Conversation) -> List<PersonLine> = { emptyList() },
 ) : ViewModel() {
     /** What the Block sheet will block; prefilled with this person's number. */
-    val blockValue = TextFieldState()
+    val blockValue = Typed()
 
     private val known = conversations.known(threadId)
     private val conversation = MutableStateFlow(known)
@@ -103,7 +101,7 @@ class ProfileViewModel(
                     address != null &&
                         (listOf(address) + c.aliases).any { isBlocked(rules.filter { r -> r.type == BlockType.Number }, it, "") },
                 hidden = c != null && marks.hidesChat(c),
-                bubbleColor = p.bubbleColor?.let(::Color),
+                bubbleColor = p.bubbleColor,
                 sound = s,
                 sheet = open,
             )
@@ -173,7 +171,7 @@ class ProfileViewModel(
                 refile()
             }
         } else {
-            blockValue.setTextAndPlaceCursorAtEnd(address)
+            blockValue.text = address
             sheet.value = ProfileSheet.Block
         }
     }

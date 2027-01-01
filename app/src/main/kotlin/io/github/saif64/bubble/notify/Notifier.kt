@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -23,7 +22,6 @@ import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -45,9 +43,7 @@ import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MoneyDay
 import io.github.saif64.bubble.data.MoneyItem
 import io.github.saif64.bubble.design.BubbleIcons
-import io.github.saif64.bubble.design.avatarColor
 import io.github.saif64.bubble.design.initialOf
-import io.github.saif64.bubble.design.paletteOf
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.inbox.InboxTab
 import io.github.saif64.bubble.smart.CodeExtractor
@@ -337,7 +333,7 @@ class Notifier(
             NotificationCompat
                 .Builder(context, MONEY)
                 .setSmallIcon(BubbleIcons.Chat)
-                .setColor(accent(options))
+                .setColor(accentOf(options, context.resources))
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
@@ -452,17 +448,11 @@ class Notifier(
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(accent(options))
+        .setColor(accentOf(options, context.resources))
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
         .setContentIntent(openChat(threadId))
-
-    /** The app's accent, which Android gives the icon and the buttons. */
-    private fun accent(options: AppSettings): Int {
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        return paletteOf(options, night).accent.toArgb()
-    }
 
     /**
      * Adds Bubble's own content (ADR-015). Android keeps the buttons only on its decorated style, which takes the place
@@ -512,7 +502,7 @@ class Notifier(
     ) = NotificationCompat
         .Builder(context, channel)
         .setSmallIcon(BubbleIcons.Chat)
-        .setColor(accent(options))
+        .setColor(accentOf(options, context.resources))
         .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
         .build()
 
@@ -704,7 +694,7 @@ class Notifier(
             paint.shader = BitmapShader(photo.scale(size, size), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
         } else {
-            paint.color = avatarColor(name).toArgb()
+            paint.color = avatarColor(name)
             canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
             paint.color = android.graphics.Color.WHITE
             paint.textSize = size * 0.45f

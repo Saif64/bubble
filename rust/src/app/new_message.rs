@@ -107,8 +107,7 @@ impl NewMessage {
                 self.draft.read(a)?;
             }
             CONTACTS => {
-                self.contacts =
-                    a.list(|a| Some(Contact { name: a.text()?, number: a.text()?, detail: a.text()?, photo: a.text() }))?;
+                self.contacts = a.list(|a| Some(Contact { name: a.text()?, number: a.text()?, detail: a.text()?, photo: a.text() }))?;
             }
             _ => return None,
         }

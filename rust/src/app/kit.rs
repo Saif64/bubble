@@ -10,8 +10,9 @@ use crate::ui::color::Color;
 use crate::ui::hash;
 use crate::ui::icons::Icon;
 use crate::ui::input::{Drag, Phase};
-use crate::ui::style::{Cross, Moved, Role, Shape, Style, pt, round, st};
-use crate::ui::text::{Type, ty};
+use crate::ui::lists::Lay;
+use crate::ui::style::{Cross, Main, Moved, Role, Shape, Style, pt, round, st};
+use crate::ui::text::{Cut, Type, ty};
 use crate::wire::Args;
 use std::ops::Range;
 use std::rc::Rc;
@@ -48,14 +49,14 @@ pub fn round_button_in(ui: &mut Ui, color: Color, icon: Icon, label: &str, size:
 
 /// The button alone: a finger beside it still finds it.
 #[allow(clippy::too_many_arguments)]
-fn small_button(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
+pub fn small_button(ui: &mut Ui, color: Color, icon: Icon, label: &str, size: f32, icon_size: f32, s: Style, act: impl Into<Act>) {
     let s = floating(ui, s.size(size).circle()).click(act).role(Role::Button).label(label).click_label(label).center();
     ui.stack(s, |ui| ui.icon(icon, icon_size, color, st()));
 }
 
 /// The floating pill with words on it, 38dp high.
-pub fn pill(ui: &mut Ui, words: &str, look: Type, act: impl Into<Act>) {
-    let s = floating(ui, st().h(38.0).round(19.0).my(5.0).px2(14.0, 0.0).mid()).click(act).role(Role::Button);
+pub fn pill(ui: &mut Ui, words: &str, look: Type, s: Style, act: impl Into<Act>) {
+    let s = floating(ui, s.h(38.0).round(19.0).px2(14.0, 0.0).mid()).click(act).role(Role::Button);
     ui.row(s, |ui| {
         ui.text(words, look, st());
     });
@@ -248,6 +249,8 @@ pub enum Lead {
     #[default]
     None,
     Icon(Icon, Color),
+    /// The same, 16dp.
+    Small(Icon, Color),
     /// A white glyph on a coloured square.
     Badge(Icon, Color),
 }
@@ -258,8 +261,8 @@ pub struct Line<'a> {
     pub title: &'a str,
     pub detail: Option<&'a str>,
     pub value: Option<&'a str>,
-    /// Keeps the value's end rather than its start when it is too long.
-    pub value_end: bool,
+    /// Which part of a value too long for the row is left out.
+    pub cut: Cut,
     pub color: Option<Color>,
     pub lead: Lead,
     pub chevron: bool,
@@ -268,6 +271,17 @@ pub struct Line<'a> {
     /// A switch: whether it is on, and what turning it does.
     pub switch: Option<(bool, OnSwitch)>,
     pub check: bool,
+    pub end: End<'a>,
+}
+
+/// What a row of a group ends with, before its chevron.
+#[derive(Clone, Copy, Default)]
+pub enum End<'a> {
+    #[default]
+    None,
+    /// What a tap does, and its name.
+    Icon(Icon, &'a str),
+    Dot(Color),
 }
 
 #[track_caller]
@@ -282,6 +296,7 @@ pub fn line(ui: &mut Ui, l: Line) {
             match l.lead {
                 Lead::None => {}
                 Lead::Icon(icon, color) => ui.icon(icon, 18.0, color, st()),
+                Lead::Small(icon, color) => ui.icon(icon, 16.0, color, st()),
                 Lead::Badge(icon, color) => badge(ui, icon, color),
             }
             // With a value, the title is measured first, so big text shortens the value and never the title.
@@ -293,12 +308,15 @@ pub fn line(ui: &mut Ui, l: Line) {
                 }
             });
             if let Some(value) = l.value {
-                let look = ty(13.0, c.second).one().end();
-                let look = if l.value_end { look.cut(crate::ui::text::Cut::Start) } else { look };
-                ui.text(value, look, st().grow());
+                ui.text(value, ty(13.0, c.second).one().end().cut(l.cut), st().grow());
             }
             if let Some((on, turn)) = l.switch {
                 toggle(ui, on, l.title, turn);
+            }
+            match l.end {
+                End::None => {}
+                End::Icon(icon, label) => ui.icon(icon, 16.0, c.accent, st().ml(8.0).role(Role::Image).label(label)),
+                End::Dot(color) => ui.bit(st().size(16.0).circle().bg(color)),
             }
             if l.check {
                 ui.icon(Icon::Check, 18.0, c.accent, st());
@@ -329,6 +347,60 @@ pub fn toggle(ui: &mut Ui, on: bool, label: &str, turn: OnSwitch) {
     ui.stack(s.click(move |a: &mut App, ui: &mut Ui| turn(a, ui, !on)), |ui| {
         ui.bit(st().size(22.0).circle().bg(Color::WHITE).moved(Moved { x: slide, ..Moved::default() }));
     });
+}
+
+/// A slider: a 4dp track, accent up to a 22dp white knob. [turn] is told its place as it moves, and [done] once it is let go.
+pub fn slider(ui: &mut Ui, value: f32, ends: (f32, f32), label: &str, turn: Rc<dyn Fn(&mut App, &mut Ui, f32)>, done: Act) {
+    let c = ui.look;
+    let (from, to) = ends;
+    let share = ((value - from) / (to - from)).clamp(0.0, 1.0);
+    let at = move |x: f32, w: f32| from + (x / w).clamp(0.0, 1.0) * (to - from);
+    let id = ui.own(hash::text(hash::start(), label));
+    let w = ui.size_of_piece(id).0;
+    let (pull, set, tap, tapped) = (turn.clone(), turn.clone(), turn, done.clone());
+    let (let_go, seeked) = (done.clone(), done);
+    let drag = Drag::new(Some(Axis::X), move |app, ui, p| match p.phase {
+        Phase::Start | Phase::Move => pull(app, ui, at(p.x, p.w)),
+        Phase::End | Phase::Cancel => (let_go.0)(app, ui),
+    });
+    let mut s = st().wide().h(40.0).drag(drag).plain().role(Role::Slider).label(label);
+    s.touch().click_at = Some(Rc::new(move |app, ui, x, _| {
+        tap(app, ui, at(x, w));
+        (tapped.0)(app, ui);
+        true
+    }));
+    s.means().range = Some((
+        value,
+        from,
+        to,
+        Rc::new(move |app, ui, value| {
+            set(app, ui, value.clamp(from, to));
+            (seeked.0)(app, ui);
+        }),
+    ));
+    ui.named(id);
+    ui.stack(s.cross(Cross::Start).main(Main::Center), |ui| {
+        ui.bit(st().wide().h(4.0).circle().bg(c.surface3));
+        ui.bit(st().share_w(share).h(4.0).circle().bg(c.accent));
+        // White on the light theme's white card needs a shadow to be seen.
+        let moved = Moved { x: (share * (w - ui.env.raw(22.0)).max(0.0)).round(), ..Moved::default() };
+        ui.bit(st().size(22.0).circle().shadow(4.0, 1.0, 0.35).bg(Color::WHITE).moved(moved));
+    });
+}
+
+/// A small grey label above a control.
+pub fn control_label(ui: &mut Ui, words: &str, s: Style) {
+    let color = ui.look.soft;
+    ui.text(words, ty(13.0, color), s);
+}
+
+/// The rainbow that a wheel of hues and the custom swatch show.
+pub fn rainbow() -> Vec<(f32, Color)> {
+    [0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF, 0xFF0000]
+        .into_iter()
+        .enumerate()
+        .map(|(i, c)| (i as f32 / 6.0, crate::ui::color::rgb(c)))
+        .collect()
 }
 
 /// A grouped list's header.
@@ -433,7 +505,7 @@ pub fn find(text: &str, part: &str) -> Option<Range<usize>> {
 /// Small grey help under a group.
 pub fn note(ui: &mut Ui, words: &str, s: Style) {
     let color = ui.look.second;
-    ui.text(words, ty(12.0, color).line(16.8), s.m(26.0, 0.0, 26.0, 12.0));
+    ui.text(words, ty(12.0, color).line(16.8), s.mx(26.0).mb(12.0));
 }
 
 /// A page on its own: Back, its title, and what it holds, as long as that is. [large] gives it the big title.
@@ -454,6 +526,27 @@ pub fn page(ui: &mut Ui, title: &str, large: bool, back: Act, inside: impl FnOnc
             ui.bit(st().h(24.0 + bottom));
         });
     });
+}
+
+/// The same page for a list that can be long: only the rows on screen are made.
+pub fn long_page<'a>(ui: &mut Ui, title: &str, back: Act, list: Rows<'a>) {
+    let (env, c) = (ui.env, ui.look);
+    let s = st().full().bg(c.background).p(env.dp(env.left), env.dp(env.top), env.dp(env.right), 0.0);
+    ui.stack(s, |ui| {
+        let Rows { name, count, key, row } = list;
+        let lay = Lay { count: count + 1, after: env.px(24.0) + env.floor(), ..Lay::default() };
+        let key = |i: usize| if i == 0 { hash::name("bar") } else { key(i - 1) };
+        ui.list(name, st().full(), lay, key, |ui, i| if i == 0 { page_bar(ui, Some(title), back.clone()) } else { row(ui, i - 1) });
+    });
+}
+
+/// The rows of a long page.
+pub struct Rows<'a> {
+    pub name: u64,
+    pub count: usize,
+    /// Names a row for good.
+    pub key: &'a dyn Fn(usize) -> u64,
+    pub row: &'a dyn Fn(&mut Ui, usize),
 }
 
 /// 10dp down and 39dp tall: Back, and the title in the middle.

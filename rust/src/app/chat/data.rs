@@ -4,7 +4,7 @@ use crate::app::kit::Typed;
 use crate::app::sheets::Later;
 use crate::ui::color::Color;
 use crate::ui::hash;
-use crate::wire::{Args, maybe};
+use crate::wire::{Args, maybe, part};
 use std::ops::Range;
 
 /// The bars, and what is being written.
@@ -130,30 +130,6 @@ pub struct Keyed {
     pub row: Row,
 }
 
-/// The place in bytes of a place Kotlin counts in UTF-16.
-struct Places<'a> {
-    text: &'a str,
-}
-
-impl Places<'_> {
-    fn byte(&self, unit: i64) -> usize {
-        let mut units = 0;
-        for (at, c) in self.text.char_indices() {
-            if units >= unit {
-                return at;
-            }
-            units += c.len_utf16() as i64;
-        }
-        self.text.len()
-    }
-
-    /// From one place to the one after the last, or None outside the text.
-    fn range(&self, from: i64, to: i64) -> Option<Range<usize>> {
-        let range = self.byte(from)..self.byte(to);
-        (range.start < range.end).then_some(range)
-    }
-}
-
 pub fn rows(a: &mut Args) -> Option<Vec<Keyed>> {
     a.list(|a| {
         let (kind, id) = (a.long()?, a.long()?);
@@ -176,11 +152,10 @@ fn bubble(a: &mut Args, id: i64) -> Option<Bubble> {
     let reaction = a.text();
     let files = a.list(|a| Some((a.text()?, [File::Image, File::Card, File::Other][a.long()?.clamp(0, 2) as usize])))?;
     let to_fetch = a.flag()?;
-    let places = Places { text: &text };
     let amount = maybe(a, |a| Some((a.long()?, a.long()?, a.long()?)))?;
-    let amount = amount.and_then(|(from, to, minor)| Some((places.range(from, to)?, minor)));
+    let amount = amount.and_then(|(from, to, minor)| Some((part(&text, from, to)?, minor)));
     let links = a.list(|a| Some((a.long()?, a.long()?, a.text()?)))?;
-    let links = links.into_iter().filter_map(|(from, to, target)| Some((places.range(from, to)?, target))).collect();
+    let links = links.into_iter().filter_map(|(from, to, target)| Some((part(&text, from, to)?, target))).collect();
     let reminded = a.flag()?;
     Some(Bubble { id, out, tail, gap, status, reaction, files, to_fetch, amount, links, reminded, text })
 }
@@ -231,19 +206,5 @@ impl Over {
             remind: maybe(a, |a| a.list(|a| Some((a.long()?, a.text()?))))?,
             later: maybe(a, Later::read)?,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_place_after_an_emoji_or_bangla_is_found() {
-        let places = Places { text: "🍕 ৳১,২০০ ok" };
-        // The pizza is two UTF-16 units and four bytes.
-        assert_eq!(&places.text[places.range(3, 9).unwrap()], "৳১,২০০");
-        assert_eq!(places.range(40, 50), None);
-        assert_eq!(places.range(5, 5), None);
     }
 }

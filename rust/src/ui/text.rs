@@ -20,8 +20,9 @@ pub enum Align {
 }
 
 /// Which part of words that don't fit is left out.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Cut {
+    #[default]
     End,
     Middle,
     Start,

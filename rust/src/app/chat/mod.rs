@@ -5,7 +5,7 @@ mod menu;
 mod money;
 mod pages;
 mod receipts;
-mod thread;
+pub mod thread;
 
 use super::composer::{self, Composer, Does};
 use super::kit::{self, Typed, sp};

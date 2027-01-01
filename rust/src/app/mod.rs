@@ -5,7 +5,10 @@ pub mod composer;
 pub mod inbox;
 pub mod kit;
 pub mod look;
+pub mod media;
 pub mod new_message;
+pub mod profile;
+pub mod search;
 pub mod sheets;
 
 /// Every word on the screens, from Android's `strings.xml` (`build.rs`).
@@ -37,6 +40,9 @@ pub enum Page {
     Inbox(Box<inbox::Inbox>),
     Chat(Box<chat::Chat>),
     NewMessage(Box<new_message::NewMessage>),
+    Search(Box<search::Search>),
+    Profile(Box<profile::Profile>),
+    Media(Box<media::Media>),
 }
 
 /// One screen giving way to another.
@@ -403,6 +409,9 @@ impl Page {
             1 => Page::Inbox(Box::default()),
             5 => Page::Chat(Box::default()),
             6 => Page::NewMessage(Box::default()),
+            7 => Page::Search(Box::default()),
+            8 => Page::Profile(Box::default()),
+            9 => Page::Media(Box::default()),
             _ => Page::Blank,
         }
     }
@@ -413,6 +422,9 @@ impl Page {
             Page::Inbox(page) => page.read(a),
             Page::Chat(page) => page.read(a),
             Page::NewMessage(page) => page.read(a),
+            Page::Search(page) => page.read(a),
+            Page::Profile(page) => page.read(a),
+            Page::Media(page) => page.read(a),
         }
     }
 
@@ -422,6 +434,9 @@ impl Page {
             Page::Inbox(page) => page.view(ui),
             Page::Chat(page) => page.view(ui),
             Page::NewMessage(page) => page.view(ui),
+            Page::Search(page) => page.view(ui),
+            Page::Profile(page) => page.view(ui),
+            Page::Media(page) => page.view(ui),
         }
     }
 }

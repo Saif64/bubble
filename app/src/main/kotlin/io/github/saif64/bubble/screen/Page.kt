@@ -59,6 +59,8 @@ internal enum class Shared {
     Camera,
     Contact,
     EditReplies,
+    Coloured,
+    Uncoloured,
     ;
 
     companion object {

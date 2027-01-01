@@ -11,8 +11,11 @@ import io.github.saif64.bubble.chat.ChatPage
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.inbox.InboxPage
 import io.github.saif64.bubble.newmessage.NewMessagePage
+import io.github.saif64.bubble.profile.MediaPage
+import io.github.saif64.bubble.profile.ProfilePage
 import io.github.saif64.bubble.rust.Answer
 import io.github.saif64.bubble.rust.record
+import io.github.saif64.bubble.search.SearchPage
 
 /** Bubble's screens as Android sees them: the view they are drawn in, the back stack, and a [Page] for each. */
 internal class Screens(
@@ -112,6 +115,9 @@ internal class Screens(
             Route.Inbox -> InboxPage(this)
             is Route.Chat -> ChatPage(this, route)
             is Route.NewMessage -> NewMessagePage(this, route)
+            is Route.Search -> SearchPage(this, route)
+            is Route.Profile -> ProfilePage(this, route)
+            is Route.Media -> MediaPage(this, route)
             else -> null
         }
 

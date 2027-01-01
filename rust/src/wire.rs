@@ -3,6 +3,8 @@
 //! its count and its values. Text comes in as UTF-16, which keeps a broken emoji one character long, and goes out as
 //! UTF-8.
 
+use std::ops::Range;
+
 /// 255 parts of 153 characters. An MMS can hold far more text, and some readings take the square of its length.
 const LONGEST_SMS: usize = 255 * 153;
 
@@ -55,6 +57,21 @@ impl<'a> Args<'a> {
 /// A value that may be missing: a flag, and the value after it.
 pub fn maybe<T>(a: &mut Args, read: impl FnOnce(&mut Args) -> Option<T>) -> Option<Option<T>> {
     if a.flag()? { read(a).map(Some) } else { Some(None) }
+}
+
+/// The part of [text] between two places that Kotlin counts in UTF-16, or None when it is empty or outside the text.
+pub fn part(text: &str, from: i64, to: i64) -> Option<Range<usize>> {
+    let byte = |place: i64| {
+        let mut units = 0;
+        let start = text.char_indices().find(|(_, c)| {
+            let found = units >= place;
+            units += c.len_utf16() as i64;
+            found
+        });
+        start.map_or(text.len(), |(at, _)| at)
+    };
+    let part = byte(from)..byte(to);
+    (part.start < part.end).then_some(part)
 }
 
 /// Writes an answer.
@@ -119,6 +136,14 @@ mod tests {
             assert_eq!(Args(&sent).text(), None);
             assert_eq!(Args(&sent).list(|a| a.long()), None);
         }
+    }
+
+    #[test]
+    fn a_part_after_an_emoji_or_bangla_is_found() {
+        let text = "🍕 ৳১,২০০ ok";
+        // The pizza is two UTF-16 units and four bytes.
+        assert_eq!(&text[part(text, 3, 9).unwrap()], "৳১,২০০");
+        assert_eq!((part(text, 40, 50), part(text, 5, 5)), (None, None));
     }
 
     #[test]
