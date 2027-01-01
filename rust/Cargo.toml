@@ -15,8 +15,13 @@ fancy-regex = { version = "=0.22.0", default-features = false, features = ["perf
 jni-sys = "=0.4.1"
 
 [profile.release]
+# The screens are small work many times over, and read better from a small library; the crates that search texts stay fast.
+opt-level = "s"
 lto = true
 codegen-units = 1
 strip = "symbols"
 # A panic must unwind to the JNI edge, which answers "not readable".
 panic = "unwind"
+
+[profile.release.package."*"]
+opt-level = 3
