@@ -56,7 +56,7 @@ before it loads a font. The price would be TalkBack, the keyboard, Bangla text s
 |---|---|
 | Rust UI (Slint, egui, own drawing) | Above |
 | UniFFI or the `jni` crate | Generated Kotlin and JNA, or more crates, for one function |
-| Smaller code (`opt-level` "s" or "z") | 0.3 MB less on arm64, for the part that is meant to be fast |
+| Smaller code (`opt-level` "s" or "z") | 0.3 MB less on arm64, for the part that is meant to be fast. Since ADR-018 Bubble's own code is built so, the text search isn't |
 | Leaving x86_64 out | Chromebooks and emulators need it |
 
 ## Consequences
