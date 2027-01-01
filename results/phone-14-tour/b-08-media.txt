@@ -1,0 +1,4 @@
+Button[c] Back
+View[] Friend 1
+View[cs] Photos · 0
+View[c] Links · 0

@@ -1,0 +1,9 @@
+Button[c] Back
+View[] App icon
+RadioButton[cs] Green
+RadioButton[c] Midnight
+RadioButton[c] Blue
+RadioButton[c] Purple
+RadioButton[c] Ocean
+RadioButton[c] Light
+View[] Your home screen may take a moment to update after changing the icon.

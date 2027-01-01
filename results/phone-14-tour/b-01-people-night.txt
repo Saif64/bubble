@@ -1,0 +1,22 @@
+Button[c] Edit
+Button[c] Filter
+Button[c] Settings
+Button[c] For you
+Button[cs] People
+Button[c] Money
+Button[c] Deliveries
+ScrollView[r] 
+ScrollView[r] 
+View[] Earlier
+View[cl] Friend 1, Draft: Kal dekha hobeKal dekha hobeKal dekha hobe, 6:15 PM
+View[cl] Friend 2, lunch what please what today one no sure come one price tomorrow lunch me me problem you, 6
+View[cl] Friend 38, price way call send am that thanks please come did tomorrow free the sure of, 6:10 PM
+View[cl] Friend 34, আমি পৌঁছে গেছি, 6:08 PM
+View[cl] Friend 29, check lunch file please it price the office on that at no I come me are ok are, 5:38 PM
+View[cl] Friend 32, am free it file me me am no you tomorrow birthday call tomorrow thanks at sure time that h
+View[cl] Friend 20, at the did, 5:17 PM
+View[cl] Friend 30, no file no when check you of me what you when come no office you the am will I are problem
+View[cl] Friend 24, you one see check the lunch no way today what send me the ok price you me, 5:10 PM
+View[cl] Friend 4, today you get get are the time the, 2:00 PM
+Button[c] Search messages
+Button[c] New message

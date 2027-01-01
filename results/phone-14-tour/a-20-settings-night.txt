@@ -1,0 +1,23 @@
+View[c] 
+View[] Back
+TextView[] Settings
+View[c] 
+TextView[] Appearance
+TextView[] Auto · Default
+View[c] 
+TextView[] Notifications
+TextView[] CHATS
+View[c] 
+TextView[] Swipe actions
+TextView[] Pin · Delete
+View[c] 
+TextView[] Reactions
+TextView[] Send as text
+View[c] 
+TextView[] Send from
+TextView[] Ask
+TextView[] Delivery reports
+View[ck] 
+View[] Delivery reports
+View[c] 
+TextView[] Smart inbox

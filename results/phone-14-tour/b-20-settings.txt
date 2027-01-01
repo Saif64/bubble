@@ -1,0 +1,11 @@
+Button[c] Back
+View[] Settings
+Button[c] Appearance, Auto · Default
+Button[c] Notifications
+View[] CHATS
+Button[c] Swipe actions, Pin · Delete
+Button[c] Reactions, Send as text
+Button[c] Send from, Ask
+View[] Delivery reports
+Switch[ck] Delivery reports
+Button[c] Smart inbox

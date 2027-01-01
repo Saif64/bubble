@@ -1,0 +1,11 @@
+Button[c] Back
+View[] Save as a file
+Button[c] This month
+Button[c] Last month
+Button[c] This year
+Button[c] Last year
+Button[c] From, 1 Jan 2027
+Button[c] To, 1 Jan 2027
+View[] 28 texts
+Button[c] Save
+View[] Only texts that say an amount and which way it went. You choose where the file goes; anyone who has it 

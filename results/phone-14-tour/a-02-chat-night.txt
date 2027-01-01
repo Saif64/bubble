@@ -1,0 +1,38 @@
+View[r] 
+View[cl] 
+TextView[] at me the come you free free see did the are you
+View[cl] 
+TextView[] am ok the the ok let thanks lunch me office you me come today thanks check
+View[cl] 
+TextView[] file that what get no free time tomorrow please you check at the see the
+View[cl] 
+TextView[] you me you what you
+View[cl] 
+TextView[] the when you the see me are on birthday when please when get free of when you no at
+View[cl] 
+TextView[] টাকা পাঠিয়েছি
+View[cl] 
+TextView[] send when me see check I happy
+View[cl] 
+TextView[] কাল দেখা হবে
+View[cl] 
+TextView[] price it sure at let am
+View[cl] 
+TextView[] send am I thanks sure the lunch of me sure
+View[cl] 
+TextView[] you problem thanks tomorrow are problem
+View[cl] 
+TextView[] you I that me office free ok office time one?
+View[c] 
+View[] Back
+View[c] 
+TextView[] F
+TextView[] Friend 1
+TextView[] SMS
+View[c] 
+View[] Call
+View[c] 
+View[] Attach
+EditText[cl] Kal dekha hobe
+View[cl] 
+View[] Send

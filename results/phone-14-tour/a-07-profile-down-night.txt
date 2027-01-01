@@ -1,0 +1,37 @@
+View[c] 
+View[] Back
+View[c] 
+TextView[] Edit
+TextView[] F
+TextView[] Friend 1
+TextView[] Mobile · GP
+View[c] 
+View[] Call
+TextView[] Call
+View[c] 
+View[] Search
+TextView[] Search
+View[c] 
+View[] Mute
+TextView[] Mute
+View[c] 
+View[] Pin
+TextView[] Pin
+View[c] 
+TextView[] Number
+TextView[] +880 1••• ••• 000
+View[] Copy number
+TextView[] JUST FOR FRIEND 1
+View[c] 
+TextView[] Bubble colour
+View[c] 
+TextView[] Notification sound
+TextView[] Default (Pixie Dust)
+View[c] 
+TextView[] Photos &amp; links
+View[c] 
+TextView[] Hide conversation
+View[c] 
+TextView[] Block Friend 1
+View[c] 
+TextView[] Delete conversation

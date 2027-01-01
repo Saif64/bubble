@@ -1,0 +1,10 @@
+EditText[cl] taka
+Button[c] Cancel
+ScrollView[r] 
+View[] MESSAGES · 395
+View[c] Friend 1, 6:14 PM, টাকা পাঠিয়েছি
+View[c] +8801710126704, 6:14 PM, টাকা পাঠিয়েছি
+View[c] +8801710411788, 5:50 PM, টাকা পাঠিয়েছি
+View[c] +8801710015838, 5:10 PM, টাকা পাঠিয়েছি
+View[c] Friend 1, 4:17 PM, টাকা পাঠিয়েছি
+View[c] Friend 1, 3:49 PM

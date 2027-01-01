@@ -1,0 +1,51 @@
+View[c] 
+View[] Back
+View[c] 
+View[] Filter
+TextView[] Banking
+View[r] 
+TextView[] January so far
+TextView[] In
+TextView[] ৳56,065
+TextView[] Out
+TextView[] ৳69,344
+View[c] 
+TextView[] B
+TextView[] Received
+TextView[] +৳7,746
+TextView[] BRAC BANK · Today 6:13 PM
+View[c] 
+TextView[] B
+TextView[] Received
+TextView[] +৳5,400
+TextView[] BRAC BANK · Today 6:06 PM
+View[c] 
+TextView[] B
+TextView[] Withdrawal
+TextView[] −৳8,357
+TextView[] BRAC BANK · Today 6:02 PM
+View[c] 
+TextView[] B
+TextView[] Received
+TextView[] +৳2,075
+TextView[] BRAC BANK · Today 6:01 PM
+View[c] 
+TextView[] B
+TextView[] Withdrawal
+TextView[] −৳1,831
+TextView[] BRAC BANK · Today 5:39 PM
+View[c] 
+TextView[] B
+TextView[] Withdrawal
+TextView[] −৳7,272
+TextView[] BRAC BANK · Today 5:31 PM
+View[c] 
+TextView[] B
+TextView[] Received
+TextView[] +৳3,162
+TextView[] BRAC BANK · Today 5:22 PM
+View[c] 
+TextView[] B
+TextView[] Received
+TextView[] +৳3,895
+TextView[] BRAC BANK · Today 5:11 PM
