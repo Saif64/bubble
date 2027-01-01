@@ -23,6 +23,7 @@ jobs:
         run: |
           echo "a=$(sed -n 1p kit/perf/refs)" >> "$GITHUB_OUTPUT"
           echo "b=$(sed -n 2p kit/perf/refs)" >> "$GITHUB_OUTPUT"
+          echo "c=$(sed -n 3p kit/perf/refs)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.refs.outputs.a }}
@@ -32,6 +33,11 @@ jobs:
         with:
           ref: ${{ steps.refs.outputs.b }}
           path: b
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.refs.outputs.c != ''
+        with:
+          ref: ${{ steps.refs.outputs.c }}
+          path: c
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -64,12 +70,17 @@ jobs:
           ./gradlew :app:assembleRelease -q
           cd ..
           cp a/app/build/outputs/apk/release/app-release.apk out/a.apk
-          if [ -d b ]; then
-            cd b
-            ./gradlew :app:assembleRelease -q
-            cd ..
-            cp b/app/build/outputs/apk/release/app-release.apk out/b.apk
-          fi
+          for d in b c; do
+            if [ -d $d ]; then
+              cd $d
+              if grep -q cargoRelease .github/workflows/release.yml; then ./gradlew :app:cargoRelease; fi
+              ./gradlew :app:assembleRelease | grep -E "cargoRelease|BUILD"
+              cd ..
+              cp $d/app/build/outputs/apk/release/app-release.apk out/$d.apk
+              unzip -l out/$d.apk | grep libbubble || true
+              "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/zipalign" -c -P 16 4 out/$d.apk && echo "$d aligned for 16 KB pages"
+            fi
+          done
           ls -la out
       - name: Emulator
         run: |
