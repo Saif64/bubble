@@ -15,6 +15,7 @@ import io.github.saif64.bubble.smart.UpcomingKind
 import io.github.saif64.bubble.smart.normalizeDigits
 import io.github.saif64.bubble.smartinbox.moneyKind
 import io.github.saif64.bubble.smartinbox.signedTaka
+import kotlinx.coroutines.flow.filter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -241,3 +242,39 @@ object ReceiptBook {
         }
     }
 }
+
+/** One money text as a receipt, already formatted. Empty fields are left out. */
+data class ReceiptItem(
+    val id: Long,
+    /** "Cash In"; empty when the text doesn't say. */
+    val title: String,
+    val time: String,
+    /** Signed; empty when no amount could be read, so the text is shown instead. */
+    val amount: String,
+    /** Null when neither the text nor its balance says which way the money went. */
+    val incoming: Boolean?,
+    val fee: String = "",
+    val balance: String = "",
+    val trxId: String = "",
+    val party: String = "",
+    val text: String,
+    val amountMinor: Long? = null,
+    val balanceMinor: Long? = null,
+    val feeMinor: Long? = null,
+    val date: Long = 0,
+    /** The shop or number as people say it: "Foodpanda", "017••••512". */
+    val name: String = "",
+    /** What "Where it went" groups it under: the shop, or the kind of payment. */
+    val place: String = "",
+    /** The day it is listed under: "Yesterday", "Sunday", "4 December". */
+    val day: String = "",
+    val clock: String = "",
+    /** "••4412" when the text names an account or card. */
+    val account: String = "",
+    /** "Pay by 5 Jan" for a bill still to pay. */
+    val due: String = "",
+    /** Set when this text's balance doesn't follow from the one before. */
+    val gap: BalanceGap? = null,
+    /** This text's balance followed from the one before. */
+    val addsUp: Boolean = false,
+)

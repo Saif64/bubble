@@ -237,7 +237,7 @@ pub enum Order {
     /// A tick under the finger: Android's number for it.
     Buzz(i32),
     /// Gives a field the cursor and opens the keyboard.
-    Focus(u64),
+    Focus(i32),
     HideKeyboard,
     /// Forgets a picture.
     Drop(i32),
@@ -481,8 +481,20 @@ impl Ui {
 
     #[track_caller]
     pub fn field(&mut self, field: Field, s: Style) {
-        let id = (field.name ^ field.name >> 32) as i32;
+        let id = self.field_id(field.name);
         self.put(Location::caller(), s, Kind::Field { field: Box::new(field), id });
+    }
+
+    /// The host's number for the field called [name] on the screen being made.
+    fn field_id(&self, name: u64) -> i32 {
+        let name = self.own(name);
+        (name ^ name >> 32) as i32
+    }
+
+    /// Gives the field called [name] on screen [route] the cursor, and opens the keyboard.
+    pub fn focus(&mut self, route: u64, name: u64) {
+        let name = hash::add(route, name);
+        self.orders.push(Order::Focus((name ^ name >> 32) as i32));
     }
 
     /// The picture at [from], about [px] wide in memory, or None while there is none to show.

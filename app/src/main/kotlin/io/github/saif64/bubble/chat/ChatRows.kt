@@ -1,6 +1,5 @@
 package io.github.saif64.bubble.chat
 
-import androidx.compose.runtime.Immutable
 import io.github.saif64.bubble.data.Attachment
 import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageStatus
@@ -16,10 +15,8 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * One line of the chat thread, already decided (runs, tails, status lines) so the screen only draws. Immutable, so a
- * line that comes out the same isn't drawn again when another one changes.
+ * One line of the chat thread, already decided (runs, tails, status lines) so the screen only draws.
  */
-@Immutable
 sealed interface ChatRow {
     val key: String
 

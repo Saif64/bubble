@@ -53,7 +53,7 @@ pub fn composer(ui: &mut Ui, c: Composer, does: Does) {
     let look = ui.look;
     let (floor, left, right) = (ui.env.dp(ui.env.floor()), ui.env.dp(ui.env.left), ui.env.dp(ui.env.right));
     let kind = GradientKind::Linear { from: (0.0, 0.0), to: (0.0, 1.0) };
-    let fade = Fill::Gradient(Gradient { kind, stops: vec![(0.0, Color::CLEAR), (0.3, c.fade), (1.0, c.fade)] });
+    let fade = Fill::Gradient(Gradient { kind, stops: vec![(0.0, c.fade.with_alpha(0.0)), (0.3, c.fade), (1.0, c.fade)] });
     let id = named(ui);
     ui.named(id);
     ui.col(st().wide().bg(fade).p(left, 12.0, right, 14.0 + floor).at(Cross::Start, Cross::End), |ui| {

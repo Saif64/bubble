@@ -1,9 +1,6 @@
 package io.github.saif64.bubble.newmessage
 
 import android.content.ContentResolver
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +14,7 @@ import io.github.saif64.bubble.data.ScheduledMessage
 import io.github.saif64.bubble.data.SettingsRepository
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.sms.Sim
 import io.github.saif64.bubble.sms.Sims
 import io.github.saif64.bubble.sms.SmsSender
@@ -58,8 +56,8 @@ class NewMessageViewModel(
     to: List<String>,
     body: String,
 ) : ViewModel() {
-    val query = TextFieldState()
-    val draft = TextFieldState(body)
+    val query = Typed()
+    val draft = Typed(body)
 
     /** Asks before a text with a code that has just come goes out. */
     val codes = CodeGuard(viewModelScope, codeIn)
@@ -83,7 +81,7 @@ class NewMessageViewModel(
         }
     }
 
-    private val queryText = snapshotFlow { query.text.toString() }
+    private val queryText = query.words.map { it.text }
 
     @OptIn(FlowPreview::class)
     private val results =
@@ -103,7 +101,7 @@ class NewMessageViewModel(
             }
         }
 
-    private val composing = combine(snapshotFlow { draft.text.toString() }, attachment, ::Pair)
+    private val composing = combine(draft.words, attachment) { words, attached -> words.text to attached }
 
     val state: StateFlow<NewMessageUiState> =
         combine(recipients, results, queryText, sim, composing) { to, found, q, s, (text, attached) ->
@@ -129,7 +127,7 @@ class NewMessageViewModel(
     fun pick(hit: ContactHit) = add(Recipient(hit.name, hit.number))
 
     fun addTyped() {
-        val typed = query.text.toString().trim()
+        val typed = query.text.trim()
         if (isPhoneNumber(typed)) add(Recipient(typed, typed))
     }
 
@@ -143,7 +141,7 @@ class NewMessageViewModel(
 
     /** Sends to the one recipient and reports the thread it went to, or null if it couldn't be stored. */
     fun send(onSent: (threadId: Long) -> Unit) {
-        if (state.value.canSend) codes.check(draft.text.toString()) { deliver(onSent) }
+        if (state.value.canSend) codes.check(draft.text) { deliver(onSent) }
     }
 
     /** The answer to [codes]' question. [onSent] is the page's own now: it may have been drawn anew since the first tap. */
@@ -151,8 +149,8 @@ class NewMessageViewModel(
 
     private fun deliver(onSent: (threadId: Long) -> Unit) {
         if (!state.value.canSend) return
-        val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
-        val body = draft.text.toString().trim()
+        val address = recipients.value.singleOrNull()?.address ?: query.text.trim()
+        val body = draft.text.trim()
         val subId = state.value.sim?.subId ?: defaultSubId
         val attached = attachment.value
         viewModelScope.launch {
@@ -171,8 +169,9 @@ class NewMessageViewModel(
                     }
                 }
             if (threadId != null) {
-                draft.clearText()
+                draft.text = ""
                 attachment.value = null
+                recipients.value = emptyList()
                 onSent(threadId)
             }
         }
@@ -185,8 +184,8 @@ class NewMessageViewModel(
     ) {
         val sendAt = later.sendAt ?: return
         if (!state.value.canSend) return
-        val address = recipients.value.singleOrNull()?.address ?: query.text.toString().trim()
-        val body = draft.text.toString().trim()
+        val address = recipients.value.singleOrNull()?.address ?: query.text.trim()
+        val body = draft.text.trim()
         val subId = state.value.sim?.subId ?: defaultSubId
         viewModelScope.launch {
             val threadId = withContext(io) { sender.threadId(address) }
@@ -200,7 +199,8 @@ class NewMessageViewModel(
                     threadId = threadId,
                 ),
             )
-            draft.clearText()
+            draft.text = ""
+            recipients.value = emptyList()
             onScheduled(threadId)
         }
     }
@@ -208,7 +208,7 @@ class NewMessageViewModel(
     private fun add(recipient: Recipient) {
         // One person at a time until group chats arrive (v1.1): a new pick replaces the last.
         recipients.value = listOf(recipient)
-        query.clearText()
+        query.text = ""
     }
 
     private fun item(hit: ContactHit) =

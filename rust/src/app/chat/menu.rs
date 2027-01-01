@@ -76,7 +76,8 @@ impl Chat {
         ui.col(s, |ui| {
             let dismiss = act(ui, Said::Dismiss, vec![]);
             let on = |ui: &Ui, what: Said| act(ui, what, vec![]);
-            let write: Act = (|_: &mut crate::app::App, ui: &mut Ui| ui.orders.push(Order::Focus(composer::FIELD))).into();
+            let route = ui.route;
+            let write: Act = (move |_: &mut crate::app::App, ui: &mut Ui| ui.focus(route, composer::FIELD)).into();
             let mut all: Vec<(&str, Icon, Act)> = vec![
                 (words::MENU_REPLY, Icon::Reply, sheets::then(dismiss.clone(), write)),
                 (words::MENU_COPY, Icon::Copy, on(ui, Said::Copy)),

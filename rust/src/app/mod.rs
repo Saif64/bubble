@@ -5,6 +5,7 @@ pub mod composer;
 pub mod inbox;
 pub mod kit;
 pub mod look;
+pub mod new_message;
 pub mod sheets;
 
 /// Every word on the screens, from Android's `strings.xml` (`build.rs`).
@@ -16,7 +17,7 @@ pub mod words {
 use crate::ui::anim::{Motion, Spec};
 use crate::ui::build::{Kind, NONE, Ui};
 use crate::ui::hash;
-use crate::ui::paint::Flight;
+use crate::ui::paint::{Flight, Way};
 use crate::ui::style::{Moved, st};
 use crate::ui::{Act, Env};
 use crate::wire::{Answer, Args};
@@ -35,6 +36,7 @@ pub enum Page {
     Blank,
     Inbox(Box<inbox::Inbox>),
     Chat(Box<chat::Chat>),
+    NewMessage(Box<new_message::NewMessage>),
 }
 
 /// One screen giving way to another.
@@ -344,10 +346,10 @@ impl App {
                 heroes(ui, ix as u32, x, y, true, &mut on[side]);
             }
         }
-        for (key, from, place, words) in &on[0] {
+        for (key, from, place, way) in &on[0] {
             if let Some((_, to, end, _)) = on[1].iter().find(|(k, ..)| k == key) {
                 let layers = [Some((*from, *place)), Some((*to, *end))];
-                ui.painter.flights.entry(*key).or_insert(Flight { layers, words: *words });
+                ui.painter.flights.entry(*key).or_insert(Flight { layers, way: *way });
             }
         }
     }
@@ -356,8 +358,8 @@ impl App {
 /// [what] for "Back was pressed here": below every screen's own numbers.
 pub const BACK: i64 = -1;
 
-/// The heroes in view under a piece: key, layer, place on its own screen, and whether it is words.
-type Heroes = Vec<(u64, u64, [f32; 4], bool)>;
+/// The heroes in view under a piece: key, layer, place on its own screen, and how it flies.
+type Heroes = Vec<(u64, u64, [f32; 4], Way)>;
 
 fn heroes(ui: &Ui, ix: u32, x: f32, y: f32, root: bool, out: &mut Heroes) {
     let n = &ui.nodes[ix as usize];
@@ -369,7 +371,12 @@ fn heroes(ui: &Ui, ix: u32, x: f32, y: f32, root: bool, out: &mut Heroes) {
         return;
     }
     if let Some(key) = n.s.hero.filter(|_| seen) {
-        out.push((key, n.id, [x, y, n.w, n.h], matches!(n.kind, Kind::Text { .. })));
+        let way = match n.kind {
+            _ if n.s.grown => Way::Grown,
+            Kind::Text { .. } => Way::Words,
+            _ => Way::Picture,
+        };
+        out.push((key, n.id, [x, y, n.w, n.h], way));
     }
     let mut piece = n.first;
     while piece != NONE {
@@ -395,6 +402,7 @@ impl Page {
         match kind {
             1 => Page::Inbox(Box::default()),
             5 => Page::Chat(Box::default()),
+            6 => Page::NewMessage(Box::default()),
             _ => Page::Blank,
         }
     }
@@ -404,6 +412,7 @@ impl Page {
             Page::Blank => Some(()),
             Page::Inbox(page) => page.read(a),
             Page::Chat(page) => page.read(a),
+            Page::NewMessage(page) => page.read(a),
         }
     }
 
@@ -412,6 +421,7 @@ impl Page {
             Page::Blank => {}
             Page::Inbox(page) => page.view(ui),
             Page::Chat(page) => page.view(ui),
+            Page::NewMessage(page) => page.view(ui),
         }
     }
 }

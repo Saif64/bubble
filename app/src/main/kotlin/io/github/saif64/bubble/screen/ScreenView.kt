@@ -3,6 +3,7 @@ package io.github.saif64.bubble.screen
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -73,6 +74,9 @@ internal class ScreenView(
     /** Whether Back does something on the screens; told when it changes. */
     var onWantsBack: (Boolean) -> Unit = {}
     private var wantsBack = false
+
+    /** Told a part of a screen that Rust wanted as a picture. */
+    var onDrawn: (Bitmap) -> Unit = {}
 
     private var frame = IntArray(FRAME)
     private var posted = false
@@ -173,6 +177,7 @@ internal class ScreenView(
             1 -> fields.focus(value)
             2 -> fields.hideKeyboard()
             3 -> pictures.drop(value)
+            4 -> drawing.copy(value)?.let(onDrawn)
         }
     }
 
@@ -333,6 +338,9 @@ internal class ScreenView(
         val (x, y) = event.getX(finger.coerceAtLeast(0)) to event.getY(finger.coerceAtLeast(0))
         return RustScreens.touch(screens, event.eventTime * 1_000_000, what, x, y, vx, vy).also { request() }
     }
+
+    /** Puts [words] in the message being written, where its cursor is. */
+    fun insert(words: String) = fields.insert(words)
 
     /** A back swipe or press: 0 it starts, 1 it goes on, 2 it is let go, 3 it is taken back. */
     fun back(

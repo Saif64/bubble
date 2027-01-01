@@ -156,6 +156,14 @@ internal class Drawing(
         }
     }
 
+    /** Layer [id] on its own, as a picture. */
+    fun copy(id: Int): Bitmap? {
+        val layer = layers[id] ?: return null
+        val (w, h) = ceil(layer.place[2]).toInt() to ceil(layer.place[3]).toInt()
+        if (w <= 0 || h <= 0) return null
+        return createBitmap(w, h).also { orders(Canvas(it), layer) }
+    }
+
     private fun orders(
         canvas: Canvas,
         layer: Layer,

@@ -257,14 +257,14 @@ impl Inbox {
         ui.row(s.at(Cross::Start, Cross::End), |ui| {
             let search = act(ui, Said::Search, vec![]);
             let s = kit::floating(ui, st().grow().min_h(pt(54.0)).round(pt(27.0))).press(search);
-            ui.row(s.px2(pt(18.0), 0.0).gap(pt(10.0)).mid().hero(hash::name("search")), |ui| {
+            ui.row(s.px2(pt(18.0), 0.0).gap(pt(10.0)).mid().grows(hash::name("search")), |ui| {
                 ui.icon(Icon::Search, pt(19.0), c.second, st());
                 ui.text(words::INBOX_SEARCH_MESSAGES, ty(sp(16.0), c.second).shrink(sp(10.0)), st().grow());
                 ui.icon(Icon::Mic, pt(19.0), c.second, st());
             });
             let compose = act(ui, Said::NewMessage, vec![]);
             let s = st().min_h(pt(54.0)).circle().shadow(pt(20.0), pt(8.0), 0.3).bg(c.ink).px2(pt(17.0), 0.0).mid();
-            ui.row(s.press(compose).label(words::INBOX_COMPOSE).hero(hash::name("compose")), |ui| {
+            ui.row(s.press(compose).label(words::INBOX_COMPOSE).grows(hash::name("compose")), |ui| {
                 ui.icon(Icon::Compose, pt(20.0), c.on_ink, st());
                 let key = hash::add(ui.inside(), 1);
                 let open = ui.to(key, if folded { 0.0 } else { 1.0 }, Spec::DEFAULT);

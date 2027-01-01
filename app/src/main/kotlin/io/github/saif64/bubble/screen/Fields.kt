@@ -190,6 +190,17 @@ internal class Fields(
         edit.windowInsetsController?.show(WindowInsets.Type.ime())
     }
 
+    /** Types [words] into the message being written, at its cursor or over what is selected. */
+    fun insert(words: String) {
+        var into: EditText? = null
+        all.forEach { _, field -> if (field.edit.keyListener != null && (into == null || field.edit.hasFocus())) into = field.edit }
+        val edit = into ?: return
+        val from = minOf(edit.selectionStart, edit.selectionEnd).coerceAtLeast(0)
+        val to = maxOf(edit.selectionStart, edit.selectionEnd).coerceAtLeast(from)
+        val apart = from > 0 && !edit.text[from - 1].isWhitespace()
+        edit.text.replace(from, to, if (apart) " $words" else words)
+    }
+
     fun hideKeyboard() {
         screen.windowInsetsController?.hide(WindowInsets.Type.ime())
         screen.requestFocus()

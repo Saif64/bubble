@@ -265,6 +265,9 @@ pub struct Style {
     /// Drawn once and kept, so moving it costs nothing.
     pub kept: bool,
     pub hero: Option<u64>,
+    pub grown: bool,
+    /// A row that goes on below when it is full, this far apart.
+    pub wraps: Option<f32>,
     pub touch: Option<Box<Touch>>,
     pub means: Option<Box<Meaning>>,
 }
@@ -302,6 +305,8 @@ pub fn st() -> Style {
         unfold: 1.0,
         kept: false,
         hero: None,
+        grown: false,
+        wraps: None,
         touch: None,
         means: None,
     }
@@ -572,6 +577,18 @@ impl Style {
     }
 
     /// Flies to the thing with the same key on the next screen.
+    /// A row that goes on below when it is full, [apart] under the line before.
+    pub fn wraps(mut self, apart: f32) -> Self {
+        self.wraps = Some(apart);
+        self
+    }
+
+    /// A button that grows into the screen it opens, and that screen.
+    pub fn grows(mut self, key: u64) -> Self {
+        self.grown = true;
+        self.hero(key)
+    }
+
     pub fn hero(mut self, key: u64) -> Self {
         self.hero = Some(key);
         self

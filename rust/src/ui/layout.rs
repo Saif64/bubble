@@ -6,6 +6,9 @@ use super::lists::Scrolled;
 use super::style::{Cross, Len, Main, Style};
 use super::text::Laid;
 
+/// A field at the end of a wrapping row is at least this wide.
+const LEAST: f32 = 60.0;
+
 /// The least and the most a box may take.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Room {
@@ -94,7 +97,10 @@ impl Ui {
         let afloat = s.afloat;
         let (w, h) = match &self.n(ix).kind {
             Kind::Text { .. } => self.measure_text(ix, inner),
-            Kind::Row => self.line(ix, inner, Axis::X, pad),
+            Kind::Row => match s.wraps {
+                Some(apart) => self.flow(ix, inner, self.env.px(apart), pad),
+                None => self.line(ix, inner, Axis::X, pad),
+            },
             Kind::Column => self.line(ix, inner, Axis::Y, pad),
             Kind::Stack => self.pile(ix, inner, pad),
             Kind::Scroll { axis } => self.long(ix, inner, *axis, pad),
@@ -257,6 +263,44 @@ impl Ui {
         }
         self.borrow_base(ix, &pieces);
         if x { (length, across) } else { (across, length) }
+    }
+
+    /// A row that goes on below when it is full. A piece with a weight takes what is left of its line, and a line of its
+    /// own when that is less than [LEAST]. Pieces are in the middle of their line.
+    fn flow(&mut self, ix: u32, inner: Room, apart: f32, pad: Sides) -> (f32, f32) {
+        let gap = self.env.px(self.n(ix).s.gap);
+        let pieces = self.pieces(ix);
+        let (most, least) = (inner.max_w, self.env.px(LEAST).min(inner.max_w));
+        // The lines: their pieces with where each starts, and how high each line is.
+        let mut lines: Vec<(Vec<(u32, f32, f32)>, f32)> = vec![(Vec::new(), 0.0)];
+        let mut at = 0.0f32;
+        for p in pieces {
+            let fills = self.n(p).s.weight > 0.0;
+            let mut size = if fills { (least, 0.0) } else { self.measure(p, Room::up_to(most, f32::INFINITY)) };
+            if at > 0.0 && at + gap + size.0 > most {
+                lines.push((Vec::new(), 0.0));
+                at = 0.0;
+            }
+            let x = if at > 0.0 { at + gap } else { 0.0 };
+            if fills {
+                let left = most - x;
+                size = self.measure(p, Room { min_w: left, max_w: left, min_h: 0.0, max_h: f32::INFINITY });
+            }
+            at = x + size.0;
+            if let Some((line, high)) = lines.last_mut() {
+                line.push((p, x, size.1));
+                *high = high.max(size.1);
+            }
+        }
+        let mut y = 0.0;
+        for (i, (line, high)) in lines.iter().enumerate() {
+            y += if i > 0 { apart } else { 0.0 };
+            for &(p, x, h) in line {
+                self.set(p, pad.l + x, pad.t + y + Self::lean(Cross::Center, high - h));
+            }
+            y += high;
+        }
+        (most, clamp(y, inner.min_h, inner.max_h))
     }
 
     /// Things on top of each other: as big as the biggest.

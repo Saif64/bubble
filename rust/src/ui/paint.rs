@@ -75,8 +75,19 @@ struct Layer {
 pub struct Flight {
     /// Its layers on the two screens; the second may be missing.
     pub layers: [Option<(u64, [f32; 4])>; 2],
-    /// Scales its height, and keeps its own proportions: words.
-    pub words: bool,
+    pub way: Way,
+}
+
+/// How a piece fills the place it flies through.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Way {
+    /// The same picture on both screens: all of the place.
+    #[default]
+    Picture,
+    /// Words keep their proportions and are as high as the place; the two fade into each other.
+    Words,
+    /// A button that grows into its screen: as wide as the place, in the middle of it; the two fade into each other.
+    Grown,
 }
 
 #[derive(Default)]
@@ -677,8 +688,14 @@ impl Ui {
                 if w <= 0.0 || h <= 0.0 {
                     continue;
                 }
-                let (sx, sy) = if flight.words { (place[3] / h, place[3] / h) } else { (place[2] / w, place[3] / h) };
-                let place = [place[0], place[1], w, h, 0.0, 0.0, sx, sy, 0.0, 0.0, alpha, 0.0, 0.0];
+                let (across, down) = (place[2] / w, place[3] / h);
+                let (sx, sy) = match flight.way {
+                    Way::Picture => (across, down),
+                    Way::Words => (down, down),
+                    Way::Grown => (across, across),
+                };
+                let y = if flight.way == Way::Grown { place[1] + (place[3] - h * sy) / 2.0 } else { place[1] };
+                let place = [place[0], y, w, h, 0.0, 0.0, sx, sy, 0.0, 0.0, alpha, 0.0, 0.0];
                 if layer.place != place {
                     (layer.place, layer.replace) = (place, true);
                 }
@@ -752,7 +769,7 @@ impl Ui {
         for order in orders {
             let (kind, value) = match order {
                 Order::Buzz(which) => (0, which as u32),
-                Order::Focus(name) => (1, (name ^ name >> 32) as u32),
+                Order::Focus(id) => (1, id as u32),
                 Order::HideKeyboard => (2, 0),
                 Order::Drop(id) => (3, id as u32),
                 Order::Picture(layer) => (4, layer as u32),
@@ -768,7 +785,7 @@ impl Flight {
         match self.layers {
             [Some((from, a)), Some((to, b))] => {
                 let at = [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t);
-                if from == to || !self.words {
+                if from == to || self.way == Way::Picture {
                     // The same picture: the one it becomes is enough.
                     vec![(to, at, 1.0)]
                 } else {

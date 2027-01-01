@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
         }
         isDefault = SmsRole.isHeld(this)
         val restored = kept?.let { BackStack.of(it).all }
-        screens = Screens(this, graph, if (isDefault) restored ?: opening() else listOf(unwelcome()))
+        screens =
+            Screens(this, graph, if (isDefault) restored ?: opening() else listOf(unwelcome()), savedInstanceState?.getBundle(KEY_SCREENS))
         setContentView(screens.view)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
         // Nothing is drawn with the default theme and then in the user's: Android's opening screen stays until then.
@@ -135,7 +136,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (isDefault) outState.putStringArrayList(KEY_STACK, ArrayList(screens.stack.keys))
+        if (!isDefault) return
+        outState.putStringArrayList(KEY_STACK, ArrayList(screens.stack.keys))
+        outState.putBundle(KEY_SCREENS, screens.save())
     }
 
     override fun onDestroy() {
@@ -201,6 +204,7 @@ class MainActivity : ComponentActivity() {
         private const val KEY_NIGHT = "night_mode"
         private const val KEY_WAS_DEFAULT = "was_default"
         private const val KEY_STACK = "stack"
+        private const val KEY_SCREENS = "screens"
 
         /** The inbox tab [intent] asks for: the home-screen widget opens Money. */
         private fun tabOf(intent: Intent?): InboxTab? =

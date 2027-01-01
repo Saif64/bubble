@@ -1,10 +1,6 @@
 package io.github.saif64.bubble.chat
 
 import android.content.ContentResolver
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +23,7 @@ import io.github.saif64.bubble.schedule.ScheduleWords
 import io.github.saif64.bubble.schedule.Scheduler
 import io.github.saif64.bubble.schedule.SendLater
 import io.github.saif64.bubble.schedule.scheduleLabel
+import io.github.saif64.bubble.screen.Typed
 import io.github.saif64.bubble.smart.CodeExtractor
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.smart.SmartClassifier
@@ -78,7 +75,7 @@ class ChatViewModel(
     private val receiptWords: ReceiptWords = ReceiptWords(),
 ) : ViewModel() {
     /** The composer's text. Kept here so a draft survives rotation. */
-    val draft = TextFieldState()
+    val draft = Typed()
 
     /** Asks before a text with a code that has just come goes out. */
     val codes = CodeGuard(viewModelScope, codeIn)
@@ -109,7 +106,7 @@ class ChatViewModel(
         viewModelScope.launch {
             val saved = drafts.get(threadId) ?: return@launch
             savedDraft = saved
-            if (draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(saved)
+            if (draft.text.isEmpty()) draft.text = saved
         }
         viewModelScope.launch(io) { conversation.value = conversations.conversation(threadId) }
         viewModelScope.launch(io) { phone.value = Phone(sims.active(), sims.defaultSubId()) }
@@ -117,7 +114,7 @@ class ChatViewModel(
 
     /** Keeps what is typed when the chat leaves the screen: one write then, none while typing. */
     fun saveDraft() {
-        val text = draft.text.toString()
+        val text = draft.text
         if (text == savedDraft) return
         savedDraft = text
         // Started at once and not cancelled with the screen, so closing the app can't lose it.
@@ -171,7 +168,7 @@ class ChatViewModel(
             )
         }.flowOn(io)
 
-    private val composing = combine(snapshotFlow { draft.text.toString() }, attachment, ::Pair)
+    private val composing = combine(draft.words, attachment) { words, attached -> words.text to attached }
 
     val state: StateFlow<ChatUiState> =
         combine(conversation, thread, composing, menu, deleting) { c, t, (text, attached), open, delete ->
@@ -214,7 +211,7 @@ class ChatViewModel(
     fun onEvent(event: ChatEvent) {
         when (event) {
             ChatEvent.Send -> {
-                codes.check(draft.text.toString()) { send() }
+                codes.check(draft.text) { send() }
             }
 
             ChatEvent.Older -> {
@@ -295,15 +292,15 @@ class ChatViewModel(
     }
 
     private fun send() {
-        val body = draft.text.toString().trim()
+        val body = draft.text.trim()
         val recipient = conversation.value?.addresses?.singleOrNull() ?: return
         val attached = attachment.value
         if (body.isEmpty() && attached == null) return
-        draft.clearText()
+        draft.text = ""
         attachment.value = null
         // Nothing was stored, so give the draft back rather than lose it.
         val giveBack = {
-            draft.setTextAndPlaceCursorAtEnd(body)
+            draft.text = body
             attachment.value = attached
         }
         if (attached == null) {
@@ -354,9 +351,9 @@ class ChatViewModel(
                 return@launch
             }
             val address = conversation.value?.addresses?.singleOrNull() ?: return@launch
-            val body = draft.text.toString().trim()
+            val body = draft.text.trim()
             if (body.isEmpty()) return@launch
-            draft.clearText()
+            draft.text = ""
             scheduler.schedule(
                 ScheduledMessage(
                     recipients = address,

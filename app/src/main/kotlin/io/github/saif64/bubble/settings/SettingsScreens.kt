@@ -43,22 +43,6 @@ import io.github.saif64.bubble.design.Toggle
 import io.github.saif64.bubble.inbox.SwipeBlock
 import io.github.saif64.bubble.inbox.look
 
-/** The pages under Settings; each is a back-stack route key ("settings/swipe"). */
-enum class SettingsPageId(
-    val key: String,
-) {
-    Main(""),
-    Appearance("appearance"),
-    Notifications("notifications"),
-    Swipe("swipe"),
-    Reactions("reactions"),
-    SendFrom("sendfrom"),
-    SmartInbox("smart"),
-    Wallpaper("wallpaper"),
-    Icon("icon"),
-    QuickReplies("replies"),
-}
-
 /** The approved "Settings" screen: a grouped list whose rows open the pages below it. */
 @Composable
 fun SettingsScreen(

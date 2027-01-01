@@ -1,13 +1,16 @@
 package io.github.saif64.bubble.screen
 
+import android.os.Bundle
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import io.github.saif64.bubble.AppGraph
 import io.github.saif64.bubble.BackStack
 import io.github.saif64.bubble.Route
+import io.github.saif64.bubble.chat.ChatPage
 import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.inbox.InboxPage
+import io.github.saif64.bubble.newmessage.NewMessagePage
 import io.github.saif64.bubble.rust.Answer
 import io.github.saif64.bubble.rust.record
 
@@ -16,26 +19,43 @@ internal class Screens(
     val activity: ComponentActivity,
     val graph: AppGraph,
     routes: List<Route>,
+    /** What [save] gave when Android threw Bubble out of memory. */
+    private val kept: Bundle? = null,
 ) {
     val view = ScreenView(activity) { key, what, with -> said(key, what, with) }
     val stack = BackStack(routes, ::changed)
     private val pages = LinkedHashMap<String, Page>()
     private val started = HashSet<Page>()
 
+    /** A back swipe shows the screen under the top one. */
+    private var uncovered = false
+
     private val back =
         object : OnBackPressedCallback(false) {
-            override fun handleOnBackStarted(backEvent: BackEventCompat) = view.back(0, backEvent.progress)
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                uncovered = true
+                see()
+                view.back(0, backEvent.progress)
+            }
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) = view.back(1, backEvent.progress)
 
-            override fun handleOnBackPressed() = view.back(2)
+            override fun handleOnBackPressed() {
+                view.back(2)
+                uncovered = false
+            }
 
-            override fun handleOnBackCancelled() = view.back(3)
+            override fun handleOnBackCancelled() {
+                view.back(3)
+                uncovered = false
+                see()
+            }
         }
 
     init {
         activity.onBackPressedDispatcher.addCallback(activity, back)
         view.onWantsBack = { back.isEnabled = it }
+        view.onDrawn = { pages[stack.top.key]?.drawn(it) }
     }
 
     /** Shows the screens in the user's theme; [settings] may change at any time. */
@@ -64,13 +84,34 @@ internal class Screens(
             .toList()
             .filter { key -> routes.none { it.key == key } }
             .forEach { pages.remove(it)?.close() }
+        see()
         pages.values.filter { started.add(it) }.forEach(Page::start)
         started.retainAll(pages.values.toSet())
     }
 
+    /** Tells each screen whether it can be seen. */
+    private fun see() {
+        val routes = stack.all
+        pages.forEach { (key, page) ->
+            val under = routes.indexOfLast { it.key == key } - routes.lastIndex
+            page.onTop.value = under == 0
+            page.seen.value = under == 0 || (uncovered && under == -1)
+        }
+    }
+
+    fun kept(key: String): Bundle? = kept?.getBundle(key)
+
+    /** What the screens remember, for when Android throws Bubble out of memory. */
+    fun save() =
+        Bundle().also { all ->
+            pages.forEach { (key, page) -> page.save()?.let { all.putBundle(key, it) } }
+        }
+
     private fun page(route: Route): Page? =
         when (route) {
             Route.Inbox -> InboxPage(this)
+            is Route.Chat -> ChatPage(this, route)
+            is Route.NewMessage -> NewMessagePage(this, route)
             else -> null
         }
 

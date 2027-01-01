@@ -5,7 +5,7 @@ use super::look::{RED, face_color, glyph_on, initial, words_on_bubble};
 use crate::app::words;
 use crate::ui::Act;
 use crate::ui::anim::Spec;
-use crate::ui::build::{Axis, Fit, Ui};
+use crate::ui::build::{Action, Axis, Field, FieldKind, Fit, Ui};
 use crate::ui::color::Color;
 use crate::ui::hash;
 use crate::ui::icons::Icon;
@@ -13,6 +13,7 @@ use crate::ui::input::{Drag, Phase};
 use crate::ui::style::{Cross, Moved, Role, Shape, Style, pt, round, st};
 use crate::ui::text::{Type, ty};
 use crate::wire::Args;
+use std::ops::Range;
 use std::rc::Rc;
 
 /// A size of type on the v2 canvas.
@@ -369,6 +370,66 @@ impl Typed {
     }
 }
 
+/// What a one-line field is, besides its words.
+pub struct Box1<'a> {
+    pub name: u64,
+    pub look: Type,
+    pub hint: &'a str,
+    pub kind: FieldKind,
+    pub action: Action,
+    /// The keyboard opens with it.
+    pub focus: bool,
+    pub on_text: OnText,
+    /// The key at the bottom right of the keyboard.
+    pub on_action: Option<Act>,
+}
+
+pub type OnText = Rc<dyn Fn(&mut App, &mut Ui, &str)>;
+
+/// A field of one line, its cursor in the accent colour.
+#[track_caller]
+pub fn one_line(ui: &mut Ui, typed: &Typed, b: Box1, s: Style) {
+    let (hint_color, cursor) = (ui.look.second, ui.look.accent);
+    let field = Field {
+        name: b.name,
+        text: typed.text.clone(),
+        version: typed.version as u32,
+        look: b.look,
+        hint: b.hint.to_owned(),
+        hint_color,
+        cursor,
+        kind: b.kind,
+        max_lines: 1,
+        focus: b.focus,
+        action: b.action,
+        fixed: false,
+        on_text: b.on_text,
+        on_action: b.on_action,
+        on_focus: None,
+    };
+    ui.field(field, s);
+}
+
+/// Where [part] is in [text], capitals or not.
+pub fn find(text: &str, part: &str) -> Option<Range<usize>> {
+    let part: Vec<char> = part.trim().chars().flat_map(char::to_lowercase).collect();
+    if part.is_empty() {
+        return None;
+    }
+    text.char_indices().find_map(|(from, _)| {
+        let mut left = part.iter();
+        for (at, c) in text[from..].char_indices() {
+            if left.as_slice().is_empty() {
+                return Some(from..from + at);
+            }
+            if !c.to_lowercase().all(|c| left.next() == Some(&c)) {
+                return None;
+            }
+        }
+        left.as_slice().is_empty().then_some(from..text.len())
+    })
+}
+
 /// Small grey help under a group.
 pub fn note(ui: &mut Ui, words: &str, s: Style) {
     let color = ui.look.second;
@@ -457,6 +518,13 @@ pub fn own_bubble(ui: &Ui, own: Option<Color>) -> (Color, Color) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_match_is_found_whatever_its_capitals() {
+        assert_eq!(find("Nusrat Jahan", "JAH"), Some(7..10));
+        assert_eq!(find("নুসরাত জাহান", " জাহান "), Some("নুসরাত ".len().."নুসরাত জাহান".len()));
+        assert_eq!((find("Rafi", " "), find("Rafi", "rafia")), (None, None));
+    }
 
     #[test]
     fn taka_is_grouped_in_lakhs() {
