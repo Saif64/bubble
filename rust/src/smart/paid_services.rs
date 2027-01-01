@@ -23,7 +23,8 @@ pub struct Service {
 const VAT: &str = r"(?:[\s+(),.&]|inc(?:l|luding|lusive)?|with|of|all|vat|sd|sc|tax(?:es)?|[0-9.]+%){0,14}";
 const COMMAND: &str = r#"["'“‘]?([a-z0-9][a-z0-9 ]{0,39}?)["'”’]?"#;
 const NUMBER: &str = "([0-9]{3,14})(?![0-9])";
-const NAME: &str = r"((?<![\p{L}\p{M}0-9])\p{L}[\p{L}\p{M}0-9&'+ -]{0,59}?)";
+/// Latin and Bangla letters after the first: every letter there is, sixty times over, took 13 MB.
+const NAME: &str = r"((?<![\p{L}\p{M}0-9])\p{L}[A-Za-z\u{00C0}-\u{024F}\u{0980}-\u{09E3}0-9&'+ -]{0,59}?)";
 const NAME_ENDS: &str = r"(?=\s+(?:service|subscription|has|have|is|was|at|for|on|with|and|from|by|daily|সার্ভিস|সেবা)|\s*[.,;:(!।]|\s*$)";
 
 patterns! {

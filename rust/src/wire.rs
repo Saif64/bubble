@@ -3,6 +3,9 @@
 //! its count and its values. Text comes in as UTF-16, which keeps a broken emoji one character long, and goes out as
 //! UTF-8.
 
+/// 255 parts of 153 characters. An MMS can hold far more text, and some readings take the square of its length.
+const LONGEST_SMS: usize = 255 * 153;
+
 /// Reads the arguments. `None` means null or malformed; every length is checked.
 pub struct Args<'a>(pub &'a [u8]);
 
@@ -29,8 +32,17 @@ impl<'a> Args<'a> {
         self.take(usize::try_from(length).ok()?)
     }
 
+    /// A text to read, as far as the longest SMS would go.
     pub fn text(&mut self) -> Option<String> {
-        let units: Vec<u16> = self.bytes()?.as_chunks().0.iter().map(|&b| u16::from_be_bytes(b)).collect();
+        self.text_up_to(LONGEST_SMS)
+    }
+
+    pub fn whole_text(&mut self) -> Option<String> {
+        self.text_up_to(usize::MAX)
+    }
+
+    fn text_up_to(&mut self, limit: usize) -> Option<String> {
+        let units: Vec<u16> = self.bytes()?.as_chunks().0.iter().take(limit).map(|&b| u16::from_be_bytes(b)).collect();
         Some(String::from_utf16_lossy(&units))
     }
 

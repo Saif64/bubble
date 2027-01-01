@@ -9,7 +9,9 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-fancy-regex = "=0.22.0"
+# Without "std", which keeps up to nine sets of working memory for each pattern, one for every few threads that ever read a
+# text. Without it there are as many as threads that read at the same moment.
+fancy-regex = { version = "=0.22.0", default-features = false, features = ["perf", "unicode", "variable-lookbehinds"] }
 jni-sys = "=0.4.1"
 
 [profile.release]
