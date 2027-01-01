@@ -1,0 +1,19 @@
+View[c] 
+View[] Back
+TextView[] Swipe actions
+TextView[] Pin
+TextView[] R
+TextView[] Rafi
+TextView[] Are we still on…
+TextView[] Delete
+TextView[] SWIPE RIGHT
+TextView[c] Pin
+TextView[c] Read
+TextView[c] Mute
+TextView[c] Off
+TextView[] SWIPE LEFT
+TextView[c] Delete
+TextView[c] Read
+TextView[c] Mute
+TextView[c] Off
+TextView[] Delete always asks first. Inside a chat, swiping a message shows its time and info.

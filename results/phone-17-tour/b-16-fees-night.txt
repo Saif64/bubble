@@ -1,0 +1,4 @@
+Button[c] Back
+View[] Fees this year
+View[] No fees this year
+View[] Fees your bank and wallet texts name are added up here.

@@ -1,0 +1,11 @@
+Button[c] Back
+View[] Notifications
+Button[c] Sound, vibration and pop-up
+View[] SMART
+View[] Copy button on codes
+Switch[ck] Copy button on codes
+View[] Silent promos
+Switch[ck] Silent promos
+View[] Silent unknown senders
+Switch[c] Silent unknown senders
+View[] Give someone their own sound from their profile.

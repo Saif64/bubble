@@ -1,0 +1,28 @@
+View[c] 
+View[] Back
+TextView[] Smart inbox
+TextView[] Codes
+View[ck] 
+View[] Codes
+TextView[] Banking
+View[ck] 
+View[] Banking
+TextView[] Promos
+View[ck] 
+View[] Promos
+TextView[] Unknown senders
+View[ck] 
+View[] Unknown senders
+TextView[] DELETE CODES AFTER
+TextView[c] 1 h
+TextView[c] 24 h
+TextView[c] 7 days
+TextView[c] Never
+TextView[] PROMOS
+TextView[] Keep out of All messages
+View[ck] 
+View[] Keep out of All messages
+View[c] 
+TextView[] Delete promos after
+TextView[] Never
+TextView[] Sorting runs on the phone using sender names and simple patterns. If something lands in the wrong p

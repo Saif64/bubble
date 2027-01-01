@@ -1,0 +1,6 @@
+View[c] 
+View[] Back
+TextView[] Paid services
+TextView[] No paid services
+TextView[] Services your operator says it charges for are listed here.
+TextView[] Read from operators' texts of the last 90 days. Stop writes the message for you; Bubble never sends

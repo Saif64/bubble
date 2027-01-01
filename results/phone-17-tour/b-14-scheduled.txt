@@ -1,0 +1,4 @@
+Button[c] Back
+View[] Scheduled
+View[] Nothing scheduled
+View[] Long-press send in any chat to send a text later.

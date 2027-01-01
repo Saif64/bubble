@@ -1,0 +1,21 @@
+View[c] 
+View[] Back
+TextView[] Save as a file
+View[c] 
+TextView[] This month
+View[c] 
+TextView[] Last month
+View[c] 
+TextView[] This year
+View[c] 
+TextView[] Last year
+View[c] 
+TextView[] From
+TextView[] 1 Jan 2027
+View[c] 
+TextView[] To
+TextView[] 1 Jan 2027
+TextView[] 29 texts
+View[c] 
+TextView[] Save
+TextView[] Only texts that say an amount and which way it went. You choose where the file goes; anyone who has

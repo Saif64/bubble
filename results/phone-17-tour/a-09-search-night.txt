@@ -1,0 +1,33 @@
+EditText[cl] taka
+View[c] 
+TextView[] Cancel
+View[r] 
+TextView[] MESSAGES · 395
+View[c] 
+TextView[] F
+TextView[] Friend 1
+TextView[] 6:45 PM
+TextView[] টাকা পাঠিয়েছি
+View[c] 
+TextView[] #
+TextView[] +8801710126704
+TextView[] 6:45 PM
+TextView[] টাকা পাঠিয়েছি
+View[c] 
+TextView[] #
+TextView[] +8801710411788
+TextView[] 6:21 PM
+TextView[] টাকা পাঠিয়েছি
+View[c] 
+TextView[] #
+TextView[] +8801710015838
+TextView[] 5:41 PM
+TextView[] টাকা পাঠিয়েছি
+View[c] 
+TextView[] F
+TextView[] Friend 1
+TextView[] 4:48 PM
+TextView[] টাকা পাঠিয়েছি
+View[c] 
+TextView[] Friend 1
+TextView[] 4:20 PM

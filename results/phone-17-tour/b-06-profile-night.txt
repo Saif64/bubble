@@ -1,0 +1,21 @@
+Button[c] Back
+Button[c] Edit
+View[] Friend 1
+View[] Mobile · GP
+Button[c] Call
+View[] Call
+Button[c] Search
+View[] Search
+Button[c] Mute
+View[] Mute
+Button[c] Pin
+View[] Pin
+Button[c] Number, +880 1••• ••• 000
+ImageView[] Copy number
+View[] JUST FOR FRIEND 1
+Button[c] Bubble colour
+Button[c] Notification sound, Default (Pixie Dust)
+Button[c] Photos &amp; links
+Button[c] Hide conversation
+Button[c] Block Friend 1
+Button[c] Delete conversation
