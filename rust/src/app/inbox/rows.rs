@@ -3,8 +3,8 @@
 use super::data::{Group, Item, Row};
 use super::{Inbox, Said, act, menu, open};
 use crate::app::kit::{self, face_key, name_key, sp};
-use crate::app::look::{BLUE, INDIGO, RED};
-use crate::app::{App, Val, words};
+use crate::app::look::RED;
+use crate::app::{Val, swipe, words};
 use crate::ui::Act;
 use crate::ui::anim::Spec;
 use crate::ui::build::{Axis, Ui};
@@ -128,36 +128,6 @@ pub fn more(ui: &mut Ui, group: &Group) {
     });
 }
 
-/// A swipe action's colours, icon and word.
-#[derive(Clone, Copy)]
-pub struct SwipeLook {
-    pub fill: Color,
-    pub ink: Color,
-    pub icon: Icon,
-    pub label: &'static str,
-}
-
-/// Pin, Read, Mute, Delete, Off.
-pub fn swipe_look(ui: &Ui, action: i64) -> Option<SwipeLook> {
-    let c = ui.look;
-    let (fill, ink, icon, label) = match action {
-        0 => (c.accent, c.on_accent, Icon::Pin, words::SELECT_PIN),
-        1 => (BLUE, Color::WHITE, Icon::Delivered, words::SELECT_READ),
-        2 => (INDIGO, Color::WHITE, Icon::Mute, words::SELECT_MUTE),
-        3 => (RED, Color::WHITE, Icon::Trash, words::SELECT_DELETE),
-        _ => return None,
-    };
-    Some(SwipeLook { fill, ink, icon, label })
-}
-
-/// The coloured block a swipe uncovers: an icon over a word.
-pub fn swipe_block(ui: &mut Ui, look: SwipeLook) {
-    ui.col(st().afloat().gap(3.0).mid(), |ui| {
-        ui.icon(look.icon, 18.0, look.ink, st());
-        ui.text(look.label, ty(11.0, look.ink).bold().one(), st());
-    });
-}
-
 impl Inbox {
     /// A chat in a list: swipes, and a long press picks it.
     pub(super) fn chat_row(&self, ui: &mut Ui, item: &Item) {
@@ -167,55 +137,10 @@ impl Inbox {
             self.chat_body(ui, item);
             return;
         }
-        let (right, left) = (swipe_look(ui, s.swipe_right), swipe_look(ui, s.swipe_left));
         let on = |ui: &Ui, right: bool| act(ui, Said::Swipe, vec![Val::N(thread), Val::N(i64::from(right))]);
-        let (to_right, to_left) = (right.map(|l| (l.label, on(ui, true))), left.map(|l| (l.label, on(ui, false))));
-        let key = hash::add(ui.inside(), 5);
-        let now = ui.now;
-        let x = ui.slide(key).value(now);
-        let trigger = ui.env.raw(64.0);
-        let (can_right, can_left) = (right.is_some(), left.is_some());
-        let acts: [Option<Act>; 2] = [to_right.as_ref().map(|(_, a)| a.clone()), to_left.as_ref().map(|(_, a)| a.clone())];
-        let drag = Drag::new(Some(Axis::X), move |app: &mut App, ui: &mut Ui, p| {
-            let now = ui.now;
-            let place = ui.slide(key);
-            let at = place.value(now);
-            match p.phase {
-                Phase::Start => {}
-                Phase::Move => {
-                    let most = p.w * 0.5;
-                    place.snap((at + p.dx).clamp(if can_left { -most } else { 0.0 }, if can_right { most } else { 0.0 }));
-                }
-                Phase::End | Phase::Cancel => {
-                    place.go(0.0, Spec::RETURN, now);
-                    let done = if at > trigger {
-                        &acts[0]
-                    } else if at < -trigger {
-                        &acts[1]
-                    } else {
-                        &None
-                    };
-                    if let Some(act) = done.clone().filter(|_| p.phase == Phase::End) {
-                        (act.0)(app, ui);
-                    }
-                }
-            }
-        });
-        let mut whole = st().wide().drag(drag);
-        for (label, act) in [to_right, to_left].into_iter().flatten() {
-            whole = whole.action(label, act);
-        }
-        ui.stack(whole, |ui| {
-            if let Some(look) = if x > 0.0 { right } else { left }.filter(|_| x != 0.0) {
-                let side = if x > 0.0 { Cross::Start } else { Cross::End };
-                // The word stays in the middle of what is uncovered.
-                let s = st().over().tall().px_w(x.abs()).at(side, Cross::Start).bg(look.fill).clip().silent();
-                ui.stack(s, |ui| {
-                    ui.col(st().full().center(), |ui| swipe_block(ui, look));
-                });
-            }
-            ui.stack(st().wide().kept().moved(Moved { x, ..Moved::default() }), |ui| self.chat_body(ui, item));
-        });
+        let right = swipe::look(ui, s.swipe_right).map(|l| (l, on(ui, true)));
+        let left = swipe::look(ui, s.swipe_left).map(|l| (l, on(ui, false)));
+        swipe::row(ui, right, left, |ui| self.chat_body(ui, item));
     }
 
     fn chat_body(&self, ui: &mut Ui, item: &Item) {

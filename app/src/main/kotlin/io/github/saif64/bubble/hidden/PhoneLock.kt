@@ -45,9 +45,6 @@ internal fun Activity.askToUnlock(onUnlocked: () -> Unit) {
         )
 }
 
-/** Whether a screen may show: [Loading] until it is known if its chat is hidden, so nothing shows too early. */
-enum class Access { Open, Locked, Loading }
-
 /** Hides a chat or a message, and says where it went: it just vanishes otherwise. */
 internal fun hideChat(
     context: Context,

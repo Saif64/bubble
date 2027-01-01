@@ -590,6 +590,11 @@ pub fn signed(minor: i64) -> String {
     sign.to_owned() + &taka(minor.abs())
 }
 
+/// An amount's colour: green when it came in.
+pub fn taka_color(ui: &Ui, incoming: bool) -> Color {
+    if incoming { ui.look.money_in } else { ui.look.text }
+}
+
 /// The empty page: a floating icon, what's missing, and how to fill it.
 pub fn empty(ui: &mut Ui, icon: Icon, title: &str, body: &str) {
     let c = ui.look;

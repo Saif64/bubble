@@ -3,7 +3,7 @@
 use super::data::{Ahead, Balance, Home, Month, Parcel, Question, Row, Ticket};
 use super::rows::{TILE, dot};
 use super::{Said, act, menu, open, tabs};
-use crate::app::kit::{self, face_key, glass, name_key, sp};
+use crate::app::kit::{self, face_key, glass, name_key, sp, taka_color};
 use crate::app::{Val, words};
 use crate::ui::Act;
 use crate::ui::anim::Spec;
@@ -263,7 +263,7 @@ pub fn ahead(ui: &mut Ui, rows: &[Ahead]) {
 
 /// An amount with its arrow. A long one gets smaller: one that loses its end reads as another amount.
 fn figure(ui: &mut Ui, text: &str, incoming: bool) {
-    let color = if incoming { ui.look.money_in } else { ui.look.text };
+    let color = taka_color(ui, incoming);
     ui.row(st().mid().gap(pt(6.0)), |ui| {
         ui.icon(if incoming { Icon::MoneyIn } else { Icon::MoneyOut }, pt(16.0), color, st());
         ui.text(text, ty(sp(20.0), color).display().figures().shrink(sp(11.0)), st().give());

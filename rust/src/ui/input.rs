@@ -43,12 +43,19 @@ pub struct Drag {
     pub axis: Option<Axis>,
     /// Whether a pull this way means anything here; otherwise what's around it gets the finger.
     pub accepts: Option<Accepts>,
+    /// Only once the finger has rested on it.
+    pub held: bool,
     pub on: OnPull,
 }
 
 impl Drag {
     pub fn new(axis: Option<Axis>, on: impl Fn(&mut App, &mut Ui, Pull) + 'static) -> Drag {
-        Drag { axis, accepts: None, on: Rc::new(on) }
+        Drag { axis, accepts: None, held: false, on: Rc::new(on) }
+    }
+
+    pub fn held(mut self) -> Drag {
+        self.held = true;
+        self
     }
 
     pub fn when(mut self, accepts: impl Fn(&App, &mut Ui, f32) -> bool + 'static) -> Drag {
@@ -100,6 +107,16 @@ struct Press {
     /// The mark under the finger waits a little inside something that scrolls.
     shows_at: Time,
     hold: Hold,
+}
+
+impl Press {
+    /// What a finger that rests begins to pull, if anything under it waits for that.
+    fn held(&self) -> Option<(usize, Drag)> {
+        self.under.iter().enumerate().find_map(|(at, u)| {
+            let drag = u.touch.iter().flat_map(|t| &t.drags).find(|d| d.held)?;
+            Some((at, drag.clone()))
+        })
+    }
 }
 
 /// The mark a finger leaves on what it touches.
@@ -279,6 +296,13 @@ impl Ui {
         let due = self.fingers.press.as_ref().map_or(0.0, |p| p.since) + LONG;
         if now < due {
             self.wake_at(due);
+        } else if let Some((at, drag)) = self.fingers.press.as_ref().and_then(Press::held) {
+            let Some(press) = &mut self.fingers.press else { return };
+            let (u, start, on) = (press.under[at].clone(), press.last, drag.on.clone());
+            press.hold = Hold::Dragging { at, drag };
+            self.lift_marks(now);
+            self.orders.push(Order::Buzz(buzz::LONG_PRESS));
+            on(app, self, pull(Phase::Start, &u, (0.0, 0.0), start, (0.0, 0.0)));
         } else if let Some(act) = touch.long_click {
             self.spend();
             self.orders.push(Order::Buzz(buzz::LONG_PRESS));
@@ -340,7 +364,7 @@ impl Ui {
         let mut last_scroller = None;
         for at in 0..press.under.len() {
             let u = press.under[at].clone();
-            for drag in u.touch.iter().flat_map(|t| &t.drags) {
+            for drag in u.touch.iter().flat_map(|t| &t.drags).filter(|d| !d.held) {
                 let by = drag.axis.map_or(dx.hypot(dy), far);
                 if by.abs() <= slop || drag.accepts.as_ref().is_some_and(|ok| !ok(app, self, by.signum())) {
                     continue;

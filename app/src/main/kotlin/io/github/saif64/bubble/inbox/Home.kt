@@ -2,7 +2,6 @@ package io.github.saif64.bubble.inbox
 
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.SmartRepository
-import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.smart.Senders
 import io.github.saif64.bubble.smart.SmartCategory
 
@@ -15,16 +14,15 @@ const val STACK_SHOWN = 8
 /** The home's sections, in the order they show. Unknown numbers are the one line under People. */
 enum class HomeSection(
     val label: Int,
-    val icon: Int,
 ) {
-    People(R.string.filter_people, BubbleIcons.Users),
-    Banking(R.string.filter_money, BubbleIcons.Money),
-    Courier(R.string.filter_deliveries, BubbleIcons.Delivery),
+    People(R.string.filter_people),
+    Banking(R.string.filter_money),
+    Courier(R.string.filter_deliveries),
 
     /** Codes, bills and every other business: what fits nowhere else. */
-    Updates(R.string.filter_updates, BubbleIcons.Updates),
-    Promos(R.string.filter_promos, BubbleIcons.Tag),
-    Spam(R.string.filter_blocked, BubbleIcons.Block),
+    Updates(R.string.filter_updates),
+    Promos(R.string.filter_promos),
+    Spam(R.string.filter_blocked),
     ;
 
     /** "See all" filters the inbox by this. */

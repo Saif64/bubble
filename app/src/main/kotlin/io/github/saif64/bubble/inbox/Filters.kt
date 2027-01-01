@@ -2,7 +2,6 @@ package io.github.saif64.bubble.inbox
 
 import io.github.saif64.bubble.R
 import io.github.saif64.bubble.data.SmartRepository
-import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.smart.SmartCategory
 
 /** One line of the filter menu: a smart inbox category and how many chats it holds. */
@@ -34,22 +33,5 @@ object Filters {
             HIDDEN -> R.string.filter_hidden
             UNREAD -> R.string.filter_unread
             else -> HomeSection.entries.find { it.filter == key }?.label ?: R.string.filter_all
-        }
-
-    fun icon(key: String): Int =
-        when (key) {
-            SmartCategory.People.name -> BubbleIcons.Users
-            SmartCategory.Codes.name -> BubbleIcons.Key
-            SmartCategory.Money.name -> BubbleIcons.Money
-            SmartCategory.Deliveries.name -> BubbleIcons.Delivery
-            SmartCategory.Bills.name -> BubbleIcons.Bill
-            SmartCategory.Updates.name -> BubbleIcons.Updates
-            SmartCategory.Promos.name -> BubbleIcons.Tag
-            SmartCategory.Unknown.name -> BubbleIcons.Unknown
-            SmartRepository.BLOCKED -> BubbleIcons.Block
-            SCHEDULED -> BubbleIcons.Scheduled
-            HIDDEN -> BubbleIcons.Lock
-            UNREAD -> BubbleIcons.Unread
-            else -> BubbleIcons.Chat
         }
 }

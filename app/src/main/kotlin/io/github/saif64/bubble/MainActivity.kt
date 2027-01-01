@@ -31,6 +31,8 @@ import io.github.saif64.bubble.inbox.InboxViewModel
 import io.github.saif64.bubble.screen.Screens
 import io.github.saif64.bubble.smart.SmartCategory
 import io.github.saif64.bubble.sms.SmsRole
+import io.github.saif64.bubble.welcome.SmsRoleAsk
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -52,15 +54,10 @@ class MainActivity : ComponentActivity() {
 
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }
 
-    /**
-     * Android 13+ blocks the SMS role for apps installed from a file until "Allow restricted settings" is on. The
-     * request then just comes back without the role, so after one, the welcome screen explains the way out.
-     */
-    var blocked = false
-        private set
+    private val blocked = MutableStateFlow(false)
     private val askRole =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            blocked = !SmsRole.isHeld(this)
+            blocked.value = !SmsRole.isHeld(this)
             checkRole()
             if (isDefault) askPermissions.launch(RUNTIME_PERMISSIONS)
         }
@@ -76,8 +73,9 @@ class MainActivity : ComponentActivity() {
         }
         isDefault = SmsRole.isHeld(this)
         val restored = kept?.let { BackStack.of(it).all }
-        screens =
-            Screens(this, graph, if (isDefault) restored ?: opening() else listOf(unwelcome()), savedInstanceState?.getBundle(KEY_SCREENS))
+        val routes = if (isDefault) restored ?: opening() else listOf(unwelcome())
+        val role = SmsRoleAsk(blocked) { askRole.launch(SmsRole.requestIntent(this)) }
+        screens = Screens(this, graph, routes, savedInstanceState?.getBundle(KEY_SCREENS), role)
         setContentView(screens.view)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.keepIndexed() } }
         // Nothing is drawn with the default theme and then in the user's: Android's opening screen stays until then.
@@ -111,8 +109,6 @@ class MainActivity : ComponentActivity() {
             screens.stack.reset(if (held) opening() else listOf(unwelcome()))
         }
     }
-
-    fun requestRole() = askRole.launch(SmsRole.requestIntent(this))
 
     override fun onResume() {
         super.onResume()

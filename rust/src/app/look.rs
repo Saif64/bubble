@@ -137,6 +137,11 @@ pub const LIGHT: Look = Look {
 pub const THEIRS: [[Color; 4]; 2] =
     [[rgb(0x1F1F22), rgb(0x3A3A3C), rgb(0x1C2A3A), rgb(0x17302E)], [rgb(0xE9E9EB), rgb(0xD6D6DB), rgb(0xDBEAF9), rgb(0xD8F0EC)]];
 
+/// The theme's own accent, before the user's choice.
+pub fn theme_accent(light: bool) -> Color {
+    if light { LIGHT.accent } else { BLACK.accent }
+}
+
 /// What the user chose under Appearance.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Choices {

@@ -42,7 +42,6 @@ import io.github.saif64.bubble.data.Message
 import io.github.saif64.bubble.data.MessageRepository
 import io.github.saif64.bubble.data.MoneyDay
 import io.github.saif64.bubble.data.MoneyItem
-import io.github.saif64.bubble.design.BubbleIcons
 import io.github.saif64.bubble.design.initialOf
 import io.github.saif64.bubble.design.taka
 import io.github.saif64.bubble.inbox.InboxTab
@@ -332,7 +331,7 @@ class Notifier(
         val builder =
             NotificationCompat
                 .Builder(context, MONEY)
-                .setSmallIcon(BubbleIcons.Chat)
+                .setSmallIcon(R.drawable.notify_chat)
                 .setColor(accentOf(options, context.resources))
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -447,7 +446,7 @@ class Notifier(
         options: AppSettings = AppSettings(),
     ) = NotificationCompat
         .Builder(context, channel)
-        .setSmallIcon(BubbleIcons.Chat)
+        .setSmallIcon(R.drawable.notify_chat)
         .setColor(accentOf(options, context.resources))
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -501,7 +500,7 @@ class Notifier(
         options: AppSettings = AppSettings(),
     ) = NotificationCompat
         .Builder(context, channel)
-        .setSmallIcon(BubbleIcons.Chat)
+        .setSmallIcon(R.drawable.notify_chat)
         .setColor(accentOf(options, context.resources))
         .setContentText(context.resources.getQuantityString(R.plurals.notify_new_messages, count, count))
         .build()
@@ -555,7 +554,7 @@ class Notifier(
         code: String,
     ) = NotificationCompat.Action
         .Builder(
-            IconCompat.createWithResource(context, BubbleIcons.Copy),
+            IconCompat.createWithResource(context, R.drawable.notify_copy),
             context.getString(R.string.notify_copy, code),
             action(NotificationActionReceiver.ACTION_COPY, threadId, 0, PendingIntent.FLAG_IMMUTABLE) {
                 putExtra(NotificationActionReceiver.EXTRA_CODE, code)
@@ -568,7 +567,7 @@ class Notifier(
         number: String,
     ) = NotificationCompat.Action
         .Builder(
-            IconCompat.createWithResource(context, BubbleIcons.Call),
+            IconCompat.createWithResource(context, R.drawable.notify_call),
             context.getString(R.string.notify_call),
             PendingIntent.getActivity(
                 context,
@@ -583,7 +582,7 @@ class Notifier(
     private fun markMoneyReadAction() =
         NotificationCompat.Action
             .Builder(
-                IconCompat.createWithResource(context, BubbleIcons.Check),
+                IconCompat.createWithResource(context, R.drawable.notify_check),
                 context.getString(R.string.notify_mark_read),
                 PendingIntent.getBroadcast(
                     context,
@@ -601,7 +600,7 @@ class Notifier(
     private fun markReadAction(threadId: Long) =
         NotificationCompat.Action
             .Builder(
-                IconCompat.createWithResource(context, BubbleIcons.Check),
+                IconCompat.createWithResource(context, R.drawable.notify_check),
                 context.getString(R.string.notify_mark_read),
                 action(NotificationActionReceiver.ACTION_MARK_READ, threadId, 1, PendingIntent.FLAG_IMMUTABLE),
             ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
@@ -626,7 +625,7 @@ class Notifier(
                 putExtra(NotificationActionReceiver.EXTRA_ADDRESS, address)
             }
         return NotificationCompat.Action
-            .Builder(IconCompat.createWithResource(context, BubbleIcons.Reply), context.getString(R.string.notify_reply), intent)
+            .Builder(IconCompat.createWithResource(context, R.drawable.notify_reply), context.getString(R.string.notify_reply), intent)
             .addRemoteInput(input)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .setShowsUserInterface(false)

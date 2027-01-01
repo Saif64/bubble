@@ -2,14 +2,20 @@
 
 pub mod chat;
 pub mod composer;
+pub mod hidden;
 pub mod inbox;
 pub mod kit;
 pub mod look;
 pub mod media;
 pub mod new_message;
 pub mod profile;
+pub mod scheduled;
 pub mod search;
+pub mod settings;
 pub mod sheets;
+pub mod smart;
+pub mod swipe;
+pub mod welcome;
 
 /// Every word on the screens, from Android's `strings.xml` (`build.rs`).
 #[allow(dead_code)]
@@ -43,6 +49,17 @@ pub enum Page {
     Search(Box<search::Search>),
     Profile(Box<profile::Profile>),
     Media(Box<media::Media>),
+    Codes(Box<smart::Codes>),
+    Money(Box<smart::Money>),
+    Fees(Box<smart::Fees>),
+    Services(Box<smart::Services>),
+    File(Box<smart::File>),
+    Scheduled(Box<scheduled::Scheduled>),
+    Hidden(Box<hidden::Hidden>),
+    Locked(Box<hidden::Locked>),
+    Welcome(Box<welcome::Welcome>),
+    Settings(Box<settings::Settings>),
+    NotDefault,
 }
 
 /// One screen giving way to another.
@@ -402,42 +419,63 @@ fn screen(ui: &mut Ui, open: &Open, moved: Moved, top: bool) {
     ui.route = 0;
 }
 
+/// Does the same with whichever page it is.
+macro_rules! whichever {
+    ($any:expr, $page:ident => $what:expr, $blank:expr, $plain:expr) => {
+        match $any {
+            Page::Blank => $blank,
+            Page::NotDefault => $plain,
+            Page::Inbox($page) => $what,
+            Page::Locked($page) => $what,
+            Page::Welcome($page) => $what,
+            Page::Chat($page) => $what,
+            Page::NewMessage($page) => $what,
+            Page::Search($page) => $what,
+            Page::Profile($page) => $what,
+            Page::Media($page) => $what,
+            Page::Settings($page) => $what,
+            Page::Codes($page) => $what,
+            Page::Money($page) => $what,
+            Page::Scheduled($page) => $what,
+            Page::Hidden($page) => $what,
+            Page::Fees($page) => $what,
+            Page::Services($page) => $what,
+            Page::File($page) => $what,
+        }
+    };
+}
+
 impl Page {
     /// By Kotlin's number for the kind (`Kind` in `Page.kt`, in its order).
     fn new(kind: i64) -> Page {
         match kind {
             1 => Page::Inbox(Box::default()),
+            2 => Page::Locked(Box::default()),
+            3 => Page::Welcome(Box::default()),
+            4 => Page::NotDefault,
             5 => Page::Chat(Box::default()),
             6 => Page::NewMessage(Box::default()),
             7 => Page::Search(Box::default()),
             8 => Page::Profile(Box::default()),
             9 => Page::Media(Box::default()),
+            10 => Page::Settings(Box::default()),
+            11 => Page::Codes(Box::default()),
+            12 => Page::Money(Box::default()),
+            13 => Page::Scheduled(Box::default()),
+            14 => Page::Hidden(Box::default()),
+            15 => Page::Fees(Box::default()),
+            16 => Page::Services(Box::default()),
+            17 => Page::File(Box::default()),
             _ => Page::Blank,
         }
     }
 
     fn read(&mut self, a: &mut Args) -> Option<()> {
-        match self {
-            Page::Blank => Some(()),
-            Page::Inbox(page) => page.read(a),
-            Page::Chat(page) => page.read(a),
-            Page::NewMessage(page) => page.read(a),
-            Page::Search(page) => page.read(a),
-            Page::Profile(page) => page.read(a),
-            Page::Media(page) => page.read(a),
-        }
+        whichever!(self, page => page.read(a), Some(()), Some(()))
     }
 
     fn view(&self, ui: &mut Ui) {
-        match self {
-            Page::Blank => {}
-            Page::Inbox(page) => page.view(ui),
-            Page::Chat(page) => page.view(ui),
-            Page::NewMessage(page) => page.view(ui),
-            Page::Search(page) => page.view(ui),
-            Page::Profile(page) => page.view(ui),
-            Page::Media(page) => page.view(ui),
-        }
+        whichever!(self, page => page.view(ui), {}, welcome::not_default(ui));
     }
 }
 

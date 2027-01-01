@@ -136,7 +136,7 @@ impl From<Color> for Fill {
 pub struct Shadow {
     pub blur: f32,
     pub down: f32,
-    pub alpha: f32,
+    pub color: Color,
 }
 
 /// Moved, scaled or faded as it is drawn: nothing around it takes notice. Distances are in pixels.
@@ -534,7 +534,7 @@ impl Style {
     }
 
     pub fn shadow(mut self, blur: f32, down: f32, alpha: f32) -> Self {
-        self.shadow = Some(Shadow { blur, down, alpha });
+        self.shadow = Some(Shadow { blur, down, color: Color::BLACK.with_alpha(alpha) });
         self
     }
 

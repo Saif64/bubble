@@ -401,7 +401,7 @@ impl Ui {
             let radius = self.radii(s.shape, f).map_or(f.h / 2.0, |r| r[0]);
             put(&mut sheet.ops, Op::Shadow);
             floats(&mut sheet.ops, &[f.x, f.y + self.env.raw(shadow.down), f.w, f.h, radius, self.env.raw(shadow.blur)]);
-            sheet.ops.push(Color::BLACK.with_alpha(shadow.alpha).0);
+            sheet.ops.push(shadow.color.0);
         }
         match &s.bg {
             Fill::None => {}
