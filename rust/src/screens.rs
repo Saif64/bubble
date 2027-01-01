@@ -88,7 +88,7 @@ impl Screens {
 mod tests {
     use super::*;
     use crate::app::words;
-    use crate::samples::{Inbox, PHONE, PHONE_SMALL, Paper, Phone, chat, every, open, start, tap};
+    use crate::samples::{Inbox, PHONE, PHONE_SMALL, Paper, Phone, all, chat, every, open, start, tap};
     use crate::ui::sem::{Said, number};
     use std::collections::HashSet;
 
@@ -147,6 +147,112 @@ mod tests {
                 let quiet = screens.ui.painter.out.len();
                 assert!(quiet < 30, "{name} still changes: {quiet} numbers");
             }
+        }
+    }
+
+    /// Numbers that look random and are the same every time.
+    struct Dice(u64);
+
+    impl Dice {
+        fn roll(&mut self, sides: usize) -> usize {
+            self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 33) as usize % sides
+        }
+
+        fn to(&mut self, most: f32) -> f32 {
+            self.roll(1001) as f32 / 1000.0 * most
+        }
+    }
+
+    /// Does one thing a person, a keyboard or a screen reader could do, and answers with what it was.
+    fn meddle(screens: &mut Screens, dice: &mut Dice, now: &mut f64) -> String {
+        let (w, h) = (screens.ui.env.w, screens.ui.env.h);
+        let mut step = |screens: &mut Screens, by: f64| {
+            *now += by;
+            screens.frame(*now);
+            *now
+        };
+        let said = screens.ui.said();
+        let some = (!said.is_empty()).then(|| said[dice.roll(said.len())].clone());
+        let place = some.as_ref().map_or((w / 2.0, h / 2.0), |s| ((s.place[0] + s.place[2]) / 2.0, (s.place[1] + s.place[3]) / 2.0));
+        let (x, y) = if dice.roll(4) == 0 { (dice.to(w), dice.to(h)) } else { place };
+        let fields: Vec<i32> = said.iter().filter_map(|s| s.field).collect();
+        let at = step(screens, 0.016);
+        match dice.roll(9) {
+            0 | 1 => {
+                tap(screens, at, x, y);
+                format!("tap {x} {y}")
+            }
+            2 => {
+                screens.touch(at, Touched::Down, x, y);
+                let at = step(screens, 0.6);
+                screens.touch(at, Touched::Up(0.0, 0.0), x, y);
+                format!("hold {x} {y}")
+            }
+            3 | 4 => {
+                let (to_x, to_y) = if dice.roll(2) == 0 { (dice.to(w), y) } else { (x, dice.to(h)) };
+                screens.touch(at, Touched::Down, x, y);
+                for part in [0.3, 0.6, 1.0] {
+                    let at = step(screens, 0.016);
+                    screens.touch(at, Touched::Move, x + (to_x - x) * part, y + (to_y - y) * part);
+                }
+                let end = if dice.roll(6) == 0 { Touched::Cancel } else { Touched::Up((to_x - x) * 8.0, (to_y - y) * 8.0) };
+                screens.touch(*now, end, to_x, to_y);
+                format!("pull {x} {y} to {to_x} {to_y}, {end:?}")
+            }
+            5 | 6 => {
+                let Some(some) = some else { return String::new() };
+                let wish = match dice.roll(4) {
+                    0 => Wish::Click,
+                    1 => Wish::LongClick,
+                    2 => Wish::Scroll(dice.roll(2) == 0),
+                    _ if some.actions.is_empty() => Wish::Set(dice.to(1.0)),
+                    _ => Wish::Action(dice.roll(some.actions.len())),
+                };
+                let told = format!("ask {wish:?} of {} {}", some.label.as_deref().unwrap_or_default(), some.text);
+                screens.wish(some.number(), wish);
+                told
+            }
+            7 => {
+                let Some(&field) = fields.first() else { return String::new() };
+                let what = ["", "আম্মু", "taka 500", "01712345678", "👩‍👩‍👧 line\nline"][dice.roll(5)];
+                assert!(screens.tell(Tell::Focused as i32, &all![i64::from(field), true].bytes()));
+                assert!(screens.tell(Tell::Typed as i32, &all![i64::from(field), what].bytes()));
+                if dice.roll(3) == 0 {
+                    assert!(screens.tell(Tell::Entered as i32, &all![i64::from(field)].bytes()));
+                }
+                format!("type {what}")
+            }
+            _ => {
+                let last = 2 + dice.roll(2) as i64;
+                for (phase, share) in [(0, 0), (1, dice.roll(1000) as i64), (last, 0)] {
+                    assert!(screens.tell(Tell::Back as i32, &all![phase, share].bytes()));
+                    step(screens, 0.016);
+                }
+                format!("back {last}")
+            }
+        }
+    }
+
+    /// Whatever fingers, a keyboard and a screen reader do, a screen goes on, and lies still again once they are done.
+    #[test]
+    fn nothing_done_to_a_screen_breaks_it_or_keeps_it_busy() {
+        let moving = Phone { pace: 1.0, ..PHONE };
+        for (seed, (name, kind, states)) in every().into_iter().enumerate() {
+            let mut screens = open(Box::new(Paper), moving, kind, states);
+            let (mut dice, mut now) = (Dice(seed as u64 + 1), 0.0);
+            let mut done = Vec::new();
+            for _ in 0..60 {
+                done.push(meddle(&mut screens, &mut dice, &mut now));
+                let said = screens.ui.said();
+                let numbers: HashSet<i32> = said.iter().map(Said::number).collect();
+                assert_eq!(numbers.len(), said.len(), "two pieces of {name} have one number after {done:#?}");
+            }
+            for _ in 0..600 {
+                now += 0.016;
+                screens.frame(now);
+            }
+            assert_eq!(screens.ui.painter.out[0] as i32, -1, "{name} still wants frames after {done:#?}");
         }
     }
 

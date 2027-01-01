@@ -115,7 +115,9 @@ pub fn shade(ui: &mut Ui, alpha: f32, shown: f32, dismiss: Act) {
 fn slid(ui: &mut Ui, s: Style, key: u64, dismiss: &Act) -> (Style, f32) {
     let come = ui.entrance(key, Spec::ENTRANCE);
     let pulled = ui.moved_by(key);
-    if pulled >= 1.0 && !ui.motion(key).moving() {
+    // Said once: it is still here until the answer comes.
+    let gone = pulled >= 1.0 && !ui.motion(key).moving();
+    if gone != std::mem::replace(ui.lasting::<bool>(hash::add(key, 1)), gone) && gone {
         ui.later.push(dismiss.clone());
     }
     let drag = Drag::new(Some(Axis::Y), move |_: &mut App, ui: &mut Ui, p| {
