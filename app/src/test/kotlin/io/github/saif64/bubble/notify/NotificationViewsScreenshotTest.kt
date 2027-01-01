@@ -57,19 +57,25 @@ class NotificationViewsScreenshotTest {
         val context = ContextThemeWrapper(app, R.style.Theme_Bubble)
         val metrics = app.resources.displayMetrics
         val (edge, apart) = (12 * metrics.density).roundToInt() to (10 * metrics.density).roundToInt()
-        val picture = Bitmap.createBitmap(metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888)
+        val rows =
+            all().map { views ->
+                FrameLayout(context).apply {
+                    addView(views.apply(context, this))
+                    measure(
+                        View.MeasureSpec.makeMeasureSpec(metrics.widthPixels - 2 * edge, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST),
+                    )
+                    layout(0, 0, measuredWidth, measuredHeight)
+                }
+            }
+        val high = 2 * edge + rows.sumOf { it.height } + (rows.size - 1) * apart
+        val picture = Bitmap.createBitmap(metrics.widthPixels, minOf(high, metrics.heightPixels), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
         canvas.drawColor(shade)
         canvas.translate(edge.toFloat(), edge.toFloat())
-        all().forEach { views ->
-            val view = views.apply(context, FrameLayout(context))
-            view.measure(
-                View.MeasureSpec.makeMeasureSpec(metrics.widthPixels - 2 * edge, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            )
-            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-            view.draw(canvas)
-            canvas.translate(0f, (view.height + apart).toFloat())
+        rows.forEach {
+            it.draw(canvas)
+            canvas.translate(0f, (it.height + apart).toFloat())
         }
         picture.captureRoboImage()
     }

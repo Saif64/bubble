@@ -124,7 +124,7 @@ class ChatScreenScreenshotTest {
         fontScale: Float = 1f,
         settings: AppSettings = DARK,
         replies: List<String> = emptyList(),
-    ) = stage.snap(Kind.Chat, *stage.chat(state, draft, replies), fontScale = fontScale, settings = settings)
+    ) = stage.snap(Kind.Chat, *stage.chat(state, draft, replies), fontScale = fontScale, settings = settings, blurred = state.menu != null)
 
     @Test
     @Config(qualifiers = PHONE)

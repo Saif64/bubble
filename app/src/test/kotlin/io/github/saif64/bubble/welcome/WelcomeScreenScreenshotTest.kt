@@ -1,7 +1,9 @@
 package io.github.saif64.bubble.welcome
 
+import io.github.saif64.bubble.data.AppSettings
 import io.github.saif64.bubble.rust.record
 import io.github.saif64.bubble.screen.Kind
+import io.github.saif64.bubble.testing.DARK
 import io.github.saif64.bubble.testing.Stage
 import org.junit.Rule
 import org.junit.Test
@@ -20,7 +22,8 @@ class WelcomeScreenScreenshotTest {
     private fun capture(
         fontScale: Float = 1f,
         blocked: Boolean = false,
-    ) = stage.snap(Kind.Welcome, record(blocked), fontScale = fontScale)
+        settings: AppSettings = DARK,
+    ) = stage.snap(Kind.Welcome, record(blocked), fontScale = fontScale, settings = settings)
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-night-xxhdpi")
@@ -38,10 +41,10 @@ class WelcomeScreenScreenshotTest {
     @Config(qualifiers = "w412dp-h915dp-night-xxhdpi")
     fun welcome_412x915_font130() = capture(fontScale = 1.3f)
 
-    // Bubble must stay black when the phone is in light mode: this golden must equal welcome_412x915.
+    // Before the user chooses a theme, Bubble follows the phone.
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-xxhdpi")
-    fun welcome_412x915_lightSystem() = capture()
+    fun welcome_412x915_lightSystem() = capture(settings = AppSettings())
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-night-xxhdpi")

@@ -69,7 +69,7 @@ class MmsScreensScreenshotTest {
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun attachSheet_360x800_font130() {
-        stage.open(Kind.Chat, *stage.chat(ChatUiState(title = "Rafi")), fontScale = 1.3f)
+        stage.open(Kind.Chat, *stage.chat(ChatUiState(title = "Rafi", canSend = true)), fontScale = 1.3f)
         stage.tap(stage.res.getString(R.string.chat_attach))
         stage.snap()
     }

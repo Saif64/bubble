@@ -6,6 +6,10 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.HardwareRenderer
+import android.graphics.PixelFormat
+import android.graphics.RenderNode
+import android.media.ImageReader
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -226,8 +230,29 @@ class Stage : ExternalResource() {
 
     private fun picture(): Bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
 
+    /** Drawn by Android's hardware renderer, as on a phone: a blur is only there then. */
+    private fun rendered(): Bitmap {
+        val (w, h) = view.width to view.height
+        val node = RenderNode("screen").apply { setPosition(0, 0, w, h) }
+        view.draw(node.beginRecording())
+        node.endRecording()
+        ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 1).use { reader ->
+            val renderer = HardwareRenderer()
+            renderer.setSurface(reader.surface)
+            renderer.setContentRoot(node)
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            renderer.destroy()
+            return reader.acquireNextImage().use { image ->
+                val (pixels) = image.planes
+                val picture = Bitmap.createBitmap(pixels.rowStride / pixels.pixelStride, h, Bitmap.Config.ARGB_8888)
+                picture.copyPixelsFromBuffer(pixels.buffer)
+                Bitmap.createBitmap(picture, 0, 0, w, h)
+            }
+        }
+    }
+
     /** Compares the screen with the approved picture that has the test's name (ADR-004). */
-    fun snap() = picture().captureRoboImage()
+    fun snap(blurred: Boolean = false) = (if (blurred) rendered() else picture()).captureRoboImage()
 
     /** The same, of a screen that is opened for it. */
     internal fun snap(
@@ -235,9 +260,10 @@ class Stage : ExternalResource() {
         vararg states: Record,
         fontScale: Float = 1f,
         settings: AppSettings = DARK,
+        blurred: Boolean = false,
     ) {
         open(kind, *states, fontScale = fontScale, settings = settings)
-        snap()
+        snap(blurred)
     }
 
     /** Opens the inbox; [events] gets what is tapped. */
