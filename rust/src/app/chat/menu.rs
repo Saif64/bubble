@@ -42,21 +42,24 @@ impl Chat {
             let most = env.h - env.bottom - ui.px(16.0);
             let mut shift = (least - bar_top).max(0.0);
             shift -= (list_top + list_h + shift - most).max(0.0);
-            bar_top += shift;
+            // With a long message the reactions lie over it, rather than above the screen.
+            bar_top = (bar_top + shift).max(least);
             list_top += shift;
+            // On a phone on its side not every action fits: they scroll.
+            let list_most = (most - least - bar_h - h - 2.0 * grown - ui.px(16.0)).max(ui.px(160.0));
             let x = |width: f32| if menu.out { left + w - width } else { left };
             // The reactions and the actions spring out of the bubble's own side.
             let come = ui.entrance(hash::add(ui.inside(), 31), Spec::ENTRANCE);
             let side = if menu.out { 1.0 } else { 0.0 };
-            let pop = |pivot: f32| {
+            // Moved there, not put there: a margin would leave them less room to be as big as they are.
+            let pop = |x: f32, y: f32, pivot: f32| {
                 let scale = 0.8 + 0.2 * come;
-                Moved { scale, scale_y: scale, alpha: come.clamp(0.0, 1.0), pivot: (side, pivot), ..Moved::default() }
+                st().moved(Moved { x, y, scale, scale_y: scale, alpha: come.clamp(0.0, 1.0), pivot: (side, pivot), ..Moved::default() })
             };
-            let at = |x: f32, y: f32| st().m(env.dp(x), env.dp(y), 0.0, 0.0);
             ui.named(bar);
-            ui.stack(at(x(bar_w), bar_top).moved(pop(1.0)), |ui| reactions(ui, menu));
-            let lifted = Moved { scale: LIFT, scale_y: LIFT, pivot: (side, 0.5), ..Moved::default() };
-            ui.stack(at(left, top.round() + shift).w(env.dp(w)).moved(lifted), |ui| {
+            ui.stack(pop(x(bar_w), bar_top, 1.0), |ui| reactions(ui, menu));
+            let lifted = Moved { x: left, y: top.round() + shift, scale: LIFT, scale_y: LIFT, pivot: (side, 0.5), ..Moved::default() };
+            ui.stack(st().w(env.dp(w)).moved(lifted), |ui| {
                 let side = if menu.out { Cross::End } else { Cross::Start };
                 ui.stack(st().at(side, Cross::Start), |ui| {
                     // As wide as it was in the thread.
@@ -65,15 +68,18 @@ impl Chat {
                 });
             });
             ui.named(actions);
-            ui.stack(at(x(list_w), list_top).moved(pop(0.0)), |ui| self.actions(ui, menu));
+            let list = pop(x(list_w), list_top, 0.0).max_h(env.dp(list_most));
+            let list = list.round(16.0).shadow(30.0, 12.0, 0.8).bg(ui.look.surface2).solid().plain();
+            ui.stack(list, |ui| {
+                ui.scroll(Axis::Y, st().round(16.0), |ui| self.actions(ui, menu));
+            });
         });
     }
 
     /// Reply, Copy, Copy code or amount when there is one, Forward, Info, Hide, Delete.
     fn actions(&self, ui: &mut Ui, menu: &Menu) {
         let c = ui.look;
-        let s = st().min_w(190.0).round(16.0).shadow(30.0, 12.0, 0.8).bg(c.surface2).cross(Cross::Stretch).solid().plain();
-        ui.col(s, |ui| {
+        ui.col(st().min_w(190.0).cross(Cross::Stretch), |ui| {
             let dismiss = act(ui, Said::Dismiss, vec![]);
             let on = |ui: &Ui, what: Said| act(ui, what, vec![]);
             let route = ui.route;

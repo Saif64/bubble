@@ -524,14 +524,14 @@ impl Ui {
         self.put(Location::caller(), s, Kind::Picture { id, size, fit });
     }
 
-    /// Something longer than the room it has; the finger moves it.
+    /// Something longer than the room it has; the finger moves it. What goes down is as wide as [s] is.
     #[track_caller]
     pub fn scroll(&mut self, axis: Axis, s: Style, inside: impl FnOnce(&mut Ui)) -> u64 {
+        let inner = if axis == Axis::X { st() } else { Style { w: s.w, ..st() } };
         let ix = self.put(Location::caller(), s.clip(), Kind::Scroll { axis });
         self.move_scrolled(self.nodes[ix as usize].id);
         self.fill(ix, |ui| {
-            let s = if axis == Axis::X { st() } else { st().wide() };
-            let content = ui.put(Location::caller(), s.kept(), if axis == Axis::X { Kind::Row } else { Kind::Column });
+            let content = ui.put(Location::caller(), inner.kept(), if axis == Axis::X { Kind::Row } else { Kind::Column });
             ui.fill(content, inside);
         });
         self.nodes[ix as usize].id

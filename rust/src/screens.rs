@@ -130,13 +130,16 @@ mod tests {
 
     #[test]
     fn every_screen_opens_says_something_and_lies_still() {
-        for phone in [PHONE, PHONE_SMALL, Phone { night: false, ..PHONE }] {
+        let on_its_side = Phone { w: 915.0, h: 412.0, ..PHONE };
+        let tablet = Phone { w: 800.0, h: 1280.0, density: 2.0, ..PHONE };
+        for phone in [PHONE, PHONE_SMALL, Phone { night: false, ..PHONE }, on_its_side, tablet] {
             for (name, kind, states) in every() {
                 let mut screens = open(Box::new(Paper), phone, kind, states);
                 for second in 0..3 {
                     screens.frame(f64::from(second));
                 }
                 assert!(!screens.ui.said().is_empty(), "{name} says nothing");
+                assert_eq!(screens.ui.painter.out[0] as i32, -1, "{name} wants another frame");
                 // A screen reader keeps its place by these.
                 let all = screens.ui.said();
                 let numbers: HashSet<i32> = all.iter().map(Said::number).collect();
