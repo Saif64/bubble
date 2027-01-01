@@ -1,0 +1,69 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  quiet after 63 s, at most 84172 kB native
+a after filing the store {'native': 39800, 'java': 6481, 'total': 61784}
+  quiet after 31 s, at most 35635 kB native
+a opened {'native': 32543, 'java': 5645, 'total': 52006}
+  quiet after 12 s, at most 28706 kB native
+a every page seen {'native': 28706, 'java': 10361, 'total': 55523}
+  quiet after 31 s, at most 34969 kB native
+a opened {'native': 27171, 'java': 5605, 'total': 46450}
+  !! nothing to tap
+  quiet after 12 s, at most 18134 kB native
+a every page seen {'native': 2114, 'java': 1441, 'total': 29296}
+a crashes: 
+Success
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  quiet after 60 s, at most 34750 kB native
+b after filing the store {'native': 34146, 'java': 6594, 'total': 57752}
+  quiet after 31 s, at most 17715 kB native
+b opened {'native': 17711, 'java': 5550, 'total': 38876}
+  !! nothing to tap
+  quiet after 12 s, at most 14874 kB native
+b every page seen {'native': 2054, 'java': 1406, 'total': 27696}
+  quiet after 31 s, at most 18015 kB native
+b opened {'native': 18007, 'java': 5550, 'total': 39012}
+  !! nothing to tap
+  quiet after 12 s, at most 15405 kB native
+b every page seen {'native': 2121, 'java': 1413, 'total': 27997}
+b crashes: 
+Success
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+  quiet after 63 s, at most 24605 kB native
+c after filing the store {'native': 24201, 'java': 6458, 'total': 47525}
+  quiet after 31 s, at most 17466 kB native
+c opened {'native': 17466, 'java': 5554, 'total': 38491}
+  !! nothing to tap
+  quiet after 12 s, at most 14605 kB native
+c every page seen {'native': 2065, 'java': 1418, 'total': 27759}
+  quiet after 31 s, at most 18578 kB native
+c opened {'native': 18578, 'java': 5570, 'total': 39642}
+  !! nothing to tap
+  quiet after 12 s, at most 15817 kB native
+c every page seen {'native': 2161, 'java': 1426, 'total': 28711}
+c crashes: 
