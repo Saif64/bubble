@@ -95,7 +95,7 @@ class Tour:
             self.back()
 
         def typing():
-            self.tap("Text message", "Message")
+            self.tap("Text message", "Message", "Kal dekha")
             m.sh("input text 'Kal%sdekha%shobe'")
             time.sleep(2)
             self.keep("05-typing" + n)
@@ -143,6 +143,7 @@ class Tour:
             look.start()
             self.left()
             self.left()
+            self.up(.5)
             self.up(.5)
             self.up(.5)
             for i, (name, page) in enumerate((("Fees this year", "fees"), ("Paid services", "paid"), ("Save as a file", "file"))):

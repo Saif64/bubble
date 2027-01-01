@@ -58,6 +58,10 @@ jobs:
     if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[results]') && !contains(github.event.head_commit.message, '[tests]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [open, use, tour]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,10 +148,14 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb wait-for-device
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
-          out="kit/results/phone-$GITHUB_RUN_NUMBER"
+          set -o pipefail
+          out="kit/results/phone-$GITHUB_RUN_NUMBER-${{ matrix.part }}"
           mkdir -p "$out"
           ls -la out > "$out/sizes.txt"
-          timeout 3600 python3 kit/perf/$(cat kit/perf/mode).py out "$out" 2>&1 | tee "$out/log.txt"
+          for n in a b; do unzip -lv out/$n.apk | grep -E "libbubble|classes.*dex|resources.arsc|files$" >> "$out/sizes.txt"; done
+          export PART=${{ matrix.part }}
+          script=$([ "$PART" = tour ] && echo tour || echo measure)
+          timeout 4200 python3 "kit/perf/$script.py" out "$out" 2>&1 | tee "$out/log.txt"
       - name: Keep the results
         if: always()
         run: |

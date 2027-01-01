@@ -12,7 +12,13 @@ APKS, OUT = sys.argv[1], sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = "io.github.saif64.bubble"
 ACT = f"{PKG}/.MainActivity"
+PART = os.environ.get("PART", "all")
 results = {}
+wrong = []
+
+
+class Lost(Exception):
+    """The step didn't do what it was for, so its numbers say nothing."""
 
 
 def adb(*args, check=False, timeout=120, text=True):
@@ -131,13 +137,17 @@ class Action:
 
     def __enter__(self):
         time.sleep(self.settle)
+        front(self.name + ", before")
         self.p, self.phone = pid(), pid("com.android.phone")
         sh(f"dumpsys gfxinfo {PKG} reset > /dev/null")
         self.a, self.pa = cpu(self.p), cpu(self.phone)
         return self
 
     def __exit__(self, *exc):
+        if exc[0]:
+            return
         time.sleep(self.settle)
+        front(self.name)
         b, pb = cpu(pid()), cpu(self.phone)
         ui = sorted(frames())
         row = dict(
@@ -154,13 +164,32 @@ class Action:
         print(f"  {self.apk} {self.name}: {row}", flush=True)
 
 
+def crashed(where):
+    """Whatever the crash buffer holds of Bubble's since the last look. It counts against the run."""
+    out = sh("logcat -b crash -d")
+    sh("logcat -b crash -c")
+    if PKG in out:
+        print(f"  !! CRASH at {where}\n{out[:5000]}", flush=True)
+        wrong.append(f"crash at {where}")
+        raise Lost(f"crash at {where}")
+
+
+def front(where):
+    """Bubble is what is on the screen, and hasn't crashed."""
+    crashed(where)
+    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+    if PKG not in top:
+        raise Lost(f"{where}: {top or 'nothing'} is in front")
+
+
 def tree():
-    for _ in range(4):
-        sh("uiautomator dump /sdcard/ui.xml > /dev/null 2>&1")
-        x = sh("cat /sdcard/ui.xml")
+    for _ in range(5):
+        said = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1")
+        x = sh("cat /sdcard/ui.xml 2>/dev/null")
         if "<node" in x:
             return x
-        time.sleep(1)
+        print("  uiautomator:", said[-200:], flush=True)
+        time.sleep(2)
     return ""
 
 
@@ -181,7 +210,7 @@ def tap(p):
     if p:
         sh(f"input tap {p[0]} {p[1]}")
     else:
-        print("  !! nothing to tap")
+        raise Lost("nothing to tap")
 
 
 def drawn():
@@ -211,6 +240,7 @@ def start_once(kind, apk=""):
     out = sh(f"am start -W -n {ACT} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
     m = re.search(r"TotalTime: (\d+)", out)
     time.sleep(6)
+    front(f"{apk} open {kind}")
     main, app = cpu(pid())
     pb, cb = cpu(phone), cpu(acore)
     ui = frames()
@@ -252,9 +282,155 @@ def go_home():
     time.sleep(6)
 
 
+def once(apk, name, go):
+    """Does a group of steps, again from the start if it got lost. What was lost isn't counted."""
+    for attempt in range(3):
+        kept = {k: {a: list(v) for a, v in per.items()} for k, per in results.items()}
+        try:
+            go()
+            return
+        except Lost as e:
+            results.clear()
+            results.update(kept)
+            print(f"  !! {apk} {name}, try {attempt + 1}: {e}", flush=True)
+            shot(f"{apk}-{name}-lost-{attempt}")
+            sh("input keyevent HOME")
+            time.sleep(3)
+    wrong.append(f"{apk}: {name} never worked")
+
+
+def openings(apk, round_no):
+    def starts(name, kind, n):
+        for x in [start_once(kind, apk) for _ in range(n)]:
+            results.setdefault(name, {}).setdefault(apk, []).append(x)
+            print("  ", name, x, flush=True)
+
+    for kind, n in (("cold", 8), ("killed", 4), ("warm", 5)):
+        once(apk, kind, lambda: starts(f"open: {kind}", kind, n))
+    film(apk, round_no)
+    # As after an update from a file: nothing compiled ahead yet.
+    print("  not compiled:", sh(f"cmd package compile --reset {PKG}"), sh(f"cmd package compile -m verify -f {PKG}"))
+    once(apk, "just-installed", lambda: starts("open: cold, just installed", "cold", 6))
+    sh(f"cmd package compile -m speed-profile -f {PKG}")
+
+
+def use(apk, round_no, w, h):
+    mid, top = w // 2, int(h * 0.62)
+
+    def people():
+        go_home()
+        sh(f"input swipe {int(w * .85)} {top} {int(w * .15)} {top} 180")
+        time.sleep(1.5)
+
+    def lists():
+        go_home()
+        shot(f"{apk}-{round_no}-foryou")
+        with Action(apk, "change tab (swipe)", 10):
+            for x in [1] * 5 + [-1] * 5:
+                a, b = (int(w * 0.85), int(w * 0.15)) if x > 0 else (int(w * 0.15), int(w * 0.85))
+                sh(f"input swipe {a} {top} {b} {top} 180")
+                time.sleep(0.7)
+        people()
+        shot(f"{apk}-{round_no}-people")
+        with Action(apk, "scroll a tab (fling)", 8):
+            for x in [1] * 4 + [-1] * 4:
+                a, b = (int(h * 0.75), int(h * 0.3)) if x > 0 else (int(h * 0.3), int(h * 0.75))
+                sh(f"input swipe {mid} {a} {mid} {b} 120")
+                time.sleep(0.8)
+
+    def chat():
+        people()
+        row = find("Friend 1")
+        with Action(apk, "open the 2,500-text chat and go back", 4):
+            for i in range(4):
+                tap(row)
+                time.sleep(1.6)
+                if i == 3:
+                    shot(f"{apk}-{round_no}-chat")
+                sh("input keyevent BACK")
+                time.sleep(1.4)
+        tap(row)
+        time.sleep(2)
+        if not find("Attach"):
+            raise Lost("the chat isn't open")
+        with Action(apk, "scroll up a long chat (fling)", 12):
+            for _ in range(12):
+                sh(f"input swipe {mid} {int(h * .3)} {mid} {int(h * .75)} 100")
+                time.sleep(0.6)
+        shot(f"{apk}-{round_no}-chat-older")
+
+    def typing():
+        people()
+        tap(find("Friend 1"))
+        time.sleep(2)
+        plus = find("Attach")
+        if not plus:
+            raise Lost("the chat isn't open")
+        tap((mid, plus[1]))
+        time.sleep(2)
+        with Action(apk, "the cursor blinks in a chat for 20 s", 1):
+            time.sleep(20)
+        with Action(apk, "type a letter in a chat", 40):
+            for _ in range(8):
+                sh("input text hello")
+        shot(f"{apk}-{round_no}-typing")
+        if not find("hellohello", exact=False):
+            raise Lost("nothing was typed")
+        for _ in range(40):
+            sh("input keyevent DEL")
+
+    def around():
+        go_home()
+        filt = find("Filter") or find("Filter messages", exact=False)
+        with Action(apk, "open the filter menu and close it", 5):
+            for _ in range(5):
+                tap(filt)
+                time.sleep(0.7)
+                sh("input keyevent BACK")
+                time.sleep(0.7)
+        with Action(apk, "a text arrives, inbox open", 6, settle=3):
+            for i in range(6):
+                adb("emu", "sms", "send", f"0171000000{i}", f"Are you coming to the office tomorrow {round_no}{i}?")
+                time.sleep(3)
+        shot(f"{apk}-{round_no}-after-texts")
+        with Action(apk, "nothing happens for 20 s, inbox open", 1):
+            time.sleep(20)
+
+    def search():
+        go_home()
+        tap(find("Search messages", exact=False))
+        time.sleep(2)
+        with Action(apk, "search a word (8 letters)", 1):
+            for c in "tomorrow":
+                sh(f"input text {c}")
+                time.sleep(0.25)
+            time.sleep(2)
+        shot(f"{apk}-{round_no}-search")
+        if not find("tomorrow"):
+            raise Lost("nothing was typed in Search")
+
+    def memory():
+        # Each in the same state: opened from nothing, then a chat and back.
+        people()
+        tap(find("Friend 1"))
+        time.sleep(3)
+        sh("input keyevent BACK")
+        time.sleep(4)
+        front("memory")
+        out = sh(f"dumpsys meminfo {PKG}")
+        open(f"{OUT}/{apk}-{round_no}-memory.txt", "w").write(out)
+        total = int(re.search(r"TOTAL PSS:\s+(\d+)", out).group(1))
+        results.setdefault("memory after a chat, PSS in kB", {}).setdefault(apk, []).append(dict(pss=total))
+        print("  memory", total, flush=True)
+
+    for go in (lists, chat, typing, around, search, memory):
+        once(apk, go.__name__, go)
+
+
 def run(apk, round_no, w, h):
     print(f"== {apk} round {round_no}", flush=True)
     install(apk, "speed-profile")
+    sh("logcat -b crash -c")
     sh(f"am start -W -n {ACT}")
     # The first run files every text once; later ones don't.
     last = None
@@ -264,105 +440,16 @@ def run(apk, round_no, w, h):
         if last is not None and now - last < 60:
             break
         last = now
-    for kind, n in (("cold", 6), ("killed", 3), ("warm", 4)):
-        starts = [start_once(kind, apk) for _ in range(n)]
-        results.setdefault(f"open: {kind}", {}).setdefault(apk, []).extend(starts)
-        for x in starts:
-            print("  open", kind, x, flush=True)
-    film(apk, round_no)
-    if round_no == 0:
-        # As after an update from a file: nothing compiled ahead yet.
-        print("  not compiled:", sh(f"cmd package compile --reset {PKG}"), sh(f"cmd package compile -m verify -f {PKG}"))
-        starts = [start_once("cold", apk + ", just installed,") for _ in range(4)]
-        results.setdefault("open: cold, just installed", {}).setdefault(apk, []).extend(starts)
-        for x in starts:
-            print("  open just installed", x, flush=True)
-        sh(f"cmd package compile -m speed-profile -f {PKG}")
-    go_home()
-    shot(f"{apk}-{round_no}-foryou")
-
-    mid, top = w // 2, int(h * 0.62)
-    with Action(apk, "change tab (swipe)", 10):
-        for x in [1] * 5 + [-1] * 5:
-            a, b = (int(w * 0.85), int(w * 0.15)) if x > 0 else (int(w * 0.15), int(w * 0.85))
-            sh(f"input swipe {a} {top} {b} {top} 180")
-            time.sleep(0.7)
-    sh(f"input swipe {int(w*.85)} {top} {int(w*.15)} {top} 180")
-    time.sleep(1.2)
-    shot(f"{apk}-{round_no}-people")
-    with Action(apk, "scroll a tab (fling)", 8):
-        for x in [1] * 4 + [-1] * 4:
-            a, b = (int(h * 0.75), int(h * 0.3)) if x > 0 else (int(h * 0.3), int(h * 0.75))
-            sh(f"input swipe {mid} {a} {mid} {b} 120")
-            time.sleep(0.8)
-
-    row = find("Friend 1")
-    with Action(apk, "open the 2,500-text chat and go back", 4):
-        for i in range(4):
-            tap(row)
-            time.sleep(1.6)
-            if i == 3:
-                shot(f"{apk}-{round_no}-chat")
-            sh("input keyevent BACK")
-            time.sleep(1.4)
-    tap(row)
-    time.sleep(2)
-    with Action(apk, "scroll up a long chat (fling)", 12):
-        for _ in range(12):
-            sh(f"input swipe {mid} {int(h*.3)} {mid} {int(h*.75)} 100")
-            time.sleep(0.6)
-    shot(f"{apk}-{round_no}-chat-older")
-    go_home()
-    sh(f"input swipe {int(w*.85)} {top} {int(w*.15)} {top} 180")
-    time.sleep(1.2)
-    tap(find("Friend 1"))
-    time.sleep(2)
-    field = find("Text message", exact=False) or (mid, int(h * 0.93))
-    tap(field)
-    time.sleep(1.5)
-    with Action(apk, "type a letter in a chat", 40):
-        for _ in range(8):
-            sh("input text hello")
-    shot(f"{apk}-{round_no}-typing")
-    for _ in range(40):
-        pass
-    sh("input keyevent --longpress DEL")
-    go_home()
-
-    filt = find("Filter") or find("Filter messages", exact=False)
-    with Action(apk, "open the filter menu and close it", 5):
-        for _ in range(5):
-            tap(filt)
-            time.sleep(0.7)
-            sh("input keyevent BACK")
-            time.sleep(0.7)
-    with Action(apk, "a text arrives, inbox open", 6, settle=3):
-        for i in range(6):
-            adb("emu", "sms", "send", f"0171000000{i}", f"Are you coming to the office tomorrow {round_no}{i}?")
-            time.sleep(3)
-    shot(f"{apk}-{round_no}-after-texts")
-    with Action(apk, "nothing happens for 20 s, inbox open", 1):
-        time.sleep(20)
-    s = find("Search messages", exact=False)
-    tap(s)
-    time.sleep(1.5)
-    with Action(apk, "search a word (8 letters)", 1):
-        for c in "tomorrow":
-            sh(f"input text {c}")
-            time.sleep(0.25)
-        time.sleep(2)
-    shot(f"{apk}-{round_no}-search")
-    sh("input keyevent HOME")
-    print("  memory", sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL PSS|TOTAL:'"))
-    results.setdefault("memory", {}).setdefault(apk, []).append(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL PSS'"))
+    if PART in ("all", "open"):
+        openings(apk, round_no)
+    if PART in ("all", "use"):
+        use(apk, round_no, w, h)
     json.dump(results, open(f"{OUT}/results.json", "w"), indent=1)
 
 
 def summary(names):
     lines = ["| Action | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
     for action, per in results.items():
-        if action == "memory":
-            continue
         cells = []
         for a in names:
             rows = per.get(a, [])
@@ -399,6 +486,10 @@ def main():
                 shot(f"{apk}-{r}-failed")
                 print(sh("logcat -d -t 80 '*:E'"))
     summary(names)
+    print("went wrong:", wrong or "nothing")
+    open(f"{OUT}/wrong.txt", "w").write("\n".join(wrong) + "\n")
+    if wrong:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
