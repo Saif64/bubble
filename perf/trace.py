@@ -61,7 +61,7 @@ def film(apk):
     rec.wait(timeout=30)
     time.sleep(1)
     m.adb("pull", "/sdcard/start.mp4", f"/tmp/{apk}.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "0.8", "-i", f"/tmp/{apk}.mp4", "-vf", "fps=10,scale=180:-1,tile=10x6", "-frames:v", "1",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "2.0", "-i", f"/tmp/{apk}.mp4", "-vf", "fps=20,scale=150:-1,tile=16x6", "-frames:v", "1",
                     f"{m.OUT}/{apk}-film.png"], check=False)
 
 
