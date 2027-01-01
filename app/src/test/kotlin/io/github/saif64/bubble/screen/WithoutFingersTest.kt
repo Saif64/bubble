@@ -125,7 +125,8 @@ class WithoutFingersTest {
         val field = stage.field("Text Message · SMS").apply { requestFocus() }
         stage.settle()
         val drawn = shadowOf(stage.view).apply { clearWasInvalidated() }
-        field.invalidate()
+        // What a phone with a graphics card says when a blink changes the field.
+        stage.view.onDescendantInvalidated(field, field)
         assertTrue(drawn.wasInvalidated())
     }
 
