@@ -1,0 +1,100 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+compile again Success
+[io.github.saif64.bubble]
+    path: /data/app/~~XodGsuRLEVeY_qMP7oPZUA==/io.github.saif64.bubble-c7cxkeOj0FCqdqn2EaTKvg==/base.apk
+      x86_64: [status=speed-profile] [reason=cmdline] [primary-abi]
+        [location is /data/app/~~XodGsuRLEVeY_qMP7oPZUA==/io.github.saif64.bubble-c7cxkeOj0FCqdqn2EaTKvg==/oat/x86_64/base.odex]
+  
+  Current GC: CollectorTypeCMC
+a open1 ['TotalTime: 1505'] ll -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[620.994]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[628.169]    perfetto_cmd.cc:1210 Wrote 2408883 bytes into /data/misc/perfetto-traces/a-open1.pftrace
+ fully 1516
+a open2 ['TotalTime: 1478'] ll -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[631.433]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[638.611]    perfetto_cmd.cc:1210 Wrote 2421069 bytes into /data/misc/perfetto-traces/a-open2.pftrace
+ fully 1478
+a stacks1 ['TotalTime: 1649']  -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[641.906]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[649.108]    perfetto_cmd.cc:1210 Wrote 3242737 bytes into /data/misc/perfetto-traces/a-stacks1.pftrace
+ fully 1649
+a stacks2 ['TotalTime: 1511']  -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[652.440]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[659.620]    perfetto_cmd.cc:1210 Wrote 2781160 bytes into /data/misc/perfetto-traces/a-stacks2.pftrace
+ fully 1511
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+compile again Success
+[io.github.saif64.bubble]
+    path: /data/app/~~vhtYiAT7s8S0kbJUSiXM0Q==/io.github.saif64.bubble-W31nS1YQyw8OuQ9NEA72_w==/base.apk
+      x86_64: [status=speed-profile] [reason=cmdline] [primary-abi]
+        [location is /data/app/~~vhtYiAT7s8S0kbJUSiXM0Q==/io.github.saif64.bubble-W31nS1YQyw8OuQ9NEA72_w==/oat/x86_64/base.odex]
+  
+  Current GC: CollectorTypeCMC
+b open1 ['TotalTime: 1790'] ll -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[746.629]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[753.804]    perfetto_cmd.cc:1210 Wrote 2310921 bytes into /data/misc/perfetto-traces/b-open1.pftrace
+ fully 1953
+b open2 ['TotalTime: 1889'] ll -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[757.089]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[764.281]    perfetto_cmd.cc:1210 Wrote 2322427 bytes into /data/misc/perfetto-traces/b-open2.pftrace
+ fully 1889
+b stacks1 ['TotalTime: 1719']  -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[767.562]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[774.739]    perfetto_cmd.cc:1210 Wrote 2560067 bytes into /data/misc/perfetto-traces/b-stacks1.pftrace
+ fully 2003
+b stacks2 ['TotalTime: 1961']  -t perfetto ...) or consider using the helper script tools/record_android_trace from the Perfetto repository.
+
+[778.104]    perfetto_cmd.cc:1047 Connected to the Perfetto traced service, TTL: 7s
+[785.296]    perfetto_cmd.cc:1210 Wrote 2639189 bytes into /data/misc/perfetto-traces/b-stacks2.pftrace
+ fully 2223
+3
+9.25 8.51 5.88 1/2552 11605
+Tasks: 351 total,   1 running, 350 sleeping,   0 stopped,   0 zombie
+  Mem:  4014040K total,  3809876K used,   204164K free,    63708K buffers
+ Swap:  3010524K total,   387164K used,  2623360K free,  2261364K cached
+300%cpu   0%user   0%nice   4%sys 296%idle   0%iow   0%irq   0%sirq   0%host
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+11606 root         20   0  10G 5.1M 4.1M R  3.8   0.1   0:00.01 top -b -n 1 -m 15
+  493 system       20   0  10G 6.5M 5.6M S  3.8   0.1   0:08.13 android.hardware.sensors-service.multihal
+11602 root         20   0  10G 3.4M 2.7M S  0.0   0.0   0:00.00 sh -c nproc; cat /proc/loadavg; top -b -n 1 -m 15
+11471 u0_a216      10 -10  16G 171M  88M S  0.0   4.3   0:01.87 io.github.saif64.bubble
+10739 u0_a168      20   0  17G 148M  97M S  0.0   3.7   0:00.12 com.google.android.apps.photos:mediametadataservice
+10561 root         20   0    0    0    0 I  0.0   0.0   0:00.92 [kworker/2:0-virtio_vsock]
+ 9490 root         20   0  10G 4.8M 4.0M S  0.0   0.1   0:00.01 abb
+ 7738 u0_a160      20   0  15G 116M  63M S  0.0   2.9   0:00.06 com.android.chrome
+ 7578 u0_a168      20   0  17G 184M 133M S  0.0   4.7   0:00.56 com.google.android.apps.photos
+ 7569 nobody       20   0  10G 7.6M 6.0M S  0.0   0.1   0:00.53 traced_perf
+ 7525 u0_a94       20   0  15G 105M  53M S  0.0   2.6   0:00.03 com.android.externalstorage
+ 7450 u0_a212      20   0  15G 103M  51M S  0.0   2.6   0:00.04 com.google.android.photopicker
+ 7372 u0_a169      20   0  15G 121M  71M S  0.0   3.0   0:00.04 com.google.android.marvin.talkback
+ 7308 u0_a146      20   0  15G 184M 134M S  0.0   4.6   0:00.41 com.google.android.gms.ui
+ 7288 u0_a166      20   0  31G 127M  76M S  0.0   3.2   0:00.18 com.google.android.accessibility.switchaccess
