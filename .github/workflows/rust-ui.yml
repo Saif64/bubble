@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tour]
+        part: [seen]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,7 +154,7 @@ jobs:
           ls -la out > "$out/sizes.txt"
           for n in a b; do unzip -lv out/$n.apk | grep -E "libbubble|classes.*dex|resources.arsc|files$" >> "$out/sizes.txt"; done
           export PART=${{ matrix.part }}
-          script=$([ "$PART" = tour ] && echo tour || echo measure)
+          case "$PART" in tour|seen) script=$PART ;; *) script=measure ;; esac
           timeout 4200 python3 "kit/perf/$script.py" out "$out" 2>&1 | tee "$out/log.txt"
       - name: Keep the results
         if: always()
