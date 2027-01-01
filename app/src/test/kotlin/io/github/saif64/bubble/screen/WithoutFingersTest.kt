@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -115,6 +116,17 @@ class WithoutFingersTest {
         assertSame(field, stage.field("কেমন আছো?"))
         assertEquals(TYPED to "কেমন আছো?", heard.last())
         assertEquals("কেমন আছো?".length, field.selectionEnd)
+    }
+
+    /** The layer a field is in is thrown away with each blink of its cursor, and only the screens' own drawing makes it again. */
+    @Test
+    fun theScreenIsDrawnAgainWhenTheCursorBlinks() {
+        open()
+        val field = stage.field("Text Message · SMS").apply { requestFocus() }
+        stage.settle()
+        val drawn = shadowOf(stage.view).apply { clearWasInvalidated() }
+        field.invalidate()
+        assertTrue(drawn.wasInvalidated())
     }
 
     @Test

@@ -394,6 +394,8 @@ internal class ScreenView(
     ) {
         super.onDescendantInvalidated(child, target)
         drawing.redrawFields()
+        // Android only draws the field itself again, in a picture of its own that isn't used here.
+        invalidate()
     }
 
     /** A field that grew or shrank asks for a layout; the next frame sees to it. */
