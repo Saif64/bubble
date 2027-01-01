@@ -1,0 +1,24 @@
+Button[c] Edit
+Button[c] Filter
+Button[c] Settings
+Button[cs] For you
+Button[c] People, 1
+Button[c] Money
+ScrollView[r] 
+ScrollView[r] 
+View[] Friday 1 January · 4 unread
+View[] Balances
+Button[c] BRAC BANK, 4:20 PM, ৳30,719.10
+Button[c] BRAC BANK, ••7890 · 4:09 PM, ৳36,392.50
+Button[c] UCB, 11:00 AM, ৳17,409.10
+Button[c] See all 10 in Money
+View[cl] Friend 1, 4:21 PM, 2 new, you I that me office free ok office time one?
+View[] Needs a reply
+Button[c] +8801710586006, 4:21 PM, on at see you call come that time get that will happy what?
+Button[c] Mark as done
+Button[c] +8801710285084, 4:21 PM, what ok the the birthday at
+Button[c] Mark as done
+Button[c] +8801710760224, 4:20 PM, what that you the it you I
+Button[c] Mark as done
+Button[c] Search messages
+Button[c] New message

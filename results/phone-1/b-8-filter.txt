@@ -1,0 +1,12 @@
+Button[cs] All messages, 548
+Button[c] Unread, 7
+Button[c] People, 43
+Button[c] Codes, 3
+Button[c] Banking, 8
+Button[c] Courier, 2
+Button[c] Bills &amp; recharge, 116
+Button[c] Updates, 59
+Button[c] Promos, 71
+Button[c] Unknown senders, 317
+Button[c] Spam, 0
+Button[c] Scheduled, 0

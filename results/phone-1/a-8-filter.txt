@@ -1,0 +1,37 @@
+View[c] 
+View[c] 
+TextView[] All messages
+TextView[] 548
+View[c] 
+TextView[] Unread
+TextView[] 7
+View[c] 
+TextView[] People
+TextView[] 43
+View[c] 
+TextView[] Codes
+TextView[] 3
+View[c] 
+TextView[] Banking
+TextView[] 8
+View[c] 
+TextView[] Courier
+TextView[] 2
+View[c] 
+TextView[] Bills &amp; recharge
+TextView[] 116
+View[c] 
+TextView[] Updates
+TextView[] 59
+View[c] 
+TextView[] Promos
+TextView[] 71
+View[c] 
+TextView[] Unknown senders
+TextView[] 317
+View[c] 
+TextView[] Spam
+TextView[] 0
+View[c] 
+TextView[] Scheduled
+TextView[] 0

@@ -1,0 +1,62 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[c] 
+View[ck] 
+TextView[] Other
+View[r] 
+View[r] 
+View[c] 
+TextView[] 71
+TextView[] Offers
+View[c] 
+TextView[] 0
+TextView[] Spam
+View[c] 
+TextView[] Hidden
+View[c] 
+TextView[] Clean up
+TextView[] 329 old offers · 181 expired codes
+TextView[] Updates and bills
+View[cl] 
+TextView[] A
+TextView[] Aarong
+TextView[] We are updating our app. Visit us at www.example.com for details.
+TextView[] 4:21 PM
+View[cl] 
+TextView[] G
+TextView[] Google108
+TextView[] Your new balance is Tk 45.20, valid till 14-Jan-2027.
+TextView[] 4:20 PM
+View[cl] 
+TextView[] G
+TextView[] GP170
+TextView[] We are updating our app. Visit us at www.example.com for details.
+TextView[] 4:17 PM
+View[cl] 
+TextView[] G
+TextView[] GP120
+TextView[] Your new balance is Tk 45.20, valid till 14-Jan-2027.
+TextView[] 4:16 PM
+View[cl] 
+TextView[] G
+TextView[] GP130
+TextView[] Your electricity bill for Nov-2026 is Tk 1285. Last date 30-Dec-2026.
+TextView[] 4:06 PM
+View[cl] 
+TextView[] D
+TextView[] DESCO93
+TextView[] We are updating our app. Visit us at www.example.com for details.
+TextView[] 4:00 PM
+View[cl] 
+TextView[] Your electricity bill for Nov-2026 is Tk 1782. Last date 30-Dec-2026.
+View[cl] 
+TextView[] D
+TextView[] DESCO193
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

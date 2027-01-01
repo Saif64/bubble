@@ -1,0 +1,52 @@
+restarting adbd as root
+store at /data/user/0/com.android.providers.telephony/databases/mmssms.db
+/data/user_de/0/com.android.providers.telephony/databases/mmssms.db
+mmssms.db
+mmssms.db-journal
+tables ['android_metadata', 'pdu', 'sqlite_sequence', 'addr', 'part', 'rate', 'drm', 'sms', 'raw', 'attachments', 'sr_pending', 'canonical_addresses', 'threads', 'pending_msgs', 'words', 'words_content', 'words_segments', 'words_segdir']
+sms columns ['_id', 'thread_id', 'address', 'person', 'date', 'date_sent', 'protocol', 'read', 'status', 'type', 'reply_path_present', 'subject', 'body', 'service_center', 'locked', 'sub_id', 'error_code', 'creator', 'seen']
+sms indexes [('sqlite_autoindex_words_segdir_1', None), ('typeThreadIdIndex', 'CREATE INDEX typeThreadIdIndex ON sms (type, thread_id)'), ('threadIdDateIndex', 'CREATE INDEX threadIdDateIndex ON sms (thread_id, date)'), ('partMidIndex', 'CREATE INDEX partMidIndex ON part (mid)'), ('addrMsgIdIndex', 'CREATE INDEX addrMsgIdIndex ON addr (msg_id)')]
+sms (11219,) mms (11500,) threads (619,) unread (8,)
+newest [(587, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!'), (1, 'you I that me office free ok office time one?'), (571, 'Dear customer, 5GB for Tk 99, 7 days. Dial *121*3# to activate. Offer valid today only!')]
+ 
+
+sms rows 11219
+adbd is already running as root
+
+contacts 43
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+a cold {'first_frame': 2283, 'chats_shown': 2380, 'main6s': 474.3, 'app6s': 3055.3, 'messages_provider': 278.3, 'contacts_provider': 3.6, 'frames': 6, 'longest': 485.9, 'over50': 2}
+a cold {'first_frame': 2202, 'chats_shown': 2202, 'main6s': 414.5, 'app6s': 3356.0, 'messages_provider': 243.5, 'contacts_provider': 8.2, 'frames': 6, 'longest': 157.1, 'over50': 3}
+a cold {'first_frame': 2123, 'chats_shown': 2123, 'main6s': 475.0, 'app6s': 3162.1, 'messages_provider': 263.0, 'contacts_provider': 3.0, 'frames': 6, 'longest': 138.6, 'over50': 3}
+a cold {'first_frame': 2080, 'chats_shown': 2090, 'main6s': 469.6, 'app6s': 3061.1, 'messages_provider': 207.0, 'contacts_provider': 13.6, 'frames': 6, 'longest': 294.0, 'over50': 2}
+a cold {'first_frame': 1928, 'chats_shown': 1943, 'main6s': 447.9, 'app6s': 3011.4, 'messages_provider': 252.2, 'contacts_provider': 2.3, 'frames': 6, 'longest': 393.5, 'over50': 2}
+a warm {'first_frame': 611, 'chats_shown': None, 'main6s': 24.1, 'app6s': 144.5, 'messages_provider': 24.2, 'contacts_provider': 0.1, 'frames': 0, 'longest': None, 'over50': 0}
+a warm {'first_frame': 601, 'chats_shown': None, 'main6s': 22.1, 'app6s': 233.9, 'messages_provider': 12.9, 'contacts_provider': 0.4, 'frames': 0, 'longest': None, 'over50': 0}
+a warm {'first_frame': 380, 'chats_shown': None, 'main6s': 13.6, 'app6s': 160.7, 'messages_provider': 27.4, 'contacts_provider': 0.2, 'frames': 0, 'longest': None, 'over50': 0}
+a Native Heap    18911    18864        0        0    22612    32276    26194     2192
+           Java Heap:     8300                          47440
+         Native Heap:    18864                          22612
+                Code:     5956                          97256
+            Graphics:        0                              0
+           TOTAL PSS:    40637            TOTAL RSS:   174216      TOTAL SWAP (KB):        0
+Performing Streamed Install
+Success
+compile speed-profile Success
+role io.github.saif64.bubble versionName=2.10.0
+b cold {'first_frame': 2087, 'chats_shown': 3038, 'main6s': 128.5, 'app6s': 2679.7, 'messages_provider': 250.8, 'contacts_provider': 1.3, 'frames': 5, 'longest': 16.2, 'over50': 0}
+b cold {'first_frame': 1957, 'chats_shown': 2985, 'main6s': 157.9, 'app6s': 2873.5, 'messages_provider': 225.7, 'contacts_provider': 3.3, 'frames': 5, 'longest': 48.3, 'over50': 0}
+b cold {'first_frame': 2083, 'chats_shown': 3196, 'main6s': 171.6, 'app6s': 2870.2, 'messages_provider': 258.9, 'contacts_provider': 2.5, 'frames': 5, 'longest': 42.5, 'over50': 0}
+b cold {'first_frame': 1860, 'chats_shown': 2978, 'main6s': 121.9, 'app6s': 2631.6, 'messages_provider': 248.9, 'contacts_provider': 2.6, 'frames': 4, 'longest': 25.7, 'over50': 0}
+b cold {'first_frame': 2166, 'chats_shown': 3195, 'main6s': 151.9, 'app6s': 3108.8, 'messages_provider': 257.2, 'contacts_provider': 2.5, 'frames': 5, 'longest': 43.4, 'over50': 0}
+b warm {'first_frame': 679, 'chats_shown': None, 'main6s': 13.7, 'app6s': 362.8, 'messages_provider': 27.2, 'contacts_provider': 0.0, 'frames': 0, 'longest': None, 'over50': 0}
+b warm {'first_frame': 503, 'chats_shown': None, 'main6s': 11.3, 'app6s': 203.4, 'messages_provider': 9.2, 'contacts_provider': 0.4, 'frames': 0, 'longest': None, 'over50': 0}
+b warm {'first_frame': 474, 'chats_shown': None, 'main6s': 17.1, 'app6s': 223.4, 'messages_provider': 28.9, 'contacts_provider': 0.2, 'frames': 0, 'longest': None, 'over50': 0}
+b Native Heap    16578    16528        0        0    20276    30124    24116     2078
+           Java Heap:     5672                          44820
+         Native Heap:    16528                          20276
+                Code:     4124                          93472
+            Graphics:        0                              0
+           TOTAL PSS:    33338            TOTAL RSS:   165144      TOTAL SWAP (KB):        0

@@ -1,0 +1,43 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[c] 
+TextView[] Money
+View[ck] 
+TextView[] Deliveries
+View[c] 
+TextView[] Unknown
+TextView[] 3
+View[c] 
+TextView[] Other
+View[r] 
+View[c] 
+TextView[] S
+TextView[] SteadFast
+TextView[] 22 Dec
+TextView[] Your parcel #372 is out for delivery.
+TextView[] Your order 6017 has been delivered.
+TextView[] Your parcel #6579 is out for delivery.
+TextView[] Earlier
+View[cl] 
+TextView[] S
+TextView[] SteadFast
+TextView[] Your parcel #372 is out for delivery. Rider 01812000372. Delivery code 1372.
+TextView[] 22 Dec
+View[cl] 
+TextView[] R
+TextView[] REDX
+TextView[] Your order 373 has been delivered. Thank you for shopping.
+TextView[] 22 Dec
+View[cl] 
+TextView[] S
+TextView[] Shohoz
+TextView[] Your order 374 has been delivered. Thank you for shopping.
+TextView[] 21 Dec
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

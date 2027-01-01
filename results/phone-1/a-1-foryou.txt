@@ -1,0 +1,61 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[ck] 
+TextView[] For you
+View[c] 
+TextView[] People
+TextView[] 1
+View[c] 
+TextView[] Money
+View[r] 
+View[r] 
+TextView[] Friday 1 January · 4 unread
+TextView[] Balances
+View[c] 
+TextView[] B
+TextView[] BRAC BANK
+TextView[] 4:20 PM
+TextView[] ৳30,719.10
+View[c] 
+TextView[] B
+TextView[] BRAC BANK
+TextView[] ••7890 · 4:09 PM
+TextView[] ৳36,392.50
+View[c] 
+TextView[] U
+TextView[] UCB
+TextView[] 11:00 AM
+TextView[] ৳17,409.10
+Button[c] See all 10 in Money
+View[cl] 
+TextView[] F
+TextView[] Friend 1
+TextView[] 4:21 PM
+TextView[] 2 new
+TextView[] you I that me office free ok office time one?
+TextView[] Needs a reply
+View[c] 
+TextView[] #
+TextView[] +8801710586006
+TextView[] 4:21 PM
+TextView[] on at see you call come that time get that will happy what?
+View[c] 
+View[] Mark as done
+View[c] 
+TextView[] #
+TextView[] +8801710285084
+TextView[] 4:21 PM
+TextView[] what ok the the birthday at
+View[c] 
+View[] Mark as done
+View[c] 
+TextView[] 4:20 PM
+View[c] 
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

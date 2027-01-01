@@ -1,0 +1,77 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[c] 
+TextView[] For you
+View[ck] 
+TextView[] People
+TextView[] 1
+View[c] 
+TextView[] Money
+View[c] 
+TextView[] Deliveries
+View[r] 
+View[r] 
+View[cl] 
+TextView[] F
+TextView[] Friend 24
+TextView[] you one see check the lunch no way today what send me the ok price you me
+TextView[] 3:17 PM
+View[cl] 
+TextView[] F
+TextView[] Friend 4
+TextView[] today you get get are the time the
+TextView[] 12:07 PM
+View[cl] 
+TextView[] F
+TextView[] Friend 8
+TextView[] ধন্যবাদ ভাই
+TextView[] 12:05 PM
+View[cl] 
+TextView[] F
+TextView[] Friend 21
+TextView[] today happy no me am
+TextView[] 11:40 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 16
+TextView[] the file tomorrow will lunch birthday you me
+TextView[] 11:15 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 5
+TextView[] thanks happy way get the are the you me tomorrow sure you am you one one the me?
+TextView[] 11:12 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 14
+TextView[] tomorrow time way at see it free are send send I you am at you see the are
+TextView[] 10:47 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 15
+TextView[] one the the that let call birthday see the are it price send
+TextView[] 10:08 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 33
+TextView[] me office it no you price ok way you the what me you problem birthday time you happy?
+TextView[] 9:54 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 3
+TextView[] ধন্যবাদ ভাই
+TextView[] 9:46 AM
+View[cl] 
+TextView[] am you send price way happy call come office
+TextView[] 9:33 AM
+View[cl] 
+TextView[] F
+TextView[] Friend 27
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

@@ -1,0 +1,78 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[c] 
+TextView[] Deliveries
+View[ck] 
+TextView[] Unknown
+TextView[] 3
+View[c] 
+TextView[] Other
+View[r] 
+View[r] 
+TextView[] Unread
+Button[c] Mark read
+View[cl] 
+TextView[] #
+TextView[] +8801710253408
+TextView[] the problem let way please check birthday file see did today ok will the at the you
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801710007919
+TextView[] office one I the you no please happy at the time one at it price office
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801710372193
+TextView[] ফোন দিয়েন
+Button[c] Save
+TextView[] 4:21 PM
+TextView[] Earlier
+View[cl] 
+TextView[] #
+TextView[] +8801710087109
+TextView[] that time get I see am send you office the call the am the me office see will me I did
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801710293003
+TextView[] কাল দেখা হবে
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801710023757
+TextView[] office when time you get way the problem will the no when one birthday see
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801711362068
+TextView[] tomorrow me the birthday you free
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+TextView[] #
+TextView[] +8801710586006
+TextView[] on at see you call come that time get that will happy what?
+Button[c] Save
+TextView[] 4:21 PM
+View[cl] 
+Button[c] Save
+View[cl] 
+TextView[] #
+TextView[] +8801711560043
+TextView[] file way I when
+Button[c] Save
+TextView[] 4:21 PM
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

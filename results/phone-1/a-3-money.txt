@@ -1,0 +1,76 @@
+View[c] 
+TextView[] Edit
+View[c] 
+View[] Filter
+View[c] 
+View[] Settings
+View[c] 
+View[ck] 
+TextView[] Money
+View[c] 
+TextView[] Deliveries
+View[c] 
+TextView[] Unknown
+View[r] 
+View[r] 
+TextView[] Balances
+View[c] 
+TextView[] B
+TextView[] BRAC BANK
+TextView[] 4:20 PM
+TextView[] ৳30,719.10
+View[c] 
+TextView[] B
+TextView[] BRAC BANK
+TextView[] ••7890 · 4:09 PM
+TextView[] ৳36,392.50
+View[c] 
+TextView[] U
+TextView[] UCB
+TextView[] 11:00 AM
+TextView[] ৳17,409.10
+View[c] 
+TextView[] D
+TextView[] DBBL
+TextView[] 9:52 AM
+TextView[] ৳80,615.10
+View[c] 
+TextView[] N
+TextView[] NAGAD
+TextView[] 6:13 AM
+TextView[] ৳39,389.10
+View[c] 
+TextView[] C
+TextView[] City Bank
+TextView[] 23 Dec
+TextView[] ৳18,910.10
+View[c] 
+TextView[] E
+TextView[] EBL
+TextView[] ••7890 · 23 Dec
+TextView[] ৳21,524.50
+View[c] 
+TextView[] U
+TextView[] UCB
+TextView[] ••7890 · 22 Dec
+TextView[] ৳20,926.50
+View[c] 
+TextView[] B
+TextView[] bKash
+TextView[] ••7890 · 22 Dec
+TextView[] ৳4,997.50
+View[c] 
+TextView[] B
+TextView[] bKash
+TextView[] 16 Dec
+TextView[] ৳89,531.10
+TextView[] In
+TextView[] +৳56,065
+TextView[] Out
+TextView[] ৳64,133
+TextView[] Banks and wallets
+View[cl] 
+View[c] 
+TextView[] Search messages
+View[c] 
+View[] New message

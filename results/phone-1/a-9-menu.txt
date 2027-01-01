@@ -1,0 +1,17 @@
+View[c] 
+View[c] 
+TextView[] Friend 1
+View[c] 
+TextView[] Pin
+View[c] 
+TextView[] Mark read
+View[c] 
+TextView[] Mute
+View[c] 
+TextView[] Move to…
+View[c] 
+TextView[] Select
+View[c] 
+TextView[] Hide
+View[c] 
+TextView[] Delete

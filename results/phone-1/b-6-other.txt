@@ -1,0 +1,28 @@
+Button[c] Edit
+Button[c] Filter
+Button[c] Settings
+Button[c] 
+Button[cs] Money
+Button[c] Deliveries
+Button[c] Unknown
+ScrollView[r] 
+ScrollView[r] 
+View[] Balances
+Button[c] BRAC BANK, 4:20 PM, ৳30,719.10
+Button[c] BRAC BANK, ••7890 · 4:09 PM, ৳36,392.50
+Button[c] UCB, 11:00 AM, ৳17,409.10
+Button[c] DBBL, 9:52 AM, ৳80,615.10
+Button[c] NAGAD, 6:13 AM, ৳39,389.10
+Button[c] City Bank, 23 Dec, ৳18,910.10
+Button[c] EBL, ••7890 · 23 Dec, ৳21,524.50
+Button[c] UCB, ••7890 · 22 Dec, ৳20,926.50
+Button[c] bKash, ••7890 · 22 Dec, ৳4,997.50
+Button[c] bKash, 16 Dec, ৳89,531.10
+View[] In
+View[] +৳56,065
+View[] Out
+View[] ৳64,133
+View[] Banks and wallets
+View[cl] 
+Button[c] Search messages
+Button[c] New message

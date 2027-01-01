@@ -1,0 +1,26 @@
+Button[c] Edit
+Button[c] Filter
+Button[c] Settings
+Button[cs] For you
+Button[c] People, 1
+Button[c] Money
+ScrollView[r] 
+ScrollView[r] 
+Button[c] 
+Button[c] +8801710285084, 4:21 PM, what ok the the birthday at
+Button[c] Mark as done
+Button[c] +8801710760224, 4:20 PM, what that you the it you I
+Button[c] Mark as done
+View[] Coming up
+Button[c] Thu, 14, Google108, Ends in 13 days
+Button[c] Remind me
+Button[c] Thu, 14, GP120, Ends in 13 days
+Button[c] Remind me
+Button[c] Thu, 14, GP70, Ends in 13 days
+Button[c] Remind me
+Button[c] Thu, 14, Robi191, Ends in 13 days
+Button[c] Remind me
+Button[c] January so far, +৳56,065, ৳64,133
+Button[c] SteadFast · 22 Dec, Your parcel #372 is out for delivery.
+Button[c] Search messages
+Button[c] New message
