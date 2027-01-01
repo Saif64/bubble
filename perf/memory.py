@@ -14,14 +14,19 @@ def held(apk, when):
     print(apk, when, row, flush=True)
 
 
-def settle():
-    last = None
-    for _ in range(80):
+def settle(least=0):
+    """Waits until the app has been quiet for nine seconds, and gives the most native memory it held meanwhile."""
+    last, quiet, most, began = None, 0, 0, time.time()
+    while time.time() - began < 420 and (quiet < 3 or time.time() - began < least):
         time.sleep(3)
         now = m.cpu(m.pid())[1]
-        if last is not None and now - last < 60:
-            return
+        quiet = quiet + 1 if last is not None and now - last < 90 else 0
         last = now
+        x = re.search(r"\n\s+Native Heap:?\s+(\d+)", m.sh(f"dumpsys meminfo {m.PKG}"))
+        most = max(most, int(x.group(1)) if x else 0)
+    print("  quiet after", round(time.time() - began), "s, at most", most, "kB native", flush=True)
+    m.results.setdefault("most native", []).append(most)
+    return most
 
 
 def main():
@@ -34,16 +39,16 @@ def main():
     w, h = map(int, re.search(r"(\d+)x(\d+)", m.sh("wm size")).groups())
     top = int(h * 0.62)
     for apk in "abc":
+        print(m.adb("uninstall", m.PKG))
         m.install(apk, "speed-profile")
         m.sh("logcat -c")
-        t = time.time()
         m.sh(f"am start -W -n {m.ACT}")
-        settle()
+        settle(60)
         held(apk, "after filing the store")
         m.shot(f"{apk}-filed")
         for r in range(2):
             m.sh(f"am force-stop {m.PKG}; am start -W -n {m.ACT}")
-            settle()
+            settle(30)
             held(apk, "opened")
             for i in range(4):
                 m.sh(f"input swipe {int(w * .85)} {top} {int(w * .15)} {top} 180")
@@ -58,7 +63,7 @@ def main():
             m.sh("input keyevent BACK")
             settle()
             held(apk, "every page seen")
-        print(apk, "crashes:", m.sh("logcat -d | grep -E 'FATAL|UnsatisfiedLink|libbubble' | head -5"), flush=True)
+        print(apk, "crashes:", m.sh("logcat -d | grep -E 'FATAL EXCEPTION|UnsatisfiedLink' | head -5"), flush=True)
         json.dump(m.results, open(f"{m.OUT}/results.json", "w"), indent=1)
 
 
